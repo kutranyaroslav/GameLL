@@ -7,6 +7,7 @@ class GUI_Tileset :
 public:
     GUI_Tileset(const std::string& i_name, GUI_Interface* i_owner);
     void ReadIn(std::stringstream& i_stream)override;
+    bool IsInside(const sf::Vector2f& point) override;
     void OnClick(const sf::Vector2f& i_mousePos)override;
     void OnRelease()override;
     void OnHover(const sf::Vector2f& i_mousePos)override;

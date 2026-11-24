@@ -15,6 +15,7 @@ public:
 	void SetUpLayoutTilesetBottom();
 private:
 	void PopulateTilesetDropdown();
+	void LayoutTilesetPanel(GUI_Interface* panel);
 	void SelectTileset(const std::string& i_tilesetName);
 	void RemoveCurrentTilesetPreview();
 	unsigned int m_layerIndex;

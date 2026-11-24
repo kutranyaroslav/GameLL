@@ -28,8 +28,10 @@ public:
 
     std::size_t GetSlotCount() const;
     const InventorySlot* GetSlot(std::size_t i_index) const;
+    std::size_t GetItemsSlot(const Items::ItemId& i_itemId);
     Items::ItemId GetIdByStringId(const std::string& i_stringId) const;
     const std::string& GetIcon(const Items::ItemId i_itemId) const;
+    void setQuestItemWasUsed(const std::size_t& i_slot, const bool& i_used);
 private:
     InventoryManager* m_inventoryManager = nullptr;
 

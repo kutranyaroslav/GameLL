@@ -299,8 +299,9 @@ void GUI_Interface::RedrawContent() {
 	}
 	m_contentTexture->display();
 	m_content.setTexture(m_contentTexture->getTexture());
-	m_content.setTextureRect(sf::IntRect(m_scrollHorizontal,m_scrollVertical,m_styles[m_state].m_size.x
-	, m_styles[m_state].m_size.y));
+	const sf::Vector2f visible = GetContentViewportSize();
+	m_content.setTextureRect(sf::IntRect(m_scrollHorizontal, m_scrollVertical,
+		static_cast<int>(visible.x), static_cast<int>(visible.y)));
 	m_contentRedraw = false;
 }
 void GUI_Interface::RedrawControls() {
@@ -321,16 +322,16 @@ void GUI_Interface::RedrawControls() {
 	m_control.setTextureRect(sf::IntRect(0, 0, m_styles[m_state].m_size.x, m_styles[m_state].m_size.y));
 	m_controlRedraw = false;
 }
-void GUI_Interface::UpdateScrollHorizontal(unsigned int i_percent) {
-	if (i_percent > 100) { return; }
-	const float maxScroll = std::max(0.f, m_contentSize.x - GetSize().x);
+void GUI_Interface::UpdateScrollHorizontal(float i_percent) {
+	i_percent = std::clamp(i_percent, 0.f, 100.f);
+	const float maxScroll = std::max(0.f, m_contentSize.x - GetContentViewportSize().x);
 	m_scrollHorizontal = static_cast<int>(std::round(maxScroll * (i_percent / 100.f)));
 	sf::IntRect rect = m_content.getTextureRect();
 	m_content.setTextureRect(sf::IntRect(m_scrollHorizontal, m_scrollVertical, rect.width, rect.height));
 }
-void GUI_Interface::UpdateScrollVertical(unsigned int i_percent) {
-	if (i_percent > 100) { return; }
-	const float maxScroll = std::max(0.f, m_contentSize.y - GetSize().y);
+void GUI_Interface::UpdateScrollVertical(float i_percent) {
+	i_percent = std::clamp(i_percent, 0.f, 100.f);
+	const float maxScroll = std::max(0.f, m_contentSize.y - GetContentViewportSize().y);
 	m_scrollVertical = static_cast<int>(std::round(maxScroll * (i_percent / 100.f)));
 	sf::IntRect rect = m_content.getTextureRect(); 
 	m_content.setTextureRect(sf::IntRect(m_scrollHorizontal, m_scrollVertical, rect.width, rect.height));
@@ -340,7 +341,8 @@ void GUI_Interface::AdjustContentSize( GUI_Element* i_reference) {
 	// Recompute from the live children. Tileset elements are replaced when the
 	// selected sheet changes, so only growing this box leaves the old sheet's
 	// scroll range behind and makes the scrollbar thumb lie about the content.
-	sf::Vector2f farthest = GetSize();
+	const sf::Vector2f visible = GetContentViewportSize();
+	sf::Vector2f farthest = visible;
 	for (auto& itr : m_elements) {
 		GUI_Element* element = itr.second;
 		if (!element->GetActive() || element->IsControl()) { continue; }
@@ -359,19 +361,28 @@ void GUI_Interface::AdjustContentSize( GUI_Element* i_reference) {
 		farthest.x = std::max(farthest.x, bottomRight.x);
 		farthest.y = std::max(farthest.y, bottomRight.y);
 	}
-	const bool changed = farthest != m_contentSize;
-	SetContentSize(farthest);
-	if (changed) {
-		const int maxX = static_cast<int>(std::max(0.f, m_contentSize.x - GetSize().x));
-		const int maxY = static_cast<int>(std::max(0.f, m_contentSize.y - GetSize().y));
-		m_scrollHorizontal = std::clamp(m_scrollHorizontal, 0, maxX);
-		m_scrollVertical = std::clamp(m_scrollVertical, 0, maxY);
-		const sf::IntRect rect = m_content.getTextureRect();
-		m_content.setTextureRect(sf::IntRect(m_scrollHorizontal, m_scrollVertical,
-			rect.width, rect.height));
+	const int maxX = static_cast<int>(std::ceil(std::max(0.f, farthest.x - visible.x)));
+	const int maxY = static_cast<int>(std::ceil(std::max(0.f, farthest.y - visible.y)));
+	const int scrollX = std::clamp(m_scrollHorizontal, 0, maxX);
+	const int scrollY = std::clamp(m_scrollVertical, 0, maxY);
+	if (farthest != m_contentSize || scrollX != m_scrollHorizontal || scrollY != m_scrollVertical) {
+		SetContentSize(farthest);
+		m_scrollHorizontal = scrollX;
+		m_scrollVertical = scrollY;
 		m_contentRedraw = true;
 		m_controlRedraw = true;
 	}
+}
+
+sf::Vector2f GUI_Interface::GetContentViewportSize() {
+	sf::Vector2f visible = GetSize();
+	if (auto* bar = GetElement("ScrollbarVertical"); bar && bar->GetActive()) {
+		visible.x = std::max(0.f, visible.x - bar->GetSize().x);
+	}
+	if (auto* bar = GetElement("ScrollbarHorizontal"); bar && bar->GetActive()) {
+		visible.y = std::max(0.f, visible.y - bar->GetSize().y);
+	}
+	return visible;
 }
 
 sf::Vector2f GUI_Interface::GetStyleReference()

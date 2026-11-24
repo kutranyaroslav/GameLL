@@ -235,16 +235,17 @@ void S_Interaction::Interact(EventDetails *i_details) {
 				if (!inventory) {
 					return;
 				}
-
 				const int configuredKey = interactable->GetKeyId();
+				if (!inventory->HasItem(configuredKey)){return;}
 				if (configuredKey <= 0) {
 					return;
 				}
 
 				const Items::ItemId key =
 					static_cast<Items::ItemId>(configuredKey);
-
-				if (!inventory->Use(key)) {
+				std::size_t slot =  inventory->GetItemsSlot(key);
+				inventory->setQuestItemWasUsed(slot, true);
+				if(!inventory->Use(key)) {
 					return; // No key consumed: door stays locked.
 				}
 

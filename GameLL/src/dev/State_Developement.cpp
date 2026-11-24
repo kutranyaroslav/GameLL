@@ -339,28 +339,11 @@ void State_Developement::SelectTileset(const std::string& i_tilesetName)
 	if (auto* tilesetPreview = dynamic_cast<GUI_Tileset*>(element)) {
 		tilesetPreview->SetHitboxEditMode(m_hitboxEditMode);
 	}
-	GUI_Element* dropdown = panel->GetElement("TilesetDropdown");
-	GUI_Element* coordinates = panel->GetElement("SelectedTileCoordinates");
-	const float paddingY = panel->GetPadding().y;
-	if (coordinates) {
-		const float labelY = dropdown
-			? dropdown->GetPosition().y + dropdown->GetSize().y + paddingY
-			: paddingY;
-		coordinates->SetPosition(sf::Vector2f(panel->GetPadding().x, labelY));
-		coordinates->SetRedraw(true);
-	}
-	const float previewY = coordinates
-		? coordinates->GetPosition().y + coordinates->GetSize().y + paddingY
-		: (dropdown
-			? dropdown->GetPosition().y + dropdown->GetSize().y + paddingY
-			: paddingY);
-	element->SetPosition(sf::Vector2f(panel->GetPadding().x, previewY));
-	element->ApplyStyle();
 	element->SetWorld(world);
-	panel->AdjustContentSize(element);
 
 	m_currentTileset = i_tilesetName;
 	m_tilesetPreviewName = element->GetName();
+	LayoutTilesetPanel(panel);
 	if (GUI_Element* coordinates = panel->GetElement("SelectedTileCoordinates")) {
 		coordinates->SetText("Tile coordinates: X -, Y -");
 	}
@@ -409,6 +392,26 @@ void State_Developement::OnResize(const sf::Vector2u& i_size)
 }
 
 
+void State_Developement::LayoutTilesetPanel(GUI_Interface* panel)
+{
+	if (!panel) { return; }
+	GUI_Element* dropdown = panel->GetElement("TilesetDropdown");
+	if (!dropdown) { return; }
+	const sf::Vector2f padding = panel->GetPadding() * dropdown->GetScale();
+	const float centeredX = (panel->GetContentViewportSize().x - dropdown->GetSize().x) * 0.5f;
+	dropdown->SetPosition({std::max(padding.x, centeredX), padding.y});
+	float nextY = dropdown->GetPosition().y + dropdown->GetSize().y + padding.y;
+	if (GUI_Element* label = panel->GetElement("SelectedTileCoordinates")) {
+		label->SetPosition({padding.x, nextY});
+		nextY = label->GetPosition().y + label->GetSize().y + padding.y;
+	}
+	if (GUI_Element* preview = panel->GetElement(m_tilesetPreviewName)) {
+		preview->SetPosition({padding.x, nextY});
+		preview->ApplyStyle();
+	}
+	panel->AdjustContentSize();
+}
+
 void State_Developement::SetUpLayoutTilesetBottom()
 {
 	// Runs on every window resize, and can therefore fire before/while the dev-mode
@@ -417,27 +420,7 @@ void State_Developement::SetUpLayoutTilesetBottom()
 	SharedContext* context = m_stateManager->GetSharedContext();
 	if (!context || !context->m_guiManager || !context->m_world) { return; }
 	GUI_Manager* gui = context->m_guiManager;
-	// Pin the tileset selector at the top of the panel and keep the sheet below it.
-	GUI_Interface* i_ListBottom = gui->GetInterface(StateType::Developement, "ListBottom");
-	if (i_ListBottom) {
-		auto* dropdown = dynamic_cast<GUI_Droplist*>(i_ListBottom->GetElement("TilesetDropdown"));
-		if (dropdown) {
-			const float scale = dropdown->GetScale();
-			const sf::Vector2f padding = i_ListBottom->GetPadding() * scale;
-			const float centeredX = std::max(padding.x,
-				(i_ListBottom->GetSize().x - dropdown->GetSize().x) * 0.5f);
-			dropdown->SetPosition(sf::Vector2f(centeredX, padding.y));
-			dropdown->SetRedraw(true);
-			GUI_Element* preview = i_ListBottom->GetElement(m_tilesetPreviewName);
-			if (preview) {
-				preview->SetPosition(sf::Vector2f(padding.x,
-					dropdown->GetPosition().y + dropdown->GetSize().y + padding.y));
-				i_ListBottom->AdjustContentSize(preview);
-				preview->SetRedraw(true);
-			}
-			i_ListBottom->SetRedraw(true);
-		}
-	}
+	LayoutTilesetPanel(gui->GetInterface(StateType::Developement, "ListBottom"));
 
 	//setting default layout for maps/levels interface in dev mod
 	GUI_Interface* i_ListMaps = gui->GetInterface(StateType::Developement, "ListLevels");

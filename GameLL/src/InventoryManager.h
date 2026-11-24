@@ -18,6 +18,7 @@ struct InventorySlot
     Items::ItemId m_itemId = Items::INVALID_ITEM_ID;
     int m_amount = 0;
     bool m_isContinuation = false;
+    bool m_questItemWasUsed = false;
     std::size_t m_parentIndex = 0;
 
     bool isEmpty() const
@@ -51,6 +52,8 @@ public:
     Items::ItemId GetIdByStringId(const std::string& i_stringId) const;
 
     const std::string &GetIcon(const Items::ItemId &i_itemId);
+
+    void setQuestItemWasUsed(const std::size_t& i_slot, const bool& i_used);
 private:
     std::size_t FindFreePlacement(unsigned int i_width) const;
     bool PlaceItem(std::size_t i_start, Items::ItemId i_itemId, int i_amount);

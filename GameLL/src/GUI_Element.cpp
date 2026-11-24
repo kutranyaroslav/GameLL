@@ -118,7 +118,14 @@ void GUI_Element::SetUnicodeText(const sf::String& text) {
 }
 void GUI_Element::SetBackgroundImage(const std::string& i_texture)
 {	
-	m_styles[m_state].m_backgroundImage = i_texture;
+	for (auto& entry : m_styles) {
+		auto& texture = entry.second.m_backgroundImage;
+		if (texture == i_texture) { continue; }
+		RequireTexture(i_texture);
+		ReleaseTexture(texture);
+		texture = i_texture;
+	}
+	SetRedraw(true);
 }
 bool GUI_Element::GerRedraw() { return m_needsRedraw; }
 std::string GUI_Element::GetText()const { return m_visual.m_text.getString().toAnsiString(); }

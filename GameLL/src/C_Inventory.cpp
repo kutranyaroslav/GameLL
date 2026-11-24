@@ -76,6 +76,11 @@ const InventorySlot* C_Inventory::GetSlot(std::size_t i_index) const {
     return m_inventoryManager ? m_inventoryManager->GetSlot(i_index) : nullptr;
 }
 
+std::size_t C_Inventory::GetItemsSlot(const Items::ItemId &i_itemId) {
+    if (!m_inventoryManager){return -1;}
+    return m_inventoryManager->GetItemsSlot(i_itemId);
+}
+
 Items::ItemId C_Inventory::GetIdByStringId(const std::string &i_stringId) const {
     return m_inventoryManager ?m_inventoryManager->GetIdByStringId(i_stringId) : Items::INVALID_ITEM_ID;
 }
@@ -84,4 +89,10 @@ const std::string & C_Inventory::GetIcon(const Items::ItemId i_itemId) const {
     if (m_inventoryManager) {
         return m_inventoryManager->GetIcon(i_itemId);
     }else {return ""; }
+}
+
+void C_Inventory::setQuestItemWasUsed(const std::size_t &i_slot, const bool &i_used) {
+    if (m_inventoryManager) {
+        m_inventoryManager->setQuestItemWasUsed(i_slot, i_used);
+    }
 }

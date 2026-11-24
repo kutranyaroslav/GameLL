@@ -72,16 +72,34 @@ bool InventoryManager::RemoveItem(Items::ItemId i_itemId, int i_amount) {
 }
 
 bool InventoryManager::RemoveFromSlot(std::size_t i_slot, int i_amount) {
-    if (i_slot >= m_inventorySlots.size() || i_amount <= 0) { return false; }
-    if (m_inventorySlots[i_slot].m_isContinuation) {
-        i_slot = m_inventorySlots[i_slot].m_parentIndex;
+    if (i_slot >= m_inventorySlots.size() || i_amount <= 0 || !m_itemManager) { return false; }
+    const Items::ItemDef* item = m_itemManager->GetItemDef(m_inventorySlots[i_slot].m_itemId);
+    if (item->m_category == Items::ItemCategory::Ammo ||
+        item->m_category == Items::ItemCategory::Consumable) {
+        if (m_inventorySlots[i_slot].m_isContinuation) {
+            i_slot = m_inventorySlots[i_slot].m_parentIndex;
+        }
+        if (i_slot >= m_inventorySlots.size()) { return false; }
+        InventorySlot& slot = m_inventorySlots[i_slot];
+        if (slot.isEmpty() || i_amount > slot.m_amount) { return false; }
+        slot.m_amount -= i_amount;
+        if (slot.m_amount == 0) { ClearItemAt(i_slot); }
+        return true;
+    }else if (item->m_category == Items::ItemCategory::KeyItem||
+        item->m_category == Items::ItemCategory::Weapon) {
+        if (m_inventorySlots[i_slot].m_questItemWasUsed) {
+            if (m_inventorySlots[i_slot].m_isContinuation) {
+            i_slot = m_inventorySlots[i_slot].m_parentIndex;
+        }
+        if (i_slot >= m_inventorySlots.size()) { return false; }
+        InventorySlot& slot = m_inventorySlots[i_slot];
+        if (slot.isEmpty() || i_amount > slot.m_amount) { return false; }
+        slot.m_amount -= i_amount;
+        if (slot.m_amount == 0) { ClearItemAt(i_slot); }
+        return true;
+        }
+
     }
-    if (i_slot >= m_inventorySlots.size()) { return false; }
-    InventorySlot& slot = m_inventorySlots[i_slot];
-    if (slot.isEmpty() || i_amount > slot.m_amount) { return false; }
-    slot.m_amount -= i_amount;
-    if (slot.m_amount == 0) { ClearItemAt(i_slot); }
-    return true;
 }
 
 bool InventoryManager::MoveItem(std::size_t i_from, std::size_t i_to) {
@@ -246,4 +264,8 @@ const std::string &InventoryManager::GetIcon(const Items::ItemId &i_itemId) {
     static const std::string empty;
     const Items::ItemDef* def = m_itemManager ? m_itemManager->GetItemDef(i_itemId) : nullptr;
     return def ? def->m_icon : empty;
+}
+
+void InventoryManager::setQuestItemWasUsed(const std::size_t& i_slot, const bool& i_used)  {
+    m_inventorySlots[i_slot].m_questItemWasUsed = i_used;
 }

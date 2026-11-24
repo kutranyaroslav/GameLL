@@ -152,10 +152,10 @@ void GUI_Manager::Draw(sf::RenderWindow* i_wind) {
 }
 
 void GUI_Manager::HandleClick(EventDetails* i_details) {
-	if (!m_context || !m_context->m_wind || !m_eventMgr) { return; }
+	if (!i_details || !m_context || !m_context->m_wind || !m_eventMgr) { return; }
 	auto state = m_interfaces.find(m_currentState);
 	if (state == m_interfaces.end()) { return; }
-	const sf::Vector2i pixel = m_eventMgr->GetMousePos(m_context->m_wind->GetRenderWindow());
+	const sf::Vector2i pixel = i_details->m_mouse;
 	const sf::Vector2f mousePos = m_context->m_wind->GetRenderWindow()->mapPixelToCoords(
 		pixel, *m_context->m_wind->GetUIView());
 	for (auto& guiInterface : state->second) {

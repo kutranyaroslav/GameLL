@@ -37,8 +37,8 @@ public:
 	void Redraw();
 	void RedrawContent();
 	void RedrawControls();
-	void UpdateScrollHorizontal(unsigned int i_percent);
-	void UpdateScrollVertical(unsigned int i_percent);
+	void UpdateScrollHorizontal(float i_percent);
+	void UpdateScrollVertical(float i_percent);
 	void AdjustContentSize(GUI_Element* i_reference = nullptr);
 	void OnResize(const sf::Vector2f& i_scale) override;
 	sf::Vector2f GetStyleReference() override;
@@ -46,6 +46,7 @@ public:
 
 	GUI_Element* GetElement(const std::string& i_name)const;
 	sf::Vector2f GetContentSize();
+	sf::Vector2f GetContentViewportSize();
 	sf::Vector2f GetPadding();
 	GUI_Manager* GetGuiManager();
 	//made only for the viewport element to get access to the world

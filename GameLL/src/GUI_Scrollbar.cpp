@@ -48,7 +48,7 @@ void GUI_Scrollbar::OnClick(const sf::Vector2f& i_mousePos) {
 			0.f, m_workArea);
 		if (horizontal) { m_slider.setPosition(next, m_slider.getPosition().y); }
 		else { m_slider.setPosition(m_slider.getPosition().x, next); }
-		const int percentage = static_cast<int>((next / m_workArea) * 100.f);
+		const float percentage = (next / m_workArea) * 100.f;
 		if (horizontal) { m_owner->UpdateScrollHorizontal(percentage); }
 		else { m_owner->UpdateScrollVertical(percentage); }
 		SetRedraw(true);
@@ -58,10 +58,10 @@ void GUI_Scrollbar::OnRelease() {
 	SetState(GUI_ElementState::Neutral);
 }
 void GUI_Scrollbar::OnHover(const sf::Vector2f& i_mousePos) {
-	SetState(GUI_ElementState::Focused);
+	if (GetState() != GUI_ElementState::Clicked) { SetState(GUI_ElementState::Focused); }
 }
 void GUI_Scrollbar::OnLeave() {
-	SetState(GUI_ElementState::Neutral);
+	if (GetState() != GUI_ElementState::Clicked) { SetState(GUI_ElementState::Neutral); }
 }
 void GUI_Scrollbar::UpdateStyle(const GUI_ElementState& i_state, const GUI_Style& i_style) {
 	GUI_Element::UpdateStyle(i_state, i_style);
@@ -80,7 +80,9 @@ void GUI_Scrollbar::Update(float i_dT) {
 	}
 	SharedContext* context = m_owner->GetGuiManager()->GetSharedContext();
 	if (!context || !context->m_eventManager || !context->m_wind) { return; }
-	sf::Vector2f mousepos = sf::Vector2f(context->m_eventManager->GetMousePos(context->m_wind->GetRenderWindow()));
+	auto* window = context->m_wind->GetRenderWindow();
+	const sf::Vector2f mousepos = window->mapPixelToCoords(
+		context->m_eventManager->GetMousePos(window), *context->m_wind->GetUIView());
 	if (m_mouseMoveLast == mousepos) { return; }
 	sf::Vector2f difference = mousepos - m_mouseMoveLast;
 	m_mouseMoveLast = mousepos;
@@ -100,9 +102,7 @@ void GUI_Scrollbar::Update(float i_dT) {
 	m_slider.setPosition(handlePos);
 	if (m_workArea <= 0.f) { SetRedraw(true); return; }
 	const float travel = (horizontal ? handlePos.x : handlePos.y);
-	int percentage = static_cast<int>((travel / m_workArea) * 100.f);
-	if (percentage < 0) { percentage = 0; }
-	if (percentage > 100) { percentage = 100; }
+	const float percentage = (travel / m_workArea) * 100.f;
 	if (horizontal) { m_owner->UpdateScrollHorizontal(percentage); }
 	else { m_owner->UpdateScrollVertical(percentage); }
 	SetRedraw(true);
@@ -167,9 +167,8 @@ void GUI_Scrollbar::ApplyStyle()
         ? m_owner->GetContentSize().x
         : m_owner->GetContentSize().y;
 
-    const float visible = horizontal
-        ? ownerSize.x
-        : ownerSize.y;
+    const sf::Vector2f viewport = m_owner->GetContentViewportSize();
+    const float visible = horizontal ? viewport.x : viewport.y;
 
     float fraction = 1.f;
 
@@ -197,26 +196,11 @@ void GUI_Scrollbar::ApplyStyle()
 
     m_slider.setFillColor(sf::Color(220, 50, 50));
 
-    const sf::Vector2f barPosition = GetPosition();
-
-    sf::Vector2f handlePosition = m_slider.getPosition();
-
-    if (horizontal)
-    {
-        handlePosition.y = barPosition.y;
-        handlePosition.x = std::clamp(
-            handlePosition.x, 0.f, m_workArea
-        );
-    }
-    else
-    {
-        handlePosition.x = barPosition.x;
-        handlePosition.y = std::clamp(
-            handlePosition.y, 0.f, m_workArea
-        );
-    }
-
-    m_slider.setPosition(handlePosition);
+    const int scroll = horizontal ? m_owner->GetScrollHorizontal() : m_owner->GetScrollVertical();
+    const float offset = content > visible
+        ? m_workArea * std::clamp(scroll / (content - visible), 0.f, 1.f) : 0.f;
+    m_slider.setPosition(GetPosition() + (horizontal ? sf::Vector2f(offset, 0.f)
+                                                     : sf::Vector2f(0.f, offset)));
 }
 
 void GUI_Scrollbar::SetPosition(const sf::Vector2f& i_pos) {

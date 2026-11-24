@@ -4,6 +4,7 @@
 #include "Anim_Base.h"
 #include "Directions.h"
 #include <vector>
+#include <unordered_map>
 
 using Animations = std::unordered_map<std::string, Anim_Base*>;
 
@@ -35,6 +36,7 @@ public:
 	sf::Sprite* GetSprite();
 private:
 	std::string m_texture;
+	std::unordered_map<EntityEvent, std::vector<std::string>> m_actions;
 	sf::Sprite m_sprite;
 	sf::Vector2i m_spriteSize;
 	sf::Vector2f m_spriteScale;
