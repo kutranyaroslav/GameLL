@@ -22,6 +22,8 @@ inline void C_HP::ReadIn(std::stringstream &i_stream) {
 
 inline void C_HP::SetHealth(const float &i_amount) {
     m_health = i_amount;
+    if (m_health > 1) {m_health = 1;}
+    if (m_health < 0) {m_health = 0;}
 }
 
 inline float C_HP::GetHealth() {
