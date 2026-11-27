@@ -32,6 +32,8 @@ public:
     Items::ItemId GetIdByStringId(const std::string& i_stringId) const;
     const std::string& GetIcon(const Items::ItemId i_itemId) const;
     void setQuestItemWasUsed(const std::size_t& i_slot, const bool& i_used);
+    void SetContext(SharedContext* i_context);
+
 private:
     InventoryManager* m_inventoryManager = nullptr;
 

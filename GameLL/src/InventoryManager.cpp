@@ -1,7 +1,11 @@
 #include "InventoryManager.h"
 #include "ItemManager.h"
 #include "CraftManager.h"
+#include "Observer.h"
+#include "World.h"
 #include <algorithm>
+
+#include "StateManager.h"
 #undef min
 InventoryManager::InventoryManager(
     ItemManager* i_itemManager,
@@ -54,6 +58,30 @@ bool InventoryManager::AddItem(Items::ItemId i_itemId, int i_amount) {
     return true;
 }
 
+bool InventoryManager::Use(std::size_t &i_slot) {
+    if (!m_context){return false; }
+    if (!m_itemManager){return false;}
+    if (!m_context->m_world){return false;}
+    if (!m_context->m_world->GetCurrentMap()){return false;}
+    EntityId player = m_context->m_world->GetCurrentMap()->GetPlayerId();
+    if (player == InvalidEntityId){return false;}
+    Items::ItemId itemId = GetSlot(i_slot)->m_itemId;
+    const Items::ItemDef* itemDef = m_itemManager->GetItemDef(itemId);
+    if (!itemDef){return false;}
+    Items::ItemCategory item = itemDef->m_category;
+    if (!RemoveFromSlot(i_slot,itemDef->m_useAmount)){return false;}
+    switch (item) {
+        case Items::ItemCategory::AidKit: {
+            Message m((MessageType)EntityMessage::Healed);
+            m.m_int = itemDef->m_quantity;
+            m.m_receiver = player;
+            m_context->m_systemManager->GetMessageHandler()->Dispatch(m);
+            break;
+        }
+    }
+
+}
+
 bool InventoryManager::RemoveItem(Items::ItemId i_itemId, int i_amount) {
     if (!m_itemManager || i_amount <= 0) {return false;}
     for (std::size_t index = 0; index < m_inventorySlots.size(); ++index) {
@@ -75,7 +103,8 @@ bool InventoryManager::RemoveFromSlot(std::size_t i_slot, int i_amount) {
     if (i_slot >= m_inventorySlots.size() || i_amount <= 0 || !m_itemManager) { return false; }
     const Items::ItemDef* item = m_itemManager->GetItemDef(m_inventorySlots[i_slot].m_itemId);
     if (item->m_category == Items::ItemCategory::Ammo ||
-        item->m_category == Items::ItemCategory::Consumable) {
+        item->m_category == Items::ItemCategory::Consumable ||
+        item->m_category == Items::ItemCategory::AidKit) {
         if (m_inventorySlots[i_slot].m_isContinuation) {
             i_slot = m_inventorySlots[i_slot].m_parentIndex;
         }
@@ -86,7 +115,7 @@ bool InventoryManager::RemoveFromSlot(std::size_t i_slot, int i_amount) {
         if (slot.m_amount == 0) { ClearItemAt(i_slot); }
         return true;
     }else if (item->m_category == Items::ItemCategory::KeyItem||
-        item->m_category == Items::ItemCategory::Weapon) {
+        item->m_category == Items::ItemCategory::Weapon ) {
         if (m_inventorySlots[i_slot].m_questItemWasUsed) {
             if (m_inventorySlots[i_slot].m_isContinuation) {
             i_slot = m_inventorySlots[i_slot].m_parentIndex;
@@ -268,4 +297,11 @@ const std::string &InventoryManager::GetIcon(const Items::ItemId &i_itemId) {
 
 void InventoryManager::setQuestItemWasUsed(const std::size_t& i_slot, const bool& i_used)  {
     m_inventorySlots[i_slot].m_questItemWasUsed = i_used;
+}
+
+void InventoryManager::SetContext(SharedContext *i_context) {
+    m_context = i_context;
+}
+SharedContext* InventoryManager::GetContext() {
+    return m_context;
 }

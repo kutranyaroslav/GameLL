@@ -37,6 +37,7 @@ m_entityManager(&m_systemManager, &m_textureManager , &m_inventoryManager),
 	m_stateManager.SwitchTo(StateType::MainMenu);
 	m_window.SetSharedContext(&m_context);
 	m_window.SetGameViewSize(sf::Vector2f(480.f, 270.f));
+	m_inventoryManager.SetContext(&m_context);
 
 }
 Game::~Game(){

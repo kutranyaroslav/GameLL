@@ -12,6 +12,7 @@ namespace Items {
 		Weapon,
 		KeyItem,
 		Note,
+		AidKit
 	};
 
 	inline std::string  ItemCategoryToString(const ItemCategory& i_category) {
@@ -28,6 +29,8 @@ namespace Items {
 			return "KeyItem";
 		}else if (i_category == ItemCategory::Note) {
 			return "Note";
+		}else if (i_category == ItemCategory::AidKit) {
+			return "AidKit";
 		}
 	}
 	inline ItemCategory ItemCategoryFromString(const std::string& i_category) {
@@ -44,6 +47,8 @@ namespace Items {
 			return ItemCategory::KeyItem;
 		}else if (i_category == "Note") {
 			return ItemCategory::Note;
+		}else if (i_category == "AidKit") {
+			return ItemCategory::AidKit;
 		}
 	}
 	struct ItemDef {
@@ -59,5 +64,6 @@ namespace Items {
 		ItemCategory m_category;
 		bool m_keyItem = false;
 		int m_useAmount = 0;
+		int m_quantity = 0;
 	};
 }

@@ -1,5 +1,6 @@
 #pragma once 
 #include "Items.h"
+#include "EntityManagerNew.h"
 #include <unordered_map>
 class ItemManager
 {

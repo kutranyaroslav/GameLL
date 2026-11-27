@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Items.h"
+#include "EventManager.h"
 #include <vector>
 #ifdef min
 #pragma message("================================")
@@ -38,6 +39,7 @@ public:
     ~InventoryManager();
 
     bool AddItem(Items::ItemId i_itemId, int i_amount);
+    bool Use(std::size_t& i_slot);
     bool RemoveItem(Items::ItemId i_itemId, int i_amount);
     bool RemoveFromSlot(std::size_t i_slot, int i_amount);
     bool MoveItem(std::size_t i_from, std::size_t i_to);
@@ -54,6 +56,8 @@ public:
     const std::string &GetIcon(const Items::ItemId &i_itemId);
 
     void setQuestItemWasUsed(const std::size_t& i_slot, const bool& i_used);
+    void SetContext(SharedContext* i_context);
+    SharedContext* GetContext();
 private:
     std::size_t FindFreePlacement(unsigned int i_width) const;
     bool PlaceItem(std::size_t i_start, Items::ItemId i_itemId, int i_amount);
@@ -61,4 +65,5 @@ private:
     ItemManager* m_itemManager = nullptr;
     CraftManager* m_craftManager = nullptr;
     std::vector<InventorySlot> m_inventorySlots;
+    SharedContext* m_context = nullptr;
 };

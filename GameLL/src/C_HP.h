@@ -13,7 +13,7 @@ public:
     void SetHealth(const float& i_amount);
     float GetHealth();
 private:
-    float m_health = 1.f;
+    float m_health = 0.1f;
 
 };
 

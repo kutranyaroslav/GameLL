@@ -1,5 +1,9 @@
 #include "S_SheetAnimation.h"
+
+#include "C_Interactable.h"
 #include "C_Movable.h"
+#include "C_Type.h"
+#include "C_Interactable.h"
 S_SheetAnimation::S_SheetAnimation(SystemManager* i_systemMgr) : S_Base(System::SheetAnimation, i_systemMgr) {
 	Bitmask req; 
 	req.turnOnBit((unsigned int)Component::SpriteSheet);
@@ -123,8 +127,44 @@ void S_SheetAnimation::HandleEvent(const EntityId& i_entity, const EntityEvent& 
 			auto* entities = m_systemMgr->GetEntityManager();
 			auto* state = entities->GetComponent<C_State>(i_entity, Component::State);
 			auto* sprite = entities->GetComponent<C_SpriteSheet>(i_entity, Component::SpriteSheet);
-			if (state && sprite) {
-				sprite->GetSpriteSheet()->SetStateAnimation(state->GetState(), "Idle", true, true);
+			auto* type = entities->GetComponent<C_Type>(i_entity, Component::Type);
+			auto* interactable = entities->GetComponent<C_Interactable>(i_entity, Component::Interactable);
+			if (state && sprite && type) {
+				EntityType entity = type->GetType();
+				switch (entity) {
+					case EntityType::Player: {
+						sprite->GetSpriteSheet()->SetStateAnimation(state->GetState(), "Idle", true, true);
+						break;
+					}
+					case EntityType::NPC: {
+						sprite->GetSpriteSheet()->SetStateAnimation(state->GetState(), "Idle", true, true);
+						break;
+					}
+					case EntityType::Door: {
+						if (!interactable){return;}
+						interactable->GetDoorOpened()? sprite->GetSpriteSheet()->
+						SetStateAnimation(state->GetState(), "Door_Opened", true, true) :
+						sprite->GetSpriteSheet()->SetStateAnimation(state->GetState(), "Door_Closed", true, true);
+					}
+					case EntityType::Item: {
+						EntityState entityState = state->GetState();
+						switch (entityState) {
+							case EntityState::Uniteracted: {
+								sprite->GetSpriteSheet()->SetStateAnimation(state->GetState(), "Uniteracted", true, true);
+								break;
+							}
+							case EntityState::Interacted: {
+								sprite->GetSpriteSheet()->SetStateAnimation(state->GetState(), "Interacted", true, true);
+								break;
+							}
+						}
+					}
+					default:
+						break;
+
+				}
+
+
 			}
 		}
 		default:

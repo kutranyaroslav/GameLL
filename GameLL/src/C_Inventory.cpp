@@ -39,10 +39,12 @@ bool C_Inventory::Craft(Items::ItemId i_first, Items::ItemId i_second) {
 }
 
 bool C_Inventory::Use(std::size_t i_slot) {
-    return RemoveFromSlot(i_slot, 1);
+    if (!m_inventoryManager){return false;}
+    return m_inventoryManager->Use(i_slot);
 }
 
 bool C_Inventory::Use(const Items::ItemId& i_itemId) {
+    //TO DO The logic handling for items
     if (!m_inventoryManager ||
         i_itemId == Items::INVALID_ITEM_ID)
     {
@@ -96,3 +98,4 @@ void C_Inventory::setQuestItemWasUsed(const std::size_t &i_slot, const bool &i_u
         m_inventoryManager->setQuestItemWasUsed(i_slot, i_used);
     }
 }
+
