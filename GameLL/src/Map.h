@@ -140,7 +140,11 @@ namespace std {
 		}
 	};
 }
-
+struct EntityPlacement {
+	int id;
+	std::string savedRow;
+	std::string row;
+};
 using TileMap = std::unordered_map<TileId, Tile*>;
 using TileSet = std::unordered_map<TileKey, TileInfo*>;
 class Map
@@ -159,6 +163,11 @@ public:
 	void Update(float i_dT);
 	void Draw(sf::RenderTarget& i_target,const sf::View& i_view,unsigned int i_layer);
 	bool SaveTiles();
+	int PickEditorEntity(sf::Vector2f point, unsigned layer, sf::Vector2f& grabOffset) const;
+	void DrawEntityHandles(sf::RenderTarget& target, unsigned layer, int selected) const;
+	bool MoveEditorEntity(int id, sf::Vector2f position);
+	bool RemoveEditorEntity(int id);
+	bool PlaceEditorEntity(const std::string& name, sf::Vector2f position, unsigned layer, int* placedId = nullptr);
 	// единая точка входа "положить тайл в (x,y,layer)" — и загрузка .map, и редактор
 	// идут через неё, чтобы привязанная логика (спавн сущности под материалом) срабатывала одинаково
 	Tile* PlaceTile(unsigned int i_x, unsigned int i_y, unsigned int i_layer, TileInfo* i_info);
@@ -180,6 +189,7 @@ public:
 	std::string GetMapName();
 	TileSet* GetTileset(const std::string& i_name);
 	TileMap* GetTileMap();
+	std::vector<EntityPlacement>* GetEntityPlacements();
 	unsigned int ConvertCordinates(const unsigned int& i_x, const unsigned int& i_y, const unsigned int& i_layer)const;
 private:
 	
@@ -205,6 +215,8 @@ private:
 	unsigned int m_tileCount;
 	unsigned int m_tileSetCount;
 	int m_playerId = -1;
+	std::vector<EntityPlacement> m_entityPlacements;
+	EntityPlacement* FindPlacement(int id);
 	float m_mapGravity;
 	bool m_loadNextMap;
 	

@@ -19,6 +19,12 @@ GUI_Viewport::~GUI_Viewport()
 		m_context->m_eventManager->RemoveCallback(StateType::Developement, "Editor_EraseTile");
 
 		m_context->m_eventManager->RemoveBinding("Editor_EraseTile");
+		m_context->m_eventManager->RemoveCallback(StateType::Developement, "Editor_EntityPicker");
+		m_context->m_eventManager->RemoveBinding("Editor_EntityPicker");
+		m_context->m_eventManager->RemoveCallback(StateType::Developement, "Editor_DeleteEntity");
+		m_context->m_eventManager->RemoveBinding("Editor_DeleteEntity");
+		m_context->m_eventManager->RemoveCallback(StateType::Developement, "Editor_BackspaceEntity");
+		m_context->m_eventManager->RemoveBinding("Editor_BackspaceEntity");
 	}
 }
 
@@ -39,15 +45,75 @@ sf::Vector2f GUI_Viewport::GetWorldPerPixel()
 		(size.y > 0.f && viewSize.y > 0.f) ? viewSize.y / size.y : 1.f);
 }
 
+sf::Vector2f GUI_Viewport::ToWorld(sf::Vector2f point) {
+	const auto ratio = GetWorldPerPixel();
+	const auto local = point - GetGlobalPosition();
+	return m_view.getCenter() - m_view.getSize() * .5f + sf::Vector2f(local.x * ratio.x, local.y * ratio.y);
+}
+
+void GUI_Viewport::SetEntityEditing(bool enabled) {
+	CloseEntityPicker();
+	if (enabled != m_editEntities) {
+		auto* panel = m_owner->GetGuiManager()->GetInterface(StateType::Developement, "ListBottom");
+		if (auto* button = panel ? panel->GetElement("EditEntities") : nullptr) {
+			button->SetText(enabled ? "Finish editing" : "Edit entities");
+			button->ApplyStyle();
+		}
+	}
+	m_editEntities = enabled;
+	m_selectedEntity = -1;
+	m_dragging = false;
+}
+
+void GUI_Viewport::DragEntity(sf::Vector2f point) {
+	if (!m_dragging || point == m_lastDragPoint || !IsInside(point)) { return; }
+	m_lastDragPoint = point;
+	if (auto* map = m_world->GetCurrentMap()) { map->MoveEditorEntity(m_selectedEntity, ToWorld(point) + m_grabOffset); }
+}
+
+void GUI_Viewport::FinishEntityDrag(sf::Vector2f point) {
+	DragEntity(point);
+	m_dragging = false;
+}
+
+sf::FloatRect GUI_Viewport::DeleteButtonBounds() {
+	const float scale = GetScale();
+	const auto origin = GetGlobalPosition();
+	return {origin.x + 8.f * scale, origin.y + 32.f * scale, 144.f * scale, 30.f * scale};
+}
+
+void GUI_Viewport::DeleteSelectedEntity(EventDetails*) {
+	if (!m_editEntities || m_selectedEntity < 0 || !m_world) { return; }
+	auto* map = m_world->GetCurrentMap();
+	if (!map || !map->RemoveEditorEntity(m_selectedEntity)) { return; }
+	m_selectedEntity = -1;
+	m_dragging = false;
+}
+
 void GUI_Viewport::OnClick(const sf::Vector2f& i_mousePos)
 {
 	SetState(GUI_ElementState::Clicked);
-	const sf::Vector2f wpp = GetWorldPerPixel();
-	const sf::Vector2f viewTopLeft = m_view.getCenter() - m_view.getSize() * 0.5f;
-	const sf::Vector2f local = i_mousePos - GetGlobalPosition();
-	const sf::Vector2f worldPos(viewTopLeft.x + local.x * wpp.x,
-		viewTopLeft.y + local.y * wpp.y);
+	const auto worldPos = ToWorld(i_mousePos);
 
+	if (m_entityPicker.IsOpen()) {
+		const int placed = m_entityPicker.Click(i_mousePos, worldPos);
+		if (placed >= 0) {
+			SetEntityEditing(true);
+			m_selectedEntity = placed;
+		}
+		return;
+	}
+	if (m_editEntities) {
+		if (m_selectedEntity >= 0 && DeleteButtonBounds().contains(i_mousePos)) {
+			DeleteSelectedEntity(nullptr);
+			return;
+		}
+		auto* map = m_world->GetCurrentMap();
+		m_selectedEntity = map ? map->PickEditorEntity(worldPos, m_layerIndex, m_grabOffset) : -1;
+		m_dragging = m_selectedEntity >= 0;
+		m_lastDragPoint = i_mousePos;
+		return;
+	}
 	m_clickedTilePos.x = static_cast<int>(std::floor(worldPos.x / Sheet::Tile_Size));
 	m_clickedTilePos.y = static_cast<int>(std::floor(worldPos.y / Sheet::Tile_Size));
 	ChangeMap();
@@ -61,6 +127,7 @@ void GUI_Viewport::OnRelease()
 void GUI_Viewport::OnHover(const sf::Vector2f& i_mousePos)
 {
 	SetState(GUI_ElementState::Focused);
+	if (m_editEntities) { DragEntity(i_mousePos); return; }
 	const sf::Vector2f wpp = GetWorldPerPixel();
 	const sf::Vector2f viewTopLeft = m_view.getCenter() - m_view.getSize() * 0.5f;
 	const sf::Vector2f local = i_mousePos - GetGlobalPosition();
@@ -92,6 +159,8 @@ void GUI_Viewport::OnLeave()
 
 void GUI_Viewport::Update(float i_dT)
 {	
+	if (m_entityPicker.IsOpen()) { m_entityPicker.Update(i_dT); return; }
+	if (m_dragging && !GetWindow()->GetRenderWindow()->hasFocus()) { m_dragging = false; }
 	// made not through bindings because in gui elements we have no access to gui_manager to get sharedcontext
 	if (sf::Keyboard::isKeyPressed(sf::Keyboard::Left))
 		m_view.move(-m_cameraSpeed * i_dT, 0);
@@ -127,6 +196,8 @@ void GUI_Viewport::UpdateViewportRect()
 
 void GUI_Viewport::OnResize(const sf::Vector2f& i_scale)
 {
+	m_dragging = false;
+	CloseEntityPicker();
 	GUI_Element::OnResize(i_scale);
 	// Update the rect now rather than waiting for the next DrawOverlay: for one
 	// frame after a resize, hit-testing would otherwise use the new element
@@ -159,8 +230,37 @@ void GUI_Viewport::DrawOverlay(sf::RenderTarget* i_target)
 			renderer->Render(*i_target, m_view, layer);
 		}
 	}
+	if (m_editEntities && m_world && m_world->GetCurrentMap()) {
+		m_world->GetCurrentMap()->DrawEntityHandles(*i_target, m_layerIndex, m_selectedEntity);
+	}
 	i_target->setView(oldView);
-	if (m_hoverTilePos.x != -1 && m_hoverTilePos.y != -1) {
+	if (m_entityPicker.IsOpen()) {
+		if (auto* font = m_context->m_fontManager->GetResource("Main")) {
+			const auto pixel = m_context->m_eventManager->GetMousePos(wind->GetRenderWindow());
+			m_entityPicker.Draw(*i_target, *font, wind->GetRenderWindow()->mapPixelToCoords(pixel, *wind->GetUIView()));
+		}
+	} else if (m_editEntities) {
+		if (auto* font = m_context->m_fontManager->GetResource("Main")) {
+			sf::Text hint("Drag to move   |   Delete to remove   |   Esc to finish", *font,
+				std::max(10u, static_cast<unsigned>(16.f * GetScale())));
+			hint.setPosition(GetGlobalPosition() + sf::Vector2f(8.f, 5.f));
+			hint.setOutlineColor(sf::Color::Black);
+			hint.setOutlineThickness(1.5f);
+			i_target->draw(hint);
+			if (m_selectedEntity >= 0) {
+				const auto bounds = DeleteButtonBounds();
+				sf::RectangleShape button(bounds.getSize());
+				button.setPosition(bounds.getPosition());
+				button.setFillColor(sf::Color(128, 52, 55));
+				i_target->draw(button);
+				sf::Text label("Delete selected", *font, hint.getCharacterSize());
+				const auto text = label.getLocalBounds();
+				label.setOrigin(text.left + text.width * .5f, text.top + text.height * .5f);
+				label.setPosition(bounds.left + bounds.width * .5f, bounds.top + bounds.height * .5f);
+				i_target->draw(label);
+			}
+		}
+	} else if (m_hoverTilePos.x != -1 && m_hoverTilePos.y != -1) {
 		i_target->draw(m_hoverTile);
 	}
 }
@@ -175,6 +275,41 @@ void GUI_Viewport::ApplyBgStyle()
 
 }
 
+bool GUI_Viewport::CloseEntityPicker() {
+	if (!m_entityPicker.IsOpen()) { return false; }
+	m_entityPicker.Close();
+	return true;
+}
+
+void GUI_Viewport::ShowEntityPalette() {
+	auto* map = m_world ? m_world->GetCurrentMap() : nullptr;
+	if (!map || !m_textureManager) { return; }
+	const sf::FloatRect bounds(GetGlobalPosition(), GetSize());
+	SetEntityEditing(false);
+	const sf::Vector2f anchor(bounds.left + bounds.width, bounds.top + 12.f * GetScale());
+	m_entityPicker.Open(*map, *m_textureManager, bounds, anchor, std::nullopt, m_layerIndex, GetScale());
+}
+
+void GUI_Viewport::OpenEntityPicker(EventDetails* details) {
+	if (!details || !m_world || !m_textureManager || !GetWindow()) { return; }
+	auto* map = m_world->GetCurrentMap();
+	auto* window = GetWindow();
+	const auto click = window->GetRenderWindow()->mapPixelToCoords(details->m_mouse, *window->GetUIView());
+	const sf::FloatRect bounds(GetGlobalPosition(), GetSize());
+	if (!map || !bounds.contains(click)) { CloseEntityPicker(); return; }
+	const auto local = click - GetGlobalPosition();
+	const auto wpp = GetWorldPerPixel();
+	const auto pos = m_view.getCenter() - m_view.getSize() * 0.5f +
+		sf::Vector2f(local.x * wpp.x, local.y * wpp.y);
+	const auto limit = map->GetMapSize();
+	if (pos.x < 0 || pos.y < 0 || pos.x >= limit.x * Sheet::Tile_Size || pos.y >= limit.y * Sheet::Tile_Size) {
+		CloseEntityPicker();
+		return;
+	}
+	SetEntityEditing(false);
+	m_entityPicker.Open(*map, *m_textureManager, bounds, click, pos, m_layerIndex, GetScale());
+}
+
 void GUI_Viewport::CallbackSetup()
 {
 	if (m_context) {
@@ -185,6 +320,20 @@ void GUI_Viewport::CallbackSetup()
 	}
 
 	EventManager* events = m_context->m_eventManager;
+
+	auto* remove = new Binding("Editor_DeleteEntity");
+	remove->BindEvent(EventType::KeyDown, EventInfo(sf::Keyboard::Delete));
+	if (!events->AddBinding(remove)) { delete remove; }
+	events->AddCallback(StateType::Developement, "Editor_DeleteEntity", &GUI_Viewport::DeleteSelectedEntity, this);
+	auto* backspace = new Binding("Editor_BackspaceEntity");
+	backspace->BindEvent(EventType::KeyDown, EventInfo(sf::Keyboard::BackSpace));
+	if (!events->AddBinding(backspace)) { delete backspace; }
+	events->AddCallback(StateType::Developement, "Editor_BackspaceEntity", &GUI_Viewport::DeleteSelectedEntity, this);
+
+	auto* picker = new Binding("Editor_EntityPicker");
+	picker->BindEvent(EventType::MButtonDown, EventInfo(sf::Mouse::Right));
+	if (!events->AddBinding(picker)) { delete picker; }
+	events->AddCallback(StateType::Developement, "Editor_EntityPicker", &GUI_Viewport::OpenEntityPicker, this);
 
 	auto* binding = new Binding("Editor_EraseTile");
 	binding->BindEvent(
@@ -330,6 +479,8 @@ void GUI_Viewport::React(EventDetails* i_details)
 
 
 void GUI_Viewport::EraseHoveredTile(EventDetails*) {
+	if (m_entityPicker.IsOpen()) { return; }
+	if (m_editEntities) { DeleteSelectedEntity(nullptr); return; }
 	if (!m_world) {
 		return;
 	}

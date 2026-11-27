@@ -1,5 +1,6 @@
 #pragma once
 #include "GUI_Element.h"
+#include "dev/EntityQuickPicker.h"
 class GUI_Viewport :
     public GUI_Element
 {
@@ -22,6 +23,12 @@ public:
     void UpdateViewportRect();
     void OnResize(const sf::Vector2f& i_scale) override;
     void ClearBrush();
+    bool CloseEntityPicker();
+    void ShowEntityPalette();
+    void SetEntityEditing(bool enabled);
+    bool EntityEditing() const { return m_editEntities; }
+    void FinishEntityDrag(sf::Vector2f point);
+    bool EntityPickerOpen() const { return m_entityPicker.IsOpen(); }
     sf::View& GetView();
     void SetViewSize(const sf::Vector2f& i_size);
     void SetViewCenter(const sf::Vector2f& i_pos);
@@ -38,6 +45,17 @@ public:
 private:
 	//Change the map based on the clicked tile position and the current brush
     void ChangeMap();
+    void OpenEntityPicker(EventDetails* details);
+    EntityQuickPicker m_entityPicker;
+    sf::Vector2f ToWorld(sf::Vector2f point);
+    void DragEntity(sf::Vector2f point);
+    sf::FloatRect DeleteButtonBounds();
+    void DeleteSelectedEntity(EventDetails*);
+    bool m_editEntities = false;
+    bool m_dragging = false;
+    int m_selectedEntity = -1;
+    sf::Vector2f m_grabOffset;
+    sf::Vector2f m_lastDragPoint;
     sf::Sprite m_hoverTile;
     sf::Vector2i m_hoverTilePos;
     sf::Vector2i m_clickedTilePos;

@@ -1,5 +1,6 @@
 #include "State_Game.h"
 #include "S_Movement.h"
+#include "S_HP.h"
 #include "S_Collision.h"
 #include "C_SpriteSheet.h"
 #include "C_State.h"
@@ -109,6 +110,7 @@ void State_Game::Activate() {
 	auto* systems = m_stateManager->GetSharedContext()->m_systemManager;
 	systems->GetSystem<S_Movement>(System::Movement)->SetWorld(world);
 	systems->GetSystem<S_Collision>(System::Collision)->SetWorld(world);
+	systems->GetSystem<S_HP>(System::Health)->SetPlayer(m_player);
 }
 void State_Game::Deactivate() {
 	m_moveLeft = m_moveRight = m_moveUp = m_moveDown = false;

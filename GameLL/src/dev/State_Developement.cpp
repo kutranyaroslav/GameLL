@@ -2,6 +2,7 @@
 #include "World.h"
 #include <algorithm>
 #include <iostream>
+#include "S_Renderer.h"
 State_Developement::State_Developement(StateManager* i_stateManager)
 	:BaseState(i_stateManager), m_layerIndex(0), m_currentTileset(""), m_testIndex(0)
 {
@@ -9,10 +10,10 @@ State_Developement::State_Developement(StateManager* i_stateManager)
 
 void State_Developement::onCreate()
 {
-
 	m_view = m_stateManager->GetSharedContext()->m_wind->GetUIView();
 	EventManager* evMgr = m_stateManager->GetSharedContext()->m_eventManager;
 	World* world = m_stateManager->GetSharedContext()->m_world;
+	evMgr->AddCallback(StateType::Developement, "Key_P",&State_Developement::React, this );
 	if (!world->HasMap("MAP1")) { world->AddMap("MAP1"); }
 	if (!world->HasMap("MAP2")) { world->AddMap("MAP2"); }
 	world->AddConfiguredTilesets("MAP1", true);
@@ -95,6 +96,16 @@ void State_Developement::onCreate()
 				&State_Developement::React, this);
 			m_dynamicCallbacks.push_back("TilesetDropdown");
 		}
+		for (const std::string name : {"PlaceEntity", "EditEntities"}) {
+			if (!tilesetPanel || !tilesetPanel->AddElement(GUI_ElementType::Label, name)) { continue; }
+			auto* button = tilesetPanel->GetElement(name);
+			gui->LoadStyle("ListBottomLabel.style", button);
+			button->SetText(name == "EditEntities" ? "Edit entities" : "Place entity...");
+			button->ApplyStyle();
+			evMgr->AddDynamicBinding(name, EventType::GUI_Click, tilesetPanel->GetName(), name);
+			evMgr->AddCallback(StateType::Developement, name, &State_Developement::React, this);
+			m_dynamicCallbacks.push_back(name);
+		}
 		if (tilesetPanel && tilesetPanel->AddElement(GUI_ElementType::Label, "SelectedTileCoordinates")) {
 			GUI_Element* element = tilesetPanel->GetElement("SelectedTileCoordinates");
 			gui->LoadStyle("ListBottomLabel.style", element);
@@ -156,6 +167,7 @@ void State_Developement::onDestroy()
 	evMgr->RemoveBinding("ViewportMapHover");
 	evMgr->RemoveCallback(StateType::Developement, "ViewportMap");
 	evMgr->RemoveCallback(StateType::Developement, "Key_Escape");
+	evMgr->RemoveCallback(StateType::Developement, "Key_P");
 }
 
 
@@ -165,6 +177,9 @@ void State_Developement::Activate()
 
 void State_Developement::Deactivate()
 {
+	auto* panel = m_stateManager->GetSharedContext()->m_guiManager->GetInterface(StateType::Developement, "Viewport");
+	auto* viewport = panel ? dynamic_cast<GUI_Viewport*>(panel->GetElement("ViewportMap")) : nullptr;
+	if (viewport) { viewport->SetEntityEditing(false); }
 }
 
 void State_Developement::Draw()
@@ -213,6 +228,15 @@ void State_Developement::React(EventDetails* i_details)
 	GUI_Manager* gui = context->m_guiManager;
 	World* world = context->m_world;
 
+	if (i_details->m_name == "PlaceEntity" || i_details->m_name == "EditEntities") {
+		auto* panel = gui->GetInterface(StateType::Developement, "Viewport");
+		auto* viewport = panel ? dynamic_cast<GUI_Viewport*>(panel->GetElement("ViewportMap")) : nullptr;
+		if (viewport) {
+			if (i_details->m_name == "EditEntities") { viewport->SetEntityEditing(!viewport->EntityEditing()); }
+			else { viewport->ShowEntityPalette(); }
+		}
+		return;
+	}
 	if (i_details->m_name == "TilesetDropdown") {
 		GUI_Interface* panel = gui->GetInterface(StateType::Developement, "ListBottom");
 		auto* dropdown = panel ? dynamic_cast<GUI_Droplist*>(panel->GetElement("TilesetDropdown")) : nullptr;
@@ -253,7 +277,7 @@ void State_Developement::React(EventDetails* i_details)
 						", Y " + std::to_string(selected->m_row)
 					: "Tile coordinates: X -, Y -");
 			}
-			if (viewport) { viewport->SetClickedTileInfo(selected); }
+			if (viewport) { viewport->SetEntityEditing(false); viewport->SetClickedTileInfo(selected); }
 		}
 		return;
 	}
@@ -273,14 +297,26 @@ void State_Developement::React(EventDetails* i_details)
 			m_layerIndex = layer;
 			GUI_Interface* viewportPanel = gui->GetInterface(StateType::Developement, "Viewport");
 			GUI_Element* viewport = viewportPanel ? viewportPanel->GetElement("ViewportMap") : nullptr;
-			if (viewport) { viewport->SetLayer(m_layerIndex); }
+			if (viewport) {
+				if (auto* mapView = dynamic_cast<GUI_Viewport*>(viewport)) { mapView->SetEntityEditing(mapView->EntityEditing()); }
+				viewport->SetLayer(m_layerIndex);
+			}
 			return;
 		}
 	}
 
 	if (i_details->m_name == "Key_Escape") {
+		auto* panel = gui->GetInterface(StateType::Developement, "Viewport");
+		auto* viewport = panel ? dynamic_cast<GUI_Viewport*>(panel->GetElement("ViewportMap")) : nullptr;
+		if (viewport && viewport->CloseEntityPicker()) { return; }
+		if (viewport && viewport->EntityEditing()) { viewport->SetEntityEditing(false); return; }
 		m_stateManager->SwitchTo(StateType::MainMenu);
 		return;
+	}
+	if (i_details->m_name == "Key_P") {
+		m_hitBoxShow = !m_hitBoxShow;
+		m_stateManager->GetSharedContext()->m_systemManager->GetSystem<S_Renderer>
+		(System::Renderer)->SetShowHitBox(m_hitBoxShow);
 	}
 	if (i_details->m_name == "ViewportMapHover") {
 		GUI_Interface* viewportPanel = gui->GetInterface(StateType::Developement, "Viewport");
@@ -358,6 +394,7 @@ void State_Developement::SelectTileset(const std::string& i_tilesetName)
 	auto* viewport = viewportPanel
 		? dynamic_cast<GUI_Viewport*>(viewportPanel->GetElement("ViewportMap")) : nullptr;
 	if (viewport) {
+		viewport->SetEntityEditing(false);
 		viewport->SetClickedTileInfo(nullptr);
 		viewport->ClearBrush();
 	}
@@ -381,6 +418,7 @@ void State_Developement::RemoveCurrentTilesetPreview()
 	auto* viewport = viewportPanel
 		? dynamic_cast<GUI_Viewport*>(viewportPanel->GetElement("ViewportMap")) : nullptr;
 	if (viewport) {
+		viewport->SetEntityEditing(false);
 		viewport->SetClickedTileInfo(nullptr);
 		viewport->ClearBrush();
 	}
@@ -401,6 +439,16 @@ void State_Developement::LayoutTilesetPanel(GUI_Interface* panel)
 	const float centeredX = (panel->GetContentViewportSize().x - dropdown->GetSize().x) * 0.5f;
 	dropdown->SetPosition({std::max(padding.x, centeredX), padding.y});
 	float nextY = dropdown->GetPosition().y + dropdown->GetSize().y + padding.y;
+	auto* place = panel->GetElement("PlaceEntity");
+	auto* edit = panel->GetElement("EditEntities");
+	if (place && edit) {
+		const float secondX = padding.x + place->GetSize().x + 8.f * edit->GetScale();
+		const bool fits = secondX + edit->GetSize().x <= dropdown->GetPosition().x;
+		const float y = fits ? padding.y : nextY;
+		place->SetPosition({padding.x, y});
+		edit->SetPosition({secondX, y});
+		if (!fits) { nextY += std::max(place->GetSize().y, edit->GetSize().y) + padding.y; }
+	}
 	if (GUI_Element* label = panel->GetElement("SelectedTileCoordinates")) {
 		label->SetPosition({padding.x, nextY});
 		nextY = label->GetPosition().y + label->GetSize().y + padding.y;

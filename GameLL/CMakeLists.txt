@@ -23,7 +23,13 @@ add_executable(GameLL ${GAMELL_SOURCES}
         src/C_Type.cpp
         src/C_Type.h
         src/State_Examine.cpp
-        src/State_Examine.h)
+        src/State_Examine.h
+        src/Anim_DirectionRows.cpp
+        src/Anim_DirectionRows.h
+        src/C_HP.cpp
+        src/C_HP.h
+        src/S_HP.cpp
+        src/S_HP.h)
 
 target_include_directories(GameLL PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src"

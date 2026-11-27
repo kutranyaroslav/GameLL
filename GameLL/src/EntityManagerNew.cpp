@@ -13,6 +13,7 @@
 #include  "C_Interactable.h"
 #include "C_Inventory.h"
 #include "C_Type.h"
+#include "C_HP.h"
 EntityManagerNew::EntityManagerNew(SystemManager* i_systemMgr, TextureManager* i_textureMgr
 	,InventoryManager* i_inventoryMgr):
 	m_systems(i_systemMgr), m_textureManager(i_textureMgr),m_inventoryManager(i_inventoryMgr), m_idCounter(0)
@@ -30,6 +31,7 @@ EntityManagerNew::EntityManagerNew(SystemManager* i_systemMgr, TextureManager* i
 	AddComponentType<C_Interactable>(Component::Interactable);
 	AddComponentType<C_Inventory>(Component::Inventory);
 	AddComponentType<C_Type>(Component::Type);
+	AddComponentType<C_HP>(Component::HP);
 }
 
 EntityManagerNew::~EntityManagerNew() { 

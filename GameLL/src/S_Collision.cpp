@@ -235,24 +235,17 @@ void S_Collision::EntityCollisions() {
 
 }
 void S_Collision::Notify(const Message& i_message) {
-	EntityMessage m = (EntityMessage)i_message.m_type;
-	switch (m) {
-		case EntityMessage::Interaction_Completed:
-			auto entity = m_entities.at(i_message.m_receiver);
-			EntityManagerNew* entities = m_systemMgr->GetEntityManager();
-			if (!entities){return;}
-			C_Type* type = entities->GetComponent<C_Type>(entity, Component::Type);
-			if (type->GetType() == EntityType::Door) {
-				C_Collidable* collidable = entities->GetComponent<C_Collidable>(entity, Component::Collidable);
-				if (!collidable){return;}
-				if (i_message.m_int) {
-					collidable->SetCollidable(sf::FloatRect(0,0,0,0));
-				}else {
-					collidable->SetCollidable(collidable->GetInitialCollidable());
-				}
-			}
-	}
-	return;
+	if (static_cast<EntityMessage>(i_message.m_type) != EntityMessage::Interaction_Completed ||
+		!HasEntity(i_message.m_receiver)) { return; }
+	auto* entities = m_systemMgr->GetEntityManager();
+	const auto id = i_message.m_receiver;
+	auto* type = entities->GetComponent<C_Type>(id, Component::Type);
+	if (!type || type->GetType() != EntityType::Door) { return; }
+	auto* collider = entities->GetComponent<C_Collidable>(id, Component::Collidable);
+	auto* position = entities->GetComponent<C_Position>(id, Component::Position);
+	if (!collider || !position) { return; }
+	collider->SetCollidable(i_message.m_int ? sf::FloatRect{} : collider->GetInitialCollidable());
+	collider->SetPosition(position->GetPosition());
 }
 void S_Collision::HandleEvent(const EntityId& i_entity, const EntityEvent& i_event) {
 	return;

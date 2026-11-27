@@ -70,8 +70,8 @@ public:
 				std::stringstream keystream(line);
 				std::string pathName;
 				std::string path;
-				keystream >> pathName;
-				keystream >> path; 
+				if (!(keystream >> pathName)) { continue; }
+				if (!std::getline(keystream >> std::ws, path) || path.empty()) { continue; }
 				m_paths.emplace(pathName, path);
 			}
 			paths.close();

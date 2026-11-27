@@ -1,5 +1,6 @@
 #include "S_Renderer.h"
 #include "C_Interactable.h"
+#include "C_Collidable.h"
 S_Renderer::S_Renderer(SystemManager* i_systemMgr) :
 	S_Base(System::Renderer, i_systemMgr) {
 	Bitmask req; 
@@ -113,6 +114,19 @@ void S_Renderer::Render(
 			layer,
 			useParts
 		);
+		auto* collidable = entities->GetComponent<C_Collidable>(entity, Component::Collidable);
+		//for rendering hitboxes
+		if (!collidable){continue;}
+		if (m_showHitBox) {
+			sf::FloatRect AABB  = collidable->GetCollidable();
+			m_AABB.setSize(AABB.getSize());
+			m_AABB.setPosition(AABB.getPosition());
+			m_AABB.setFillColor(sf::Color::Transparent);
+			m_AABB.setOutlineColor(sf::Color::Red);
+			m_AABB.setOutlineThickness(2.0f);
+			target.draw(m_AABB);
+		}
+
 	}
 
 	target.setView(previousView);
@@ -124,6 +138,15 @@ void S_Renderer::LoadMaterial(const std::string& i_materialName)
 void S_Renderer::LoadMaterials()
 {
 }
+
+void S_Renderer::SetShowHitBox(const bool &i_show) {
+	m_showHitBox = i_show;
+}
+
+bool & S_Renderer::GetShowHitBox() {
+	return m_showHitBox;
+}
+
 void S_Renderer::SetSheetDirection(const EntityId& i_entity, const Direction& i_dir ) {
 	EntityManagerNew* entities = m_systemMgr->GetEntityManager();
 	if (!entities->HasComponent(i_entity, Component::SpriteSheet)) {

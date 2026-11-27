@@ -3,18 +3,10 @@
 #include "SpriteSheet.h"
 void Anim_Directional::CropSprite() {
 	sf::IntRect rect;
-	if (m_name == "Idle") {
-		//if there will be different directions for idle animation than we can just delete 
-		// this part for idle and use the normal one
-		 rect= sf::IntRect(m_spriteSheet->GetSpriteSize().x * m_currentFrame,
-			m_spriteSheet->GetSpriteSize().y * m_rowFrame,
-			m_spriteSheet->GetSpriteSize().x, m_spriteSheet->GetSpriteSize().y);
-	}
-	else {
-		rect= sf::IntRect(m_spriteSheet->GetSpriteSize().x * m_currentFrame,
+	rect= sf::IntRect(m_spriteSheet->GetSpriteSize().x * m_currentFrame,
 			m_spriteSheet->GetSpriteSize().y * (m_rowFrame + (short)m_spriteSheet->GetSpriteDir()),
 			m_spriteSheet->GetSpriteSize().x, m_spriteSheet->GetSpriteSize().y);
-	}
+
 	m_spriteSheet->CropSprite(rect);
 }
 
@@ -46,6 +38,7 @@ void Anim_Directional::FrameStep() {
 }
 
 void Anim_Directional::ReadIn(std::stringstream& i_stream) {
-	i_stream >> m_startFrame >> m_endFrameEast >> m_endFrameWest >> m_endFrameNorth>> m_endFrameSouth >> m_rowFrame >>
-		m_frameTime >> m_frameActionStart >> m_frameActionEnd>> m_loop;
+	i_stream >> m_startFrame >>
+	m_endFrameEast >> m_endFrameWest >> m_endFrameNorth>> m_endFrameSouth >>
+	m_rowFrame >>m_frameTime >> m_frameActionStart >> m_frameActionEnd>> m_loop;
 }

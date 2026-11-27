@@ -23,4 +23,5 @@ private:
 	std::string m_currentTileset;
 	std::string m_tilesetPreviewName;
 	bool m_hitboxEditMode = false;
+	bool m_hitBoxShow = false;
 };

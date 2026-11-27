@@ -15,7 +15,8 @@ void S_State::Update(float i_dT) {
 	for (auto& entity : m_entities) {
 		C_State* state = entities->GetComponent<C_State>(entity, Component::State);
 		if (state == nullptr) { return; }
-		if (state->GetState() == EntityState::Walking) {
+		const auto current = state->GetState();
+		if (current == EntityState::Walking || current == EntityState::Run)  {
 			if (state->GetDelay() > 0.f) {
 				state->GetDelay() -= i_dT;
 				continue;

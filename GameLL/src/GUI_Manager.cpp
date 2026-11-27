@@ -158,6 +158,15 @@ void GUI_Manager::HandleClick(EventDetails* i_details) {
 	const sf::Vector2i pixel = i_details->m_mouse;
 	const sf::Vector2f mousePos = m_context->m_wind->GetRenderWindow()->mapPixelToCoords(
 		pixel, *m_context->m_wind->GetUIView());
+	if (m_currentState == StateType::Developement) {
+		auto* panel = GetInterface(m_currentState, "Viewport");
+		auto* viewport = panel ? dynamic_cast<GUI_Viewport*>(panel->GetElement("ViewportMap")) : nullptr;
+		if (viewport && viewport->EntityPickerOpen()) {
+			if (viewport->IsInside(mousePos)) { viewport->OnClick(mousePos); }
+			else { viewport->CloseEntityPicker(); }
+			return;
+		}
+	}
 	for (auto& guiInterface : state->second) {
 		for (const auto& child : guiInterface.second->GetElements()) {
 			if (auto* droplist = dynamic_cast<GUI_Droplist*>(child.second)) {
@@ -181,6 +190,14 @@ void GUI_Manager::HandleClick(EventDetails* i_details) {
 	}
 }
 void GUI_Manager::HandleRelease(EventDetails* i_details) {
+	if (m_currentState == StateType::Developement && i_details) {
+		auto* panel = GetInterface(m_currentState, "Viewport");
+		auto* viewport = panel ? dynamic_cast<GUI_Viewport*>(panel->GetElement("ViewportMap")) : nullptr;
+		if (viewport && viewport->EntityEditing()) {
+			auto* window = m_context->m_wind;
+			viewport->FinishEntityDrag(window->GetRenderWindow()->mapPixelToCoords(i_details->m_mouse, *window->GetUIView()));
+		}
+	}
 	auto state = m_interfaces.find(m_currentState);
 	if (state == m_interfaces.end()) { return; }
 	for (auto& itr : state->second) {

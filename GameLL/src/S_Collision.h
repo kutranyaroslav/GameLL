@@ -27,7 +27,6 @@ private:
 	void CheckOutOfBounds(C_Position* i_pos, C_Collidable* i_collidable);
 	void MapCollisions(const EntityId& i_entity,C_Position* i_pos, C_Collidable* i_collidable);
 	void EntityCollisions();
-
 	Map* m_gameMap;
 	World* m_world;
 };

@@ -1,5 +1,7 @@
 #include "SpriteSheet.h"
 #include "Anim_Directional.h"
+#include "Anim_DirectionRows.h"
+
 SpriteSheet::SpriteSheet(TextureManager* i_textureManager):
 	m_textureManager(i_textureManager),m_animationCurrent(nullptr),
 	m_spriteScale(1.0f, 1.0f), m_direction(Direction::Right)
@@ -7,7 +9,7 @@ SpriteSheet::SpriteSheet(TextureManager* i_textureManager):
 }
 SpriteSheet::~SpriteSheet() { ReleaseSheet(); }
 
-bool SpriteSheet::LoadSheet(const std::string& i_file) {
+bool SpriteSheet::LoadSheet(const std::string& i_file, const EntityState* previewPose) {
 	std::ifstream sheet;
 	sheet.open(Utils::GetWorkingDirectory() + i_file);
 	if (sheet.is_open()) {
@@ -16,97 +18,142 @@ bool SpriteSheet::LoadSheet(const std::string& i_file) {
 		while (std::getline(sheet, line)) {
 			if (line[0] == '|') { continue; }
 			std::stringstream keystream(line);
-			std::string type;
-			keystream >> type;
-			if (type == "Texture") {
-				if (m_texture != "") {
-					std::cerr << "Duplicate texture entries in: " << i_file << "\n";
-					continue;
-				}
-				std::string texture;
-				keystream >> texture;
-				if (!m_textureManager->RequireResource(texture)) {
-					std::cerr << "Could not set up the texture: " << texture << "\n";
-					continue;
-				}
-				m_texture = texture;
-				if (!m_textureManager->GetResource(texture)) {
-					
-				}
-				else {
-					
-				}
-				m_sprite.setTexture(*m_textureManager->GetResource(m_texture));
-			}
-			else if(type == "Size") {
-				keystream >> m_spriteSize.x >> m_spriteSize.y;
-				SetSpriteSize(m_spriteSize);
-			}
-			else if (type == "Scale") {
-				keystream >> m_spriteScale.x >> m_spriteScale.y;
-				m_sprite.setScale(m_spriteScale);
-			}
-			else if (type == "AnimationType") {
-				keystream >> m_animType;
-			}
-			else if (type == "Animation") {
-				std::string name;
-				keystream >> name;
-				if (m_animations.find(name) != m_animations.end()) {
-					std::cerr << "Duplicate Animation " << name << "\n";
-					continue;
-				}
-				Anim_Base* anim = nullptr;
-				if (m_animType == "Directional") {
-					anim = new Anim_Directional();
-				}
-				else {//to be expanded 
-					std::cerr << "unknown type of animations " << "\n ";
-					continue;
-				}
-				keystream >> *anim;
-				anim->SetSpriteSheet(this);
-				anim->SetName(name);
-				anim->Reset();
-				m_animations.emplace(name, anim);
-				if (m_animationCurrent) { continue;}
-				m_animationCurrent = anim;
-				m_animationCurrent->Play();
-			}else if (type == "RenderPart") {
-				SpritePart part;
-				if (!(keystream >> part.rectangle.left >>
-					part.rectangle.top >> part.rectangle.width >>
-					part.rectangle.height >> part.layerOffset)){
-						std::cerr << "Invalid RenderPart in " << i_file << '\n';
+			int type;
+			if (!(keystream >> type)) { continue; }
+			SheetProperties property;
+			property = static_cast<SheetProperties>(type);
+			switch (property){
+				case SheetProperties::EntityEvents: {
+					EntityState event;
+					int tempEvent;
+					if (!(keystream >> tempEvent)) { continue; }
+					event = static_cast<EntityState>(tempEvent);
+					std::string animation;
+					if (!(keystream >> animation)) { continue; }
+					if (previewPose && (event != *previewPose || m_actionsToAnimations.count(event))) { continue; }
+					if (!m_textureManager->RequireResource(animation)) {
 						continue;
 					}
-				const sf::IntRect& rect = part.rectangle;
-
-				// Size must appear before RenderPart in the sheet file.
-				if (rect.left < 0 || rect.top < 0 ||
-					rect.width <= 0 || rect.height <= 0 ||
-					rect.width > m_spriteSize.x ||
-					rect.height > m_spriteSize.y ||
-					rect.left > m_spriteSize.x - rect.width ||
-					rect.top > m_spriteSize.y - rect.height) {
-					std::cerr << "RenderPart outside frame in "
-							  << i_file << '\n';
-					continue;
+					m_actionsToAnimations[event].push_back(animation);
+					break;
+				}
+				case SheetProperties::Texture: {
+					if (m_texture != "") {
+						std::cerr << "Duplicate texture entries in: " << i_file << "\n";
+						continue;
 					}
+					std::string texture;
+					keystream >> texture;
+					if (!m_textureManager->RequireResource(texture)) {
+						std::cerr << "Could not set up the texture: " << texture << "\n";
+						continue;
+					}
+					m_texture = texture;
+					if (!m_textureManager->GetResource(texture)) {
 
-				m_parts.push_back(part);
+					}
+					else {
 
+					}
+					m_sprite.setTexture(*m_textureManager->GetResource(m_texture));
+					break;
+				}
+				case SheetProperties::Size: {
+					keystream >> m_spriteSize.x >> m_spriteSize.y;
+					SetSpriteSize(m_spriteSize);
+					break;
+				}
+				case SheetProperties::Scale: {
+					keystream >> m_spriteScale.x >> m_spriteScale.y;
+					m_sprite.setScale(m_spriteScale);
+					break;
+				}
+				case SheetProperties::AnimationType: {
+					keystream >> m_animType;
+					break;
+				}
+				case SheetProperties::Animations: {
+					std::string name;
+					keystream >> name;
+					if (m_animations.find(name) != m_animations.end()) {
+						std::cerr << "Duplicate Animation " << name << "\n";
+						continue;
+					}
+					Anim_Base* anim = nullptr;
+					if (m_animType == "Directional") {
+						anim = new Anim_Directional();
+					}else if (m_animType =="DirectionRows"){
+						anim = new Anim_DirectionRows();
+					}
+					else {//to be expanded
+						std::cerr << "unknown type of animations " << "\n ";
+						continue;
+					}
+					keystream >> *anim;
+					anim->SetSpriteSheet(this);
+					anim->SetName(name);
+					anim->Reset();
+					m_animations.emplace(name, anim);
+					if (m_animationCurrent) { continue;}
+					m_animationCurrent = anim;
+					m_animationCurrent->Play();
+					break;
+				}
+				case SheetProperties::RenderPart: {
+					SpritePart part;
+					if (!(keystream >> part.rectangle.left >>
+						part.rectangle.top >> part.rectangle.width >>
+						part.rectangle.height >> part.layerOffset)){
+						std::cerr << "Invalid RenderPart in " << i_file << '\n';
+						continue;
+						}
+					const sf::IntRect& rect = part.rectangle;
+
+					// Size must appear before RenderPart in the sheet file.
+					if (rect.left < 0 || rect.top < 0 ||
+						rect.width <= 0 || rect.height <= 0 ||
+						rect.width > m_spriteSize.x ||
+						rect.height > m_spriteSize.y ||
+						rect.left > m_spriteSize.x - rect.width ||
+						rect.top > m_spriteSize.y - rect.height) {
+						std::cerr << "RenderPart outside frame in "
+								  << i_file << '\n';
+						continue;
+						}
+
+					m_parts.push_back(part);
+					break;
+
+				}
+				default:
+					break;
 			}
 		}
 		sheet.close();
+
+		const EntityState initial = previewPose ? *previewPose : EntityState::Idle;
+		if (m_animType == "DirectionRows" &&
+			!SetStateAnimation(initial, initial == EntityState::Idle_Crouch ? "Idle_Crouch" : "Idle", true, true)) {
+			std::cerr << "Could not bind the idle texture in " << i_file << '\n';
+			return false;
+			}
+		if (previewPose && m_animationCurrent) { m_animationCurrent->Reset(); }
 		return true;
 	}
 	std::cerr << "Failed oppening the file " << i_file << "\n";
 	return false;
 }
 void SpriteSheet::ReleaseSheet() {
+	m_sprite = sf::Sprite{};
 	m_parts.clear();
-	m_textureManager->ReleaseResource(m_texture);
+	for (const auto& mapping : m_actionsToAnimations) {
+		for (const auto& texture : mapping.second) { m_textureManager->ReleaseResource(texture); }
+	}
+	m_actionsToAnimations.clear();
+	if (m_texture != "") {
+		m_textureManager->ReleaseResource(m_texture);
+		m_texture.clear();
+	}
 	m_animationCurrent = nullptr;
 	while (m_animations.begin() != m_animations.end()) {
 		delete m_animations.begin()->second;
@@ -126,11 +173,12 @@ void SpriteSheet::SetSpritePos(const sf::Vector2f& i_pos) {
 }
 void SpriteSheet::SetSpriteDir(const Direction& i_dir) {
 	if (m_direction == i_dir) { return; }
+
 	m_direction = i_dir;
-	/*if (m_animationCurrent->IsPlaying()) {
-		m_animationCurrent->Stop(); 
+
+	if (m_animationCurrent) {
+		m_animationCurrent->CropSprite();
 	}
-	m_animationCurrent->CropSprite();*/
 }
 Direction SpriteSheet::GetSpriteDir() {
 	return m_direction;
@@ -140,16 +188,42 @@ void SpriteSheet::CropSprite(const sf::IntRect& i_rect) {
 	m_sprite.setTextureRect(i_rect);
 }
 
-bool SpriteSheet::SetAnimation(const std::string& i_name, const bool& i_play, const bool& i_loop) {
-	auto itr = m_animations.find(i_name);
-	if (itr == m_animations.end()) { return false; }
-	if (itr->second == m_animationCurrent) { return false;}
-	if (m_animationCurrent) { m_animationCurrent->Stop(); }
- 	m_animationCurrent = itr->second;
-	m_animationCurrent->SetLooping(i_loop);
-	if (i_play) { m_animationCurrent->Play(); }
-	m_animationCurrent->CropSprite();
+bool SpriteSheet::SetAnimation(const std::string& name, const bool& play, const bool& loop, const std::string& textureId) {
+	const auto clip = m_animations.find(name);
+	if (clip == m_animations.end()) { return false; }
+
+	const std::string& id = textureId.empty() ? m_texture : textureId;
+	sf::Texture* texture = m_textureManager->GetResource(id);
+	if (!texture) { return false; }
+
+	if (m_animationCurrent == clip->second &&
+		m_sprite.getTexture() == texture) {
+		return false;
+		}
+
+	if (m_animationCurrent) {
+		m_animationCurrent->Stop();
+	}
+
+	m_sprite.setTexture(*texture);	
+	m_animationCurrent = clip->second;
+	m_animationCurrent->SetLooping(loop);
+	m_animationCurrent->Reset();  // Applies frame zero to the new texture.
+	if (play) { m_animationCurrent->Play(); }
 	return true;
+}
+bool SpriteSheet::SetStateAnimation(EntityState state,const std::string& clip,
+									bool play, bool loop ,std::size_t variant) {
+	// Older sheets use one default texture for all clips.
+	if (m_actionsToAnimations.empty()) {
+		return SetAnimation(clip, play, loop);
+	}
+	const auto entry = m_actionsToAnimations.find(state);
+	if (entry == m_actionsToAnimations.end() ||
+		variant >= entry->second.size()) {
+		return false;
+	}
+	return SetAnimation(clip, play, loop, entry->second[variant]);
 }
 
 void SpriteSheet::Update(const sf::Time& i_dT) {

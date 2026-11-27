@@ -1,0 +1,89 @@
+//
+// Created by mariakutran on 27.11.2026.
+//
+
+#include "S_HP.h"
+#include "C_HP.h"
+#include "C_Type.h"
+#include "S_Lighting.h"
+
+S_HP::S_HP(SystemManager* i_systemManager): S_Base(System::Health, i_systemManager) {
+    Bitmask req;
+    req.turnOnBit((unsigned int)Component::HP);
+    m_requiredComponents.push_back(req);
+    req.Clear();
+    m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::Map_Changed, this);
+    m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::Attack_Action, this );
+    m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::Healed, this);
+}
+
+void S_HP::Update(float i_dT) {
+    ApplyLighting();
+}
+
+void S_HP::Notify(const Message &i_message) {
+    EntityMessage m = (EntityMessage)i_message.m_type;
+    switch(m) {
+        case  EntityMessage::Map_Changed:{
+            break;
+        }
+        case EntityMessage::Attack_Action: {
+            HandleDamage(i_message.m_int,i_message.m_receiver);
+        }
+        case EntityMessage::Healed: {
+            HandleHeal(i_message.m_int, i_message.m_receiver);
+        }
+        default:
+            break;
+    }
+}
+
+void S_HP::HandleEvent(const EntityId &i_entity, const EntityEvent &i_event) {
+}
+
+void S_HP::LoadMaterial(const std::string &i_materialName) {
+}
+
+void S_HP::LoadMaterials() {
+
+}
+
+void S_HP::SetPlayer(const EntityId &i_player) {
+    m_player = i_player;
+}
+
+void S_HP::HandleDamage(const float &i_damage, const EntityId& i_target) {
+    C_HP* hp = m_systemMgr->GetEntityManager()->GetComponent<C_HP>(i_target,Component::HP );
+    C_Type* type = m_systemMgr->GetEntityManager()->GetComponent<C_Type>(i_target, Component::Type);
+    if (!hp || !type){return;}
+    float health = hp->GetHealth();
+    health -= i_damage;
+    hp->SetHealth(health);
+    if (type->GetType() == EntityType::Player) {
+        ApplyLighting();
+    }
+
+}
+
+void S_HP::HandleHeal(const float &i_hp, const EntityId &i_target) {
+    C_HP* hp = m_systemMgr->GetEntityManager()->GetComponent<C_HP>(i_target,Component::HP );
+    C_Type* type = m_systemMgr->GetEntityManager()->GetComponent<C_Type>(i_target, Component::Type);
+    if (!hp || !type){return;}
+    float health = hp->GetHealth();
+    health += i_hp;
+    hp->SetHealth(health);
+    if (type->GetType() == EntityType::Player) {
+        ApplyLighting();
+    }
+}
+
+void S_HP::ApplyLighting() {
+    if (m_player == InvalidEntityId) {return;}
+    C_HP* hp = m_systemMgr->GetEntityManager()->GetComponent<C_HP>(m_player,Component::HP );
+    S_Lighting* lighting = m_systemMgr->GetSystem<S_Lighting>(System::Lighting);
+    float health = hp->GetHealth();
+    health > 0.2f ? lighting->SetAmbient(lighting->GetIntitialAmbient())
+        :lighting->SetAmbient(sf::Color(125, 50, 60));
+
+
+}

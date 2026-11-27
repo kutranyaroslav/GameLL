@@ -16,7 +16,27 @@ void S_Movement::Update(float i_dT) {
 	for (auto& entity : m_entities) {
 		C_Position* position = entities->GetComponent<C_Position>(entity, Component::Position);
 		C_Movable* movable = entities->GetComponent<C_Movable>(entity, Component::Movable);
-		MovementStep(i_dT,movable, position);
+		const sf::Vector2f input = movable->GetAcceleration();
+
+		if (input.x != 0.f || input.y != 0.f) {
+			Direction facing;
+
+			if (input.y < 0.f) {
+				facing = Direction::Up;
+				if (input.x < 0.f) facing = Direction::LeftUp;
+				if (input.x > 0.f) facing = Direction::RightUp;
+			} else if (input.y > 0.f) {
+				facing = Direction::Down;
+				if (input.x < 0.f) facing = Direction::LeftDown;
+				if (input.x > 0.f) facing = Direction::RightDown;
+			} else {
+				facing = input.x < 0.f ? Direction::Left : Direction::Right;
+			}
+
+			SetDirection(entity, facing);
+		}
+
+		MovementStep(i_dT, movable, position);
  		position->MoveBy(sf::Vector2f((movable->GetVelocity().x* i_dT),(movable->GetVelocity().y * i_dT)));
 	}
 }
@@ -49,39 +69,19 @@ const sf::Vector2f& S_Movement::GetTileFriction(unsigned int i_elevation, unsign
 	return (t ? t->m_properties->m_friction : m_gameMap->GetDefaultTile()->m_friction);
 }
 
-void S_Movement::HandleEvent(const EntityId& i_entity, const EntityEvent& i_event) {
-	switch (i_event)
-	{
-	case EntityEvent::Colliding_X:
-		StopEntity(i_entity, Axis::x);
-		break;
-	case EntityEvent::Colliding_Y:
-		StopEntity(i_entity, Axis::y);
-		break;
-	case EntityEvent::Moving_Left:
-		SetDirection(i_entity, Direction::Left);
-		break;
-	case EntityEvent::Moving_Right:
-		SetDirection(i_entity, Direction::Right);
-		break;
-	case EntityEvent::Moving_Up:
-	{
-		C_Movable* movable = m_systemMgr->GetEntityManager()->GetComponent<C_Movable>(i_entity, Component::Movable);
-		if (movable->GetVelocity().x == 0) {
-			SetDirection(i_entity, Direction::Up);
-		}
-	}
-	break;
-	case EntityEvent::Moving_Down:
-	{
-		C_Movable* movable = m_systemMgr->GetEntityManager()->GetComponent<C_Movable>(i_entity, Component::Movable);
-		if (movable->GetVelocity().x == 0) {
-			SetDirection(i_entity, Direction::Down);
-		}
-	}
-	break;
-	default:
-		break;
+void S_Movement::HandleEvent(const EntityId& i_entity,
+							 const EntityEvent& i_event) {
+	switch (i_event) {
+		case EntityEvent::Colliding_X:
+			StopEntity(i_entity, Axis::x);
+			break;
+
+		case EntityEvent::Colliding_Y:
+			StopEntity(i_entity, Axis::y);
+			break;
+
+		default:
+			break;
 	}
 }
 void S_Movement::Notify(const Message& i_message) {

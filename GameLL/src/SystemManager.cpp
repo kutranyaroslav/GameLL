@@ -11,6 +11,7 @@
 #include "S_Lighting.h"
 #include "S_Particles.h"
 #include "S_Interaction.h"
+#include "S_HP.h"
 SystemManager::SystemManager() :m_entityManager(nullptr), m_context(nullptr){
 	m_systems[System::Control] = new S_Control(this);
 	m_systems[System::Movement] = new S_Movement(this);
@@ -22,6 +23,7 @@ SystemManager::SystemManager() :m_entityManager(nullptr), m_context(nullptr){
 	m_systems[System::Lighting] = new S_Lighting(this);
 	m_systems[System::Particles] = new S_Particles(this);
 	m_systems[System::Interaction] = new S_Interaction(this);
+	m_systems[System::Health] = new S_HP(this);
 
 }
 SystemManager::~SystemManager() { PurgeSystems(); }

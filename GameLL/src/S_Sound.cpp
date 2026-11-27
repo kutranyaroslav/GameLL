@@ -145,9 +145,6 @@ void S_Sound::Notify(const Message& i_message) {
 			case EntityState::Walking:
 				sound = EntitySound::Footstep;
 				break;
-			case EntityState::Attacking:
-				sound = EntitySound::Attack;
-				break;
 			case EntityState::Hurt:
 				sound = EntitySound::Hurt;
 				break;
@@ -214,9 +211,7 @@ void S_Sound::Notify(const Message& i_message) {
 		case (int)EntityState::Walking:
 			sound = EntitySound::Footstep;
 			break;
-		case (int)EntityState::Attacking:
-			sound = EntitySound::Attack;
-			break;
+
 		case (int)EntityState::Hurt:
 			sound = EntitySound::Hurt;
 			break;	

@@ -69,24 +69,29 @@ void S_SheetAnimation::Notify(const Message& i_message) {
 	EntityMessage m = (EntityMessage)i_message.m_type;
 	C_SpriteSheet* sprite = m_systemMgr->GetEntityManager()->GetComponent<C_SpriteSheet>(i_message.m_receiver, Component::SpriteSheet);
 	C_Movable* mov = m_systemMgr->GetEntityManager()->GetComponent<C_Movable>(i_message.m_receiver, Component::Movable);
+
+	if (!sprite || !sprite->GetSpriteSheet()) { return; }
+	SpriteSheet* sheet = sprite->GetSpriteSheet();
 	switch (m) {
 	case EntityMessage::State_Changed: {
 		EntityState s = (EntityState)i_message.m_int;
 		switch (s) {
 		case EntityState::Idle:
-			ChangeAnimation(i_message.m_receiver, "Idle", true, true);
-			break;
-		case EntityState::Walking:
-			ChangeAnimation(i_message.m_receiver, "Walk", true, true);
-			break;
-		case EntityState::Attacking:
-			ChangeAnimation(i_message.m_receiver, "Attack", true, false);
-			break;
+				sheet->SetStateAnimation(EntityState::Idle, "Idle", true, true);
+				break;
+		case EntityState::Walking:  // Add this line
+		case  EntityState::Run:
+			   sheet->SetStateAnimation(EntityState::Run, "Run", true, true);
+				break;
 		case EntityState::Hurt:
 			break;
 		case EntityState::Dying:
-			ChangeAnimation(i_message.m_receiver, "Death", true, false);
+			ChangeAnimation(i_message.m_receiver, "Dying", true, false);
 			break;
+		case EntityState::Idle_Crouch: {
+			sheet->SetStateAnimation(EntityState::Idle_Crouch, "Idle_Crouch", true, true);
+		}
+
 		}
 		break;
 	}
@@ -114,7 +119,14 @@ void S_SheetAnimation::HandleEvent(const EntityId& i_entity, const EntityEvent& 
 				m_doorAnimationToFinish[i_entity] = false;
 			}
 			break;
-
+		case EntityEvent::Spawned: {
+			auto* entities = m_systemMgr->GetEntityManager();
+			auto* state = entities->GetComponent<C_State>(i_entity, Component::State);
+			auto* sprite = entities->GetComponent<C_SpriteSheet>(i_entity, Component::SpriteSheet);
+			if (state && sprite) {
+				sprite->GetSpriteSheet()->SetStateAnimation(state->GetState(), "Idle", true, true);
+			}
+		}
 		default:
 			break;
 	}

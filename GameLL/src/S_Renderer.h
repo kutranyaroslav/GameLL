@@ -16,8 +16,13 @@ public:
 	void Render(sf::RenderTarget& target, const sf::View& view, unsigned int layer);
 	void LoadMaterial(const std::string& i_materialName) override;
 	void LoadMaterials() override;
+	void SetShowHitBox(const bool& i_show);
+	bool& GetShowHitBox();
+	void SortDrawables();
 private:
 	void SetSheetDirection(const EntityId& i_entity, const Direction& i_dir);
-	void SortDrawables();
+	//For dev mode
+	bool m_showHitBox = false;
+	sf::RectangleShape m_AABB;
 };
 

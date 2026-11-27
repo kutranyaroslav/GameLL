@@ -37,7 +37,11 @@ protected:
 	Frame m_currentFrame;
 	Frame m_startFrame;
 	Frame m_endFrameEast;
+	Frame m_endFrameEastSouth;
+	Frame m_endFrameEastNorth;
 	Frame m_endFrameWest;
+	Frame m_endFrameWestSouth;
+	Frame m_endFrameWestNorth;
 	Frame m_endFrameNorth;
 	Frame m_endFrameSouth;
 	Frame m_rowFrame;

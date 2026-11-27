@@ -1,11 +1,13 @@
 #include "Map.h"
 #include "S_Collision.h"
 #include "S_Movement.h"
+#include "S_Renderer.h"
 #include "S_Interaction.h"
 #include "C_SpriteSheet.h"
 #include <cctype>
 #include <exception>
 #include <iomanip>
+#include <deque>
 #include <sstream>
 #include <vector>
 #include <cmath>
@@ -188,6 +190,11 @@ TileMap* Map::GetTileMap()
 {
 	return &m_tilemap;
 }
+
+std::vector<EntityPlacement>* Map::GetEntityPlacements() {
+	return &m_entityPlacements;
+}
+
 //all coords given to the function must be divided by tile size
  Tile* Map::GetTile(unsigned int i_x, unsigned int i_y, unsigned int i_layer) {
 	if(i_x < 0 || i_y < 0 || i_x>= m_maxMapSize.x 
@@ -249,6 +256,127 @@ void Map::Draw(sf::RenderTarget& i_target, const sf::View& i_view,unsigned int i
 	}
 }
 
+bool Map::PlaceEditorEntity(const std::string& name, sf::Vector2f position, unsigned layer, int* placedId) {
+	if (m_mapFileName.empty() || layer >= Sheet::Num_Layers ||
+		position.x < 0 || position.y < 0 || position.x >= m_maxMapSize.x * Sheet::Tile_Size ||
+		position.y >= m_maxMapSize.y * Sheet::Tile_Size || (name == "PLAYER" && m_playerId >= 0)) {
+		return false;
+	}
+	auto* entities = m_context->m_entityManager;
+	const int id = entities->AddEntity(name);
+	if (id < 0) { return false; }
+	auto* transform = entities->GetComponent<C_Position>(id, Component::Position);
+	if (!transform) { entities->RemoveEntity(id); return false; }
+	transform->SetPosition(position);
+	transform->SetElevation(layer);
+	if (name == "PLAYER") { m_playerId = id; }
+	std::ostringstream record;
+	record << std::setprecision(9) << "ENTITY " << name << ' ' << position.x << ' ' << position.y << ' ' << layer;
+	m_entityPlacements.push_back({id, {}, record.str()});
+	if (placedId) { *placedId = id; }
+	return true;
+}
+
+EntityPlacement* Map::FindPlacement(int id) {
+	if (id < 0) { return nullptr; }
+	auto it = std::find_if(m_entityPlacements.begin(), m_entityPlacements.end(),
+		[id](const EntityPlacement& entry) { return entry.id == id; });
+	return it == m_entityPlacements.end() ? nullptr : &*it;
+}
+
+namespace {
+	constexpr float handleRadius = 6.f;
+	sf::FloatRect HandleBounds(sf::Vector2f pos) {
+		return {pos.x - handleRadius, pos.y - handleRadius, 2.f * handleRadius, 2.f * handleRadius};
+	}
+	bool SpritePixelHit(const sf::Sprite& sprite, sf::Vector2f position, sf::Vector2f point) {
+		// The renderer may not have synchronized a freshly placed sprite yet.
+		sf::Sprite placed = sprite;
+		placed.setPosition(position);
+		const auto local = placed.getInverseTransform().transformPoint(point);
+		if (!placed.getLocalBounds().contains(local) || !placed.getTexture()) { return false; }
+		const auto rect = placed.getTextureRect();
+		const int x = rect.left + (rect.width < 0 ? -1 - int(local.x) : int(local.x));
+		const int y = rect.top + (rect.height < 0 ? -1 - int(local.y) : int(local.y));
+		const auto size = placed.getTexture()->getSize();
+		if (x < 0 || y < 0 || unsigned(x) >= size.x || unsigned(y) >= size.y) { return false; }
+		return placed.getTexture()->copyToImage().getPixel(x, y).a != 0;
+	}
+}
+
+int Map::PickEditorEntity(sf::Vector2f point, unsigned layer, sf::Vector2f& grabOffset) const {
+	int best = -1;
+	float bestY = 0.f;
+	bool bestHandle = false;
+	for (const auto& entry : m_entityPlacements) {
+		if (entry.id < 0) { continue; }
+		auto* transform = m_context->m_entityManager->GetComponent<C_Position>(entry.id, Component::Position);
+		if (!transform || transform->getElevation() != layer) { continue; }
+		const auto pos = transform->GetPosition();
+		const bool handle = HandleBounds(pos).contains(point);
+		if (best >= 0 && (bestHandle > handle || (handle == bestHandle && pos.y < bestY))) { continue; }
+		if (!handle) {
+			auto* component = m_context->m_entityManager->GetComponent<C_SpriteSheet>(entry.id, Component::SpriteSheet);
+			if (!component || !component->GetSpriteSheet() ||
+				!SpritePixelHit(*component->GetSpriteSheet()->GetSprite(), pos, point)) { continue; }
+		}
+		best = entry.id;
+		bestY = pos.y;
+		bestHandle = handle;
+		grabOffset = pos - point;
+	}
+	return best;
+}
+
+void Map::DrawEntityHandles(sf::RenderTarget& target, unsigned layer, int selected) const {
+	sf::RectangleShape handle({2.f * handleRadius, 2.f * handleRadius});
+	handle.setOutlineThickness(1.5f);
+	handle.setFillColor({24, 29, 38, 155});
+	for (const auto& entry : m_entityPlacements) {
+		if (entry.id < 0) { continue; }
+		auto* transform = m_context->m_entityManager->GetComponent<C_Position>(entry.id, Component::Position);
+		if (!transform || transform->getElevation() != layer) { continue; }
+		handle.setPosition(HandleBounds(transform->GetPosition()).getPosition());
+		handle.setOutlineColor(entry.id == selected ? sf::Color::Yellow : sf::Color(139, 207, 245));
+		target.draw(handle);
+	}
+}
+
+bool Map::MoveEditorEntity(int id, sf::Vector2f position) {
+	auto* entry = FindPlacement(id);
+	if (!entry || position.x < 0 || position.y < 0 || position.x >= m_maxMapSize.x * Sheet::Tile_Size ||
+		position.y >= m_maxMapSize.y * Sheet::Tile_Size) { return false; }
+	auto* entities = m_context->m_entityManager;
+	auto* transform = entities->GetComponent<C_Position>(id, Component::Position);
+	if (!transform || position == transform->GetPosition()) { return false; }
+	transform->SetPosition(position);
+	if (auto* sprite = entities->GetComponent<C_SpriteSheet>(id, Component::SpriteSheet)) {
+		if (sprite->GetSpriteSheet()) { sprite->UpdatePosition(position); }
+	}
+	if (auto* collider = entities->GetComponent<C_Collidable>(id, Component::Collidable)) { collider->SetPosition(position); }
+	if (auto* renderer = m_context->m_systemManager->GetSystem<S_Renderer>(System::Renderer)) {
+		renderer->SortDrawables();
+	}
+	const auto tokens = TokenizeConfigLine(entry->row);
+	std::ostringstream coords;
+	coords << std::setprecision(9) << position.x << ' ' << position.y;
+	if (tokens.size() >= 4) {
+		entry->row.replace(tokens[2].begin, tokens[3].end - tokens[2].begin, coords.str());
+	} else {
+		entry->row = "ENTITY " + entities->GetEntityName(id) + ' ' + coords.str() + ' ' + std::to_string(transform->getElevation());
+	}
+	return true;
+}
+
+bool Map::RemoveEditorEntity(int id) {
+	auto* entry = FindPlacement(id);
+	if (!entry || !m_context->m_entityManager->RemoveEntity(id)) { return false; }
+	entry->id = -1;
+	entry->row.clear();
+	if (m_playerId == id) { m_playerId = -1; }
+	return true;
+}
+
 bool Map::SaveTiles()
 {
 	if (m_mapFileName.empty()) { return false; }
@@ -260,6 +388,12 @@ bool Map::SaveTiles()
 
 	std::string line;
 	bool hasSizeHeader = false;
+	bool reachedTiles = false;
+	// Identical rows are distinct placements. Match them in their original order.
+	std::unordered_map<std::string, std::deque<const EntityPlacement*>> saved;
+	for (const auto& entry : m_entityPlacements) {
+		if (!entry.savedRow.empty()) { saved[entry.savedRow].push_back(&entry); }
+	}
 
 	while (std::getline(file, line))
 	{
@@ -269,12 +403,26 @@ bool Map::SaveTiles()
 		stream >> type;
 		if (type == "SIZE") { hasSizeHeader = true; }
 
-		if (type == "TILE")
-			break;
-
-		headerLines.push_back(line);
+		if (type == "TILE") { reachedTiles = true; }
+		if (type == "ENTITY") {
+			auto found = saved.find(line);
+			if (found != saved.end() && !found->second.empty()) {
+				const auto* entry = found->second.front();
+				found->second.pop_front();
+				if (!entry->row.empty()) { headerLines.push_back(entry->row); }
+			} else { headerLines.push_back(line); }
+		} else if (!reachedTiles) { headerLines.push_back(line); }
 	}
 
+	if (file.bad()) { return false; }
+	for (const auto& group : saved) {
+		for (const auto* entry : group.second) {
+			if (entry->row != entry->savedRow) {
+				std::cerr << "Map entity changed on disk during editing: " << entry->savedRow << '\n';
+				return false;
+			}
+		}
+	}
 	file.close();
 	// An unreadable, empty, or malformed source must never be replaced by a
 	// headerless map. Keep the original intact so it can be repaired manually.
@@ -291,12 +439,16 @@ bool Map::SaveTiles()
 	}
 
 
-	std::ofstream outFile(m_mapFileName, std::ios::trunc);
+	const std::filesystem::path staging = m_mapFileName + ".saving";
+	std::ofstream outFile(staging, std::ios::trunc);
 	if (!outFile.is_open())
 		return false;
 	for (const std::string& line : headerLines)
 	{
 		outFile << line << '\n';
+	}
+	for (const auto& entry : m_entityPlacements) {
+		if (entry.savedRow.empty() && !entry.row.empty()) { outFile << entry.row << '\n'; }
 	}
 	//saving of the tiles 
 
@@ -330,13 +482,25 @@ bool Map::SaveTiles()
 
 	}
 	outFile.close();
-	return outFile.good();
+	std::error_code error;
+	if (outFile.good()) {
+		std::filesystem::rename(staging, m_mapFileName, error);
+		if (!error) {
+			m_entityPlacements.erase(std::remove_if(m_entityPlacements.begin(), m_entityPlacements.end(),
+				[](const EntityPlacement& entry) { return entry.row.empty(); }), m_entityPlacements.end());
+			for (auto& entry : m_entityPlacements) { entry.savedRow = entry.row; }
+			return true;
+		}
+	}
+	std::filesystem::remove(staging, error);
+	return false;
 
 }
 
 
 
 void Map::PurgeMap() {
+	m_entityPlacements.clear();
 	m_tileCount = 0;
 	for (auto& itr : m_tilemap) {
 		delete itr.second;
@@ -507,6 +671,7 @@ void Map::LoadMap(const std::string& i_path) {
 				keystream >> m_defaultTile.m_friction.x >> m_defaultTile.m_friction.y;
 			}
 			else if (type == "ENTITY") {
+				m_entityPlacements.push_back({-1, line, line});
 				std::string name; 
 				keystream >> name;
 				if (name == "PLAYER" && m_playerId != -1) {
@@ -516,7 +681,10 @@ void Map::LoadMap(const std::string& i_path) {
 				if (entityId < 0) { continue; }
 				if (name == "PLAYER") { m_playerId = entityId; }
 				C_Base* position = m_context->m_entityManager->GetComponent<C_Position>(entityId, Component::Position);
-				if (position) { keystream >> *position; }
+				if (position) {
+					keystream >> *position;
+					m_entityPlacements.back().id = entityId;
+				}
 			}
 		}
 
