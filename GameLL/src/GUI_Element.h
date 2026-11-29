@@ -7,7 +7,8 @@
 
 
 enum class GUI_ElementState { Neutral, Focused, Clicked};
-enum class GUI_ElementType { None, Window, Label, Button, Scrollbar, Textfield,Tileset,Viewport,Droplist,ItemPreview };
+enum class GUI_ElementType { None, Window, Label, Button, Scrollbar, Textfield,Tileset,Viewport,Droplist,CameraFeed,MenuOption,ItemPreview  };
+
 class GUI_Manager;
 
 struct GUI_Style {

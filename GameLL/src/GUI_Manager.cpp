@@ -1,5 +1,7 @@
 #include "GUI_Manager.h"
 #include "GUI_ItemPreview.h"
+#include "GUI_CameraFeed.h"
+#include "GUI_MenuOption.h"
 #include <exception>
 #include <string>
 
@@ -45,6 +47,8 @@ GUI_Manager::GUI_Manager(EventManager* i_eventMgr, SharedContext* i_context):
 m_eventMgr(i_eventMgr), m_context(i_context), m_currentState(StateType(0))
 {
 	RegisterElement<GUI_Label>(GUI_ElementType::Label);
+	RegisterElement<GUI_CameraFeed>(GUI_ElementType::CameraFeed);
+	RegisterElement<GUI_MenuOption>(GUI_ElementType::MenuOption);
 	//RegisterElement<GUI_Button>(GUI_ElementType::Button);
 	RegisterElement<GUI_Scrollbar>(GUI_ElementType::Scrollbar);
 	RegisterElement<GUI_Textfield>(GUI_ElementType::Textfield);
@@ -52,6 +56,8 @@ m_eventMgr(i_eventMgr), m_context(i_context), m_currentState(StateType(0))
 	RegisterElement<GUI_Viewport>(GUI_ElementType::Viewport);
 	RegisterElement<GUI_Droplist>(GUI_ElementType::Droplist);
 	//RegisterElement<GUI_Window>(GUI_ElementType::Window);
+	m_elemTypes.emplace("CameraFeed", GUI_ElementType::CameraFeed);
+	m_elemTypes.emplace("MenuOption", GUI_ElementType::MenuOption);
 	m_elemTypes.emplace("Label", GUI_ElementType::Label);
 	m_elemTypes.emplace("Button", GUI_ElementType::Button);
 	m_elemTypes.emplace("Scrollbar", GUI_ElementType::Scrollbar);
@@ -271,31 +277,8 @@ GUI_Element* GUI_Manager::CreateElement(const GUI_ElementType& i_id, GUI_Interfa
 
 GUI_ElementType GUI_Manager::StringToType(const std::string& i_string)
 {
-	if (i_string == "Label") {
-		return GUI_ElementType::Label;
-	}
-	else if (i_string == "Textfield") {
-		return GUI_ElementType::Textfield; 
-	}
-	else if (i_string == "Scrollbar") {
-		return GUI_ElementType::Scrollbar;
-	}
-	else if (i_string == "Window") {
-		return GUI_ElementType::Window;
-	}
-	else if (i_string == "Button") {
-		return GUI_ElementType::Button;
-	}
-	else if (i_string == "Tileset") {
-		return GUI_ElementType::Tileset;
-	}
-	else if (i_string == "Viewport") {
-		return GUI_ElementType::Viewport;
-	}
-	else if (i_string == "Droplist") {
-		return GUI_ElementType::Droplist;
-	}
-	return GUI_ElementType::None;
+	const auto type = m_elemTypes.find(i_string);
+	return type == m_elemTypes.end() ? GUI_ElementType::None : type->second;
 }
 
 bool GUI_Manager::LoadInterface(const StateType& i_state, const std::string& i_interface, const std::string& i_name)

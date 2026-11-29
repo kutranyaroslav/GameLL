@@ -117,6 +117,8 @@
     <ClCompile Include="src\GUI_Element.cpp" />
     <ClCompile Include="src\GUI_Interface.cpp" />
     <ClCompile Include="src\GUI_Label.cpp" />
+    <ClCompile Include="src\GUI_CameraFeed.cpp" />
+    <ClCompile Include="src\GUI_MenuOption.cpp" />
     <ClCompile Include="src\GUI_Manager.cpp" />
     <ClCompile Include="src\GUI_Scrollbar.cpp" />
     <ClCompile Include="src\GUI_Textfield.cpp" />
@@ -193,6 +195,8 @@
     <ClInclude Include="src\GUI_Events.h" />
     <ClInclude Include="src\GUI_Interface.h" />
     <ClInclude Include="src\GUI_Label.h" />
+    <ClInclude Include="src\GUI_CameraFeed.h" />
+    <ClInclude Include="src\GUI_MenuOption.h" />
     <ClInclude Include="src\GUI_Manager.h" />
     <ClInclude Include="src\GUI_Scrollbar.h" />
     <ClInclude Include="src\GUI_Textfield.h" />

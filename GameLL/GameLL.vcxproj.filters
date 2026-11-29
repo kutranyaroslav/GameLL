@@ -90,6 +90,12 @@
     <ClCompile Include="src\GUI_Label.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="src\GUI_CameraFeed.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\GUI_MenuOption.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="src\GUI_Manager.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -309,6 +315,12 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\GUI_Label.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\GUI_CameraFeed.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\GUI_MenuOption.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\GUI_Manager.h">
