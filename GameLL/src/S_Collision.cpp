@@ -1,5 +1,7 @@
 #include "S_Collision.h"
+#include "C_Interactable.h"
 #include "C_Type.h "
+#include "C_SpriteSheet.h"
 S_Collision::S_Collision(SystemManager* i_systemMgr) :S_Base(System::Collision, i_systemMgr), m_world(nullptr) {
 	Bitmask req; 
 	req.turnOnBit((unsigned int)Component::Collidable);
@@ -24,6 +26,23 @@ void S_Collision::Update(float i_dT){
 	for (auto& entity : m_entities) {
 		C_Position* pos = entities->GetComponent<C_Position>(entity, Component::Position);
 		C_Collidable* collidable = entities->GetComponent<C_Collidable>(entity, Component::Collidable);
+		auto* state = entities->GetComponent<C_State>(entity, Component::State);
+		SpriteSheet* crouchSheet = nullptr;
+
+		if (state && state->GetState() == EntityState::Idle_Crouch) {
+			auto* component = entities->GetComponent<C_SpriteSheet>(
+				entity, Component::SpriteSheet);
+			if (component) {
+				crouchSheet = component->GetSpriteSheet();
+			}
+		}
+
+		if (crouchSheet) {
+			const auto dir = crouchSheet->GetSpriteDir();
+			collidable->SetCrouchPose(crouchSheet->GetSprite(), dir, &crouchSheet->CrouchBounds().at(static_cast<size_t>(dir)));
+		} else {
+			collidable->SetCrouchPose(nullptr, Direction::Right);
+		}
 		collidable->SetPosition(pos->GetPosition());
 		collidable->ResetCollisionFlags();
 		CheckOutOfBounds(pos, collidable);
@@ -33,24 +52,14 @@ void S_Collision::Update(float i_dT){
 }
 
 void S_Collision::CheckOutOfBounds(C_Position* i_pos, C_Collidable* i_collidable) {
-	unsigned int TileSize = m_gameMap->GetTileSize();
-	if (i_pos->GetPosition().x < (i_collidable->GetCollidable().width)/2) {
-		i_pos->SetPosition(sf::Vector2f(i_collidable->GetCollidable().width/2, i_pos->GetPosition().y));
-		i_collidable->SetPosition(i_pos->GetPosition());
-	}
-	else if (i_pos->GetPosition().x > ((m_gameMap->GetMapSize().x * TileSize)-i_collidable->GetCollidable().width/2)) {
-		i_pos->SetPosition(sf::Vector2f(((m_gameMap->GetMapSize().x * TileSize)-i_collidable->GetCollidable().width/2), 
-			i_pos->GetPosition().y));
-		i_collidable->SetPosition(i_pos->GetPosition());
-	}
-
-	if (i_pos->GetPosition().y < (i_collidable->GetCollidable().height)/2) {
-		i_pos->SetPosition(sf::Vector2f(i_pos->GetPosition().x, i_collidable->GetCollidable().height/2));
-		i_collidable->SetPosition(i_pos->GetPosition());
-	}
-	else if (i_pos->GetPosition().y > ((m_gameMap->GetMapSize().y * TileSize)- i_collidable->GetCollidable().height /2 )) {
-		i_pos->SetPosition(sf::Vector2f(i_pos->GetPosition().x, ((m_gameMap->GetMapSize().y * TileSize)- 
-			i_collidable->GetCollidable().height/2)));
+	const auto box = i_collidable->GetCollidable();
+	if (box.width <= 0.f || box.height <= 0.f) { return; }
+	const auto size = m_gameMap->GetMapSize();
+	const auto tile = m_gameMap->GetTileSize();
+	const float x = std::clamp(box.left, 0.f, std::max(0.f, size.x * tile - box.width));
+	const float y = std::clamp(box.top, 0.f, std::max(0.f, size.y * tile - box.height));
+	if (x != box.left || y != box.top) {
+		i_pos->MoveBy(x - box.left, y - box.top);
 		i_collidable->SetPosition(i_pos->GetPosition());
 	}
 }
@@ -87,9 +96,6 @@ void S_Collision::MapCollisions(const EntityId& i_entity, C_Position* i_pos, C_C
 
  				if (!t->m_properties->m_solid) { continue; }
 				const sf::FloatRect localBounds = t->m_properties->GetCollisionBounds();
-				if (localBounds.left > 0 ) {
-					printf("Hello World");
-				}
 
 				sf::FloatRect TileAABB(
 					x * TileSize + localBounds.left,
@@ -148,91 +154,52 @@ void S_Collision::MapCollisions(const EntityId& i_entity, C_Position* i_pos, C_C
 }
 
 void S_Collision::EntityCollisions() {
-	EntityManagerNew* entities = m_systemMgr->GetEntityManager();
-	for (auto itr = m_entities.begin(); itr != m_entities.end(); ++itr) {
-		for (auto itr2 = std::next(itr); itr2 != m_entities.end(); ++itr2) {
-			C_Collidable* collidable1 = entities->GetComponent<C_Collidable>(*itr, Component::Collidable);
-			C_Collidable* collidable2 = entities->GetComponent<C_Collidable>(*itr2, Component::Collidable);
-			C_Type* type1 = entities->GetComponent<C_Type>(*itr, Component::Type);
-			C_Type* type2 = entities->GetComponent<C_Type>(*itr2, Component::Type);
-			if (!type1 || !type2 ){continue; }
-			if (collidable1->GetCollidable().intersects(collidable2->GetCollidable())) {
-				if (type1->GetType()==EntityType::Player) {
-					C_Position* i_pos = entities->GetComponent<C_Position>(*itr, Component::Position);
-					sf::FloatRect PlayerAABB =  collidable1->GetCollidable();
-					sf::FloatRect EntityAABB = collidable2->GetCollidable();
-					sf::FloatRect intersection;
-					PlayerAABB.intersects(EntityAABB, intersection);
-					float xDiff = ((PlayerAABB.left + (PlayerAABB.width / 2)) - (EntityAABB.left + (EntityAABB.width / 2)));
-					float yDiff = ((PlayerAABB.top + (PlayerAABB.height / 2)) - (EntityAABB.top + (EntityAABB.height / 2)));
-					float resolve = 0;
-					if (std::abs(xDiff) > std::abs(yDiff)) {
-							if (xDiff > 0) {
-								resolve = (EntityAABB.left + EntityAABB.width) - PlayerAABB.left;
-							}
-							else {
-								resolve = -((PlayerAABB.left + PlayerAABB.width) - EntityAABB.left);
-							}
-							i_pos->MoveBy(resolve, 0);
-							collidable1->SetPosition(i_pos->GetPosition());
-							m_systemMgr->AddEvent(*itr, (EventId)EntityEvent::Colliding_X);
-							collidable1->CollideOnX();
-						}
-						else {
-							if (yDiff > 0) {
-								resolve = (EntityAABB.top + EntityAABB.height) - PlayerAABB.top;
-							}
-							else {
-								resolve = -((PlayerAABB.top + PlayerAABB.height) - EntityAABB.top);
-
-							}
-							i_pos->MoveBy(0, resolve);
-							collidable1->SetPosition(i_pos->GetPosition());
-							m_systemMgr->AddEvent(*itr, (EventId)EntityEvent::Colliding_Y);
-							collidable1->CollideOnY();
-						}
-					}
-				else if (type2->GetType()==EntityType::Player) {
-					C_Position* i_pos = entities->GetComponent<C_Position>(*itr2, Component::Position);
-					sf::FloatRect PlayerAABB =  collidable2->GetCollidable();
-					sf::FloatRect EntityAABB = collidable1->GetCollidable();
-					sf::FloatRect intersection;
-					PlayerAABB.intersects(EntityAABB, intersection);
-					float xDiff = ((PlayerAABB.left + (PlayerAABB.width / 2)) - (EntityAABB.left + (EntityAABB.width / 2)));
-					float yDiff = ((PlayerAABB.top + (PlayerAABB.height / 2)) - (EntityAABB.top + (EntityAABB.height / 2)));
-					float resolve = 0;
-					if (std::abs(xDiff) > std::abs(yDiff)) {
-						if (xDiff > 0) {
-							resolve = (EntityAABB.left + EntityAABB.width) - PlayerAABB.left;
-						}
-						else {
-							resolve = -((PlayerAABB.left + PlayerAABB.width) - EntityAABB.left);
-						}
-						i_pos->MoveBy(resolve, 0);
-						collidable2->SetPosition(i_pos->GetPosition());
-						m_systemMgr->AddEvent(*itr2, (EventId)EntityEvent::Colliding_X);
-						collidable2->CollideOnX();
-					}
-					else {
-						if (yDiff > 0) {
-							resolve = (EntityAABB.top + EntityAABB.height) - PlayerAABB.top;
-						}
-						else {
-							resolve = -((PlayerAABB.top + PlayerAABB.height) - EntityAABB.top);
-
-						}
-						i_pos->MoveBy(0, resolve);
-						collidable2->SetPosition(i_pos->GetPosition());
-						m_systemMgr->AddEvent(*itr2, (EventId)EntityEvent::Colliding_Y);
-						collidable2->CollideOnY();
-					}
-				}
-
-
+	auto* entities = m_systemMgr->GetEntityManager();
+	for (auto player : m_entities) {
+		auto* playerType = entities->GetComponent<C_Type>(player, Component::Type);
+		if (!playerType || playerType->GetType() != EntityType::Player) { continue; }
+		auto* position = entities->GetComponent<C_Position>(player, Component::Position);
+		auto* collider = entities->GetComponent<C_Collidable>(player, Component::Collidable);
+		auto resolve = [&](const sf::FloatRect& obstacle, bool post) {
+			const auto box = collider->GetCollidable();
+			if (!box.intersects(obstacle)) { return; }
+			const float dx = box.left + box.width * .5f - (obstacle.left + obstacle.width * .5f);
+			const float dy = box.top + box.height * .5f - (obstacle.top + obstacle.height * .5f);
+			const float pushX = dx > 0 ? obstacle.left + obstacle.width - box.left : obstacle.left - box.left - box.width;
+			const float pushY = dy > 0 ? obstacle.top + obstacle.height - box.top : obstacle.top - box.top - box.height;
+			// On a narrow post, resolve the smallest penetration so a glancing
+			// contact at its inside edge lets the player slide into the opening.
+			if (post ? std::abs(pushX) < std::abs(pushY) : std::abs(dx) > std::abs(dy)) {
+				position->MoveBy(pushX, 0);
+				collider->CollideOnX();
+				m_systemMgr->AddEvent(player, (EventId)EntityEvent::Colliding_X);
+			} else {
+				position->MoveBy(0, pushY);
+				collider->CollideOnY();
+				m_systemMgr->AddEvent(player, (EventId)EntityEvent::Colliding_Y);
 			}
+			collider->SetPosition(position->GetPosition());
+		};
+		for (auto other : m_entities) {
+			if (other == player) { continue; }
+			auto* type = entities->GetComponent<C_Type>(other, Component::Type);
+			if (!type) { continue; }
+			if (type->GetType() == EntityType::Door) {
+				auto* door = entities->GetComponent<C_Interactable>(other, Component::Interactable);
+				if (door && door->GetDoorOpened()) {
+					auto* visual = entities->GetComponent<C_SpriteSheet>(other, Component::SpriteSheet);
+					auto* anchor = entities->GetComponent<C_Position>(other, Component::Position);
+					if (visual && visual->GetSpriteSheet()) {
+						for (const auto& post : visual->GetSpriteSheet()->OpenDoorPosts(anchor->GetPosition())) {
+							resolve(post, true);
+						}
+					}
+					continue;
+				}
+			}
+			resolve(entities->GetComponent<C_Collidable>(other, Component::Collidable)->GetCollidable(), false);
 		}
 	}
-
 }
 void S_Collision::Notify(const Message& i_message) {
 	if (static_cast<EntityMessage>(i_message.m_type) != EntityMessage::Interaction_Completed ||

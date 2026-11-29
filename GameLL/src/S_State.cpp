@@ -59,7 +59,7 @@ void S_State::Notify(const Message& i_msg) {
 			e = EntityEvent::Moving_Right;
 		}
 		m_systemMgr->AddEvent(i_msg.m_receiver, (EventId)e);
-		ChangeState(i_msg.m_receiver, EntityState::Walking, false);
+		ChangeState(i_msg.m_receiver, EntityState::Run, false);
 		m_systemMgr->GetEntityManager()->GetComponent<C_State>(i_msg.m_receiver, Component::State)->SetDelay(0.4f);
 		break;
 	}

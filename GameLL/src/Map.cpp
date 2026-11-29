@@ -7,6 +7,7 @@
 #include <cctype>
 #include <exception>
 #include <iomanip>
+#include <tuple>
 #include <deque>
 #include <sstream>
 #include <vector>
@@ -306,23 +307,25 @@ namespace {
 
 int Map::PickEditorEntity(sf::Vector2f point, unsigned layer, sf::Vector2f& grabOffset) const {
 	int best = -1;
-	float bestY = 0.f;
-	bool bestHandle = false;
+	std::tuple<bool, bool, unsigned, float, int> bestRank{};
 	for (const auto& entry : m_entityPlacements) {
 		if (entry.id < 0) { continue; }
 		auto* transform = m_context->m_entityManager->GetComponent<C_Position>(entry.id, Component::Position);
-		if (!transform || transform->getElevation() != layer) { continue; }
+		if (!transform) { continue; }
 		const auto pos = transform->GetPosition();
 		const bool handle = HandleBounds(pos).contains(point);
-		if (best >= 0 && (bestHandle > handle || (handle == bestHandle && pos.y < bestY))) { continue; }
+		const auto elevation = transform->getElevation();
+		// Handles are explicit click targets. For overlapping sprites prefer the
+		// active layer, then the highest visible layer and the frontmost actor.
+		const auto rank = std::make_tuple(handle, elevation == layer, elevation, pos.y, entry.id);
+		if (best >= 0 && rank <= bestRank) { continue; }
 		if (!handle) {
 			auto* component = m_context->m_entityManager->GetComponent<C_SpriteSheet>(entry.id, Component::SpriteSheet);
 			if (!component || !component->GetSpriteSheet() ||
 				!SpritePixelHit(*component->GetSpriteSheet()->GetSprite(), pos, point)) { continue; }
 		}
 		best = entry.id;
-		bestY = pos.y;
-		bestHandle = handle;
+		bestRank = rank;
 		grabOffset = pos - point;
 	}
 	return best;
@@ -335,9 +338,10 @@ void Map::DrawEntityHandles(sf::RenderTarget& target, unsigned layer, int select
 	for (const auto& entry : m_entityPlacements) {
 		if (entry.id < 0) { continue; }
 		auto* transform = m_context->m_entityManager->GetComponent<C_Position>(entry.id, Component::Position);
-		if (!transform || transform->getElevation() != layer) { continue; }
+		if (!transform) { continue; }
 		handle.setPosition(HandleBounds(transform->GetPosition()).getPosition());
-		handle.setOutlineColor(entry.id == selected ? sf::Color::Yellow : sf::Color(139, 207, 245));
+		const auto color = transform->getElevation() == layer ? sf::Color(139, 207, 245) : sf::Color(158, 163, 176);
+		handle.setOutlineColor(entry.id == selected ? sf::Color::Yellow : color);
 		target.draw(handle);
 	}
 }

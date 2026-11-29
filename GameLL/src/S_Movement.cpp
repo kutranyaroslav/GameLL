@@ -109,8 +109,6 @@ void S_Movement::Notify(const Message& i_message) {
 		break;
 	case EntityMessage::Switch_State:
 		break;
-	case EntityMessage::Attack_Action:
-		break;
 	case EntityMessage::Dead:
 		break;
 	default:

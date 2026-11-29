@@ -1,8 +1,9 @@
 #pragma once
 #include "C_Base.h"
 #include "SFML/Graphics.hpp"
-
-enum class Origin{Top_Left,Abs_Center, Mid_Bottom };
+#include  "Directions.h"
+#include <array>
+enum class Origin{Top_Left,Abs_Center, Mid_Bottom, Mid_Right };
 class C_Collidable:public C_Base
 {
 public:
@@ -16,7 +17,12 @@ public:
 	sf::FloatRect& GetCollidable();
 	sf::FloatRect& GetInitialCollidable();
 	void SetCollidable(const sf::FloatRect& i_AABB);
+	void SetCrouchPose(const sf::Sprite* sprite, Direction direction, const sf::IntRect* sheetBox = nullptr);
 private:
+	std::array<sf::FloatRect, 8> m_crouchFrames{};
+	sf::FloatRect m_crouchLocal;
+	bool m_hasCrouchFrames = false;
+	bool m_usingCrouchFrame = false;
 	sf::FloatRect m_AABB;
 	sf::FloatRect m_AABBinitial;
 	sf::Vector2f m_offset;

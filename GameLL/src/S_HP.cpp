@@ -13,12 +13,11 @@ S_HP::S_HP(SystemManager* i_systemManager): S_Base(System::Health, i_systemManag
     m_requiredComponents.push_back(req);
     req.Clear();
     m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::Map_Changed, this);
-    m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::Attack_Action, this );
+    m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::Attack_Finished, this );;
     m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::Healed, this);
 }
 
 void S_HP::Update(float i_dT) {
-    ApplyLighting();
 }
 
 void S_HP::Notify(const Message &i_message) {
@@ -27,8 +26,8 @@ void S_HP::Notify(const Message &i_message) {
         case  EntityMessage::Map_Changed:{
             break;
         }
-        case EntityMessage::Attack_Action: {
-            HandleDamage(i_message.m_int,i_message.m_receiver);
+        case EntityMessage::Attack_Finished:{
+            HandleDamage(i_message.m_int, i_message.m_receiver);
         }
         case EntityMessage::Healed: {
             HandleHeal(i_message.m_int, i_message.m_receiver);
@@ -80,10 +79,10 @@ void S_HP::HandleHeal(const float &i_hp, const EntityId &i_target) {
 void S_HP::ApplyLighting() {
     if (m_player == InvalidEntityId) {return;}
     C_HP* hp = m_systemMgr->GetEntityManager()->GetComponent<C_HP>(m_player,Component::HP );
+    if (!hp){return;}
     S_Lighting* lighting = m_systemMgr->GetSystem<S_Lighting>(System::Lighting);
+    if (!lighting){return;}
     float health = hp->GetHealth();
     health > 0.2f ? lighting->SetAmbient(lighting->GetIntitialAmbient())
         :lighting->SetAmbient(sf::Color(125, 50, 60));
-
-
 }

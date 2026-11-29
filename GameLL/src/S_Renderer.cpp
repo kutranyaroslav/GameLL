@@ -117,14 +117,19 @@ void S_Renderer::Render(
 		auto* collidable = entities->GetComponent<C_Collidable>(entity, Component::Collidable);
 		//for rendering hitboxes
 		if (!collidable){continue;}
-		if (m_showHitBox) {
-			sf::FloatRect AABB  = collidable->GetCollidable();
-			m_AABB.setSize(AABB.getSize());
-			m_AABB.setPosition(AABB.getPosition());
-			m_AABB.setFillColor(sf::Color::Transparent);
-			m_AABB.setOutlineColor(sf::Color::Red);
-			m_AABB.setOutlineThickness(2.0f);
-			target.draw(m_AABB);
+		if (m_showHitBox && layer == position->getElevation()) {
+			auto outline = [&](const sf::FloatRect& bounds) {
+				if (bounds.width <= 0 || bounds.height <= 0) { return; }
+				m_AABB.setSize(bounds.getSize());
+				m_AABB.setPosition(bounds.getPosition());
+				m_AABB.setFillColor(sf::Color::Transparent);
+				m_AABB.setOutlineColor(sf::Color::Red);
+				m_AABB.setOutlineThickness(2.f);
+				target.draw(m_AABB);
+			};
+			if (!useParts) {
+				for (const auto& post : sheet->OpenDoorPosts(position->GetPosition())) { outline(post); }
+			} else { outline(collidable->GetCollidable()); }
 		}
 
 	}

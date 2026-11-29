@@ -96,11 +96,12 @@ void State_Developement::onCreate()
 				&State_Developement::React, this);
 			m_dynamicCallbacks.push_back("TilesetDropdown");
 		}
-		for (const std::string name : {"PlaceEntity", "EditEntities"}) {
+		for (const std::string name : {"PlaceEntity", "EditEntities", "GenerateHitboxes"}) {
 			if (!tilesetPanel || !tilesetPanel->AddElement(GUI_ElementType::Label, name)) { continue; }
 			auto* button = tilesetPanel->GetElement(name);
 			gui->LoadStyle("ListBottomLabel.style", button);
-			button->SetText(name == "EditEntities" ? "Edit entities" : "Place entity...");
+			button->SetText(name == "GenerateHitboxes" ? "Generate hitboxes" : name == "EditEntities" ? "Edit entities" : "Place entity...");
+			if (name == "GenerateHitboxes") { button->SetSize({212.f, 40.f}); }
 			button->ApplyStyle();
 			evMgr->AddDynamicBinding(name, EventType::GUI_Click, tilesetPanel->GetName(), name);
 			evMgr->AddCallback(StateType::Developement, name, &State_Developement::React, this);
@@ -228,11 +229,12 @@ void State_Developement::React(EventDetails* i_details)
 	GUI_Manager* gui = context->m_guiManager;
 	World* world = context->m_world;
 
-	if (i_details->m_name == "PlaceEntity" || i_details->m_name == "EditEntities") {
+	if (i_details->m_name == "PlaceEntity" || i_details->m_name == "EditEntities" || i_details->m_name == "GenerateHitboxes") {
 		auto* panel = gui->GetInterface(StateType::Developement, "Viewport");
 		auto* viewport = panel ? dynamic_cast<GUI_Viewport*>(panel->GetElement("ViewportMap")) : nullptr;
 		if (viewport) {
-			if (i_details->m_name == "EditEntities") { viewport->SetEntityEditing(!viewport->EntityEditing()); }
+			if (i_details->m_name == "GenerateHitboxes") { viewport->GenerateHitboxes(); }
+			else if (i_details->m_name == "EditEntities") { viewport->SetEntityEditing(!viewport->EntityEditing()); }
 			else { viewport->ShowEntityPalette(); }
 		}
 		return;
@@ -441,12 +443,15 @@ void State_Developement::LayoutTilesetPanel(GUI_Interface* panel)
 	float nextY = dropdown->GetPosition().y + dropdown->GetSize().y + padding.y;
 	auto* place = panel->GetElement("PlaceEntity");
 	auto* edit = panel->GetElement("EditEntities");
-	if (place && edit) {
+	auto* generate = panel->GetElement("GenerateHitboxes");
+	if (place && edit && generate) {
 		const float secondX = padding.x + place->GetSize().x + 8.f * edit->GetScale();
-		const bool fits = secondX + edit->GetSize().x <= dropdown->GetPosition().x;
+		const float thirdX = secondX + edit->GetSize().x + 8.f * edit->GetScale();
+		const bool fits = thirdX + generate->GetSize().x <= dropdown->GetPosition().x;
 		const float y = fits ? padding.y : nextY;
 		place->SetPosition({padding.x, y});
 		edit->SetPosition({secondX, y});
+		generate->SetPosition({thirdX, y});
 		if (!fits) { nextY += std::max(place->GetSize().y, edit->GetSize().y) + padding.y; }
 	}
 	if (GUI_Element* label = panel->GetElement("SelectedTileCoordinates")) {

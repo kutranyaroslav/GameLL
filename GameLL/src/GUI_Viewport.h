@@ -1,6 +1,7 @@
 #pragma once
 #include "GUI_Element.h"
 #include "dev/EntityQuickPicker.h"
+#include "dev/CrouchBoxEditor.h"
 class GUI_Viewport :
     public GUI_Element
 {
@@ -25,10 +26,11 @@ public:
     void ClearBrush();
     bool CloseEntityPicker();
     void ShowEntityPalette();
+    void GenerateHitboxes();
     void SetEntityEditing(bool enabled);
     bool EntityEditing() const { return m_editEntities; }
     void FinishEntityDrag(sf::Vector2f point);
-    bool EntityPickerOpen() const { return m_entityPicker.IsOpen(); }
+    bool EntityPickerOpen() const { return m_entityPicker.IsOpen() || m_boxEditor.IsOpen(); }
     sf::View& GetView();
     void SetViewSize(const sf::Vector2f& i_size);
     void SetViewCenter(const sf::Vector2f& i_pos);
@@ -47,6 +49,7 @@ private:
     void ChangeMap();
     void OpenEntityPicker(EventDetails* details);
     EntityQuickPicker m_entityPicker;
+    CrouchBoxEditor m_boxEditor;
     sf::Vector2f ToWorld(sf::Vector2f point);
     void DragEntity(sf::Vector2f point);
     sf::FloatRect DeleteButtonBounds();

@@ -4,6 +4,7 @@
 #include "C_Movable.h"
 #include "C_Type.h"
 #include "C_Interactable.h"
+#include "C_Weapon.h"
 S_SheetAnimation::S_SheetAnimation(SystemManager* i_systemMgr) : S_Base(System::SheetAnimation, i_systemMgr) {
 	Bitmask req; 
 	req.turnOnBit((unsigned int)Component::SpriteSheet);
@@ -11,13 +12,34 @@ S_SheetAnimation::S_SheetAnimation(SystemManager* i_systemMgr) : S_Base(System::
 	m_requiredComponents.push_back(req);
 	req.Clear();
 	m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::State_Changed, this);
+	m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::Attack_Finished, this);
 }
 void S_SheetAnimation::Update(float i_dT) {
 	EntityManagerNew* entities = m_systemMgr->GetEntityManager();
 	for (auto& entity : m_entities) {
 		C_SpriteSheet* sprite = entities->GetComponent<C_SpriteSheet>(entity, Component::SpriteSheet);
 		if (!sprite || !sprite->GetSpriteSheet()) { continue; }
+		auto* sheet = sprite->GetSpriteSheet();
+		auto* anim = sheet->GetCurrentAnim();
+		const bool wasPlaying = anim && anim->IsPlaying();
 		sprite->GetSpriteSheet()->Update(sf::seconds(i_dT));
+		if (wasPlaying && sheet->GetCurrentAnim() == anim && !anim->IsPlaying()) {
+			if (anim->GetName() == "Attack_Melee" || anim->GetName() == "Attack_Crouch" ||
+				anim->GetName() == "Attack_Gun") {
+				C_Weapon* weapon = entities->GetComponent<C_Weapon>(entity, Component::Weapon);
+				if (!weapon){continue;}
+				auto attack = weapon->TakePendingAttack();
+				Message m((MessageType)EntityMessage::Attack_Finished);
+				m.m_receiver = attack->target;
+				m.m_int = attack->damage;
+				m_systemMgr->GetMessageHandler()->Dispatch(m);
+				Message m1((MessageType)EntityMessage::Switch_State);
+				m.m_receiver = attack->target;
+				m.m_int = (int)EntityState::Hurt;
+				m_systemMgr->GetMessageHandler()->Dispatch(m1);
+
+			}
+		}
 		auto door = m_doorAnimationToFinish.find(entity);
 		if (door != m_doorAnimationToFinish.end()) {
 			Anim_Base* animation = sprite->GetSpriteSheet()->GetCurrentAnim();
@@ -47,20 +69,7 @@ void S_SheetAnimation::Update(float i_dT) {
 			msg.m_int = frame;
 			m_systemMgr->GetMessageHandler()->Dispatch(msg);
 		}
-		if (animName == "Attack") {
-			if (!currentAnimation->IsPlaying()) {
-				Message msg((MessageType)EntityMessage::Switch_State);
-				msg.m_receiver = entity;
-				msg.m_int = (int)EntityState::Idle;
-				m_systemMgr->GetMessageHandler()->Dispatch(msg);
-			}
-			else if (currentAnimation->IsInAction()) {
-				Message msg((MessageType)EntityMessage::Attack_Action);
-				msg.m_receiver = entity;
-				m_systemMgr->GetMessageHandler()->Dispatch(msg);
-			}
-		}
-		else if (animName == "Death" && currentAnimation->IsPlaying()) {
+		if (animName == "Death" && currentAnimation->IsPlaying()) {
 			Message msg((MessageType)EntityMessage::Dead);
 			msg.m_receiver = entity;
 			m_systemMgr->GetMessageHandler()->Dispatch(msg);
@@ -80,20 +89,38 @@ void S_SheetAnimation::Notify(const Message& i_message) {
 	case EntityMessage::State_Changed: {
 		EntityState s = (EntityState)i_message.m_int;
 		switch (s) {
-		case EntityState::Idle:
-				sheet->SetStateAnimation(EntityState::Idle, "Idle", true, true);
-				break;
-		case EntityState::Walking:  // Add this line
-		case  EntityState::Run:
-			   sheet->SetStateAnimation(EntityState::Run, "Run", true, true);
-				break;
-		case EntityState::Hurt:
+		case EntityState::Idle: {
+			sheet->SetStateAnimation(EntityState::Idle, "Idle", true, true);
 			break;
-		case EntityState::Dying:
+		}
+		case EntityState::Walking:{break;} // Add this line
+		case  EntityState::Run: {
+			sheet->SetStateAnimation(EntityState::Run, "Run", true, true);
+			break;
+		}
+		case EntityState::Hurt: {
+			sheet->SetStateAnimation(EntityState::Hurt, "Hurt", true ,false);
+			break;
+		}
+		case EntityState::Dying: {
 			ChangeAnimation(i_message.m_receiver, "Dying", true, false);
 			break;
+		}
+		case EntityState::Attack_Crouch: {
+			sheet->SetStateAnimation(EntityState::Attack_Crouch , "Attack_Crouch" ,true, false);
+			break;
+		}
+		case EntityState::Attack_Gun: {
+			sheet->SetStateAnimation(EntityState::Attack_Gun, "Attack_Gun", true, false);
+			break;
+		}
+		case EntityState::Attack_Melee: {
+			sheet->SetStateAnimation(EntityState::Attack_Melee, "Attack_Melee", true, false);
+			break;
+		}
 		case EntityState::Idle_Crouch: {
 			sheet->SetStateAnimation(EntityState::Idle_Crouch, "Idle_Crouch", true, true);
+			break;
 		}
 
 		}
