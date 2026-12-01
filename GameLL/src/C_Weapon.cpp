@@ -5,7 +5,7 @@
 #include "C_Weapon.h"
 
 void C_Weapon::ReadIn(std::stringstream& i_stream) {
-    std::string s;
+   /* std::string s;
     int weapon;
     i_stream >> weapon;
     m_weaponSelected = (Items::ItemId)weapon;
@@ -26,6 +26,7 @@ void C_Weapon::ReadIn(std::stringstream& i_stream) {
             return ;
         }
     }
+    */
 }
 
 
@@ -53,10 +54,10 @@ Items::ItemId & C_Weapon::GetSelectedItem() {
     return m_weaponSelected;
 }
 
-Direction & C_Weapon::GetAttackDir(const sf::Vector2f &i_playerPos, const sf::Vector2f &i_targetPos, const Direction& i_playerDir ) {
+Direction & C_Weapon::GetAttackDir(const sf::Vector2f &i_attackerPos, const sf::Vector2f &i_receiverPos, const Direction& i_playerDir ) {
 
-    const float dx = i_targetPos.x - i_playerPos.x;
-    const float dy = i_targetPos.y - i_playerPos.y;
+    const float dx = i_receiverPos.x - i_attackerPos.x;
+    const float dy = i_receiverPos.y - i_attackerPos.y;
     int temp = 0 ;
     Direction attackRow = i_playerDir;  // Current facing, using the same row order.
     if (dx != 0.f || dy != 0.f) {
@@ -67,6 +68,31 @@ Direction & C_Weapon::GetAttackDir(const sf::Vector2f &i_playerPos, const sf::Ve
     }
     attackRow = (Direction)temp;
     return attackRow;
+}
+
+bool C_Weapon::TargetReachable(const EntityState &i_state, const sf::Vector2f &i_senderPos,
+    const sf::Vector2f &i_targetPos, const Direction &i_playerDir) {
+    int attackRange = 0;
+    switch (i_state) {
+        case EntityState::Attack_Crouch: {
+            attackRange = ATTACK_CROUCH_RANGE;
+            break;
+        }
+        case EntityState::Attack_Gun: {
+            attackRange = ATTACK_GUN_RANGE;
+            break;
+        }
+        case EntityState::Attack_Melee: {
+            attackRange = ATTACK_MELEE_RANGE;
+        }
+        default:
+            break;
+    }
+    float dx = i_targetPos.x  - i_senderPos.x;
+    float dy = i_targetPos.y - i_senderPos.y;
+    float distancSqr = (dx * dx )+ (dy*dy);
+    if (distancSqr < (attackRange * attackRange)){return true ;}
+    return false;
 }
 
 

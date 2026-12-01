@@ -13,11 +13,26 @@ S_HP::S_HP(SystemManager* i_systemManager): S_Base(System::Health, i_systemManag
     m_requiredComponents.push_back(req);
     req.Clear();
     m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::Map_Changed, this);
-    m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::Attack_Finished, this );;
+    m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::Attack_Finished, this );
     m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::Healed, this);
 }
 
 void S_HP::Update(float i_dT) {
+    for (auto entity: m_entities) {
+        C_HP* hp = m_systemMgr->GetEntityManager()->GetComponent<C_HP>(entity,Component::HP );
+        if (hp->GetHealth() == 0) {
+            Message m((MessageType)EntityMessage::Switch_State);
+            m.m_receiver = entity;
+            m.m_int = (int)EntityState::Dying;
+            m_systemMgr->GetMessageHandler()->Dispatch(m);
+            Message m1((MessageType)EntityMessage::Dead);
+            m1.m_receiver = entity;
+            m_systemMgr->GetMessageHandler()->Dispatch(m1);
+
+        }
+    }
+
+
 }
 
 void S_HP::Notify(const Message &i_message) {
@@ -28,9 +43,11 @@ void S_HP::Notify(const Message &i_message) {
         }
         case EntityMessage::Attack_Finished:{
             HandleDamage(i_message.m_int, i_message.m_receiver);
+            break;
         }
         case EntityMessage::Healed: {
             HandleHeal(i_message.m_int, i_message.m_receiver);
+            break;
         }
         default:
             break;
@@ -51,20 +68,24 @@ void S_HP::SetPlayer(const EntityId &i_player) {
     m_player = i_player;
 }
 
-void S_HP::HandleDamage(const float &i_damage, const EntityId& i_target) {
+void S_HP::HandleDamage(const int &i_damage, const EntityId& i_target) {
     C_HP* hp = m_systemMgr->GetEntityManager()->GetComponent<C_HP>(i_target,Component::HP );
     C_Type* type = m_systemMgr->GetEntityManager()->GetComponent<C_Type>(i_target, Component::Type);
     if (!hp || !type){return;}
-    float health = hp->GetHealth();
+    int health = hp->GetHealth();
     health -= i_damage;
     hp->SetHealth(health);
+    constexpr float maxWidth = 100.f;
+    float x = maxWidth * (hp->GetHealth() / 100.f);
+    hp->GetHealthBar()->setSize(
+        sf::Vector2f(x, hp->GetHealthBar()->getSize().y));
     if (type->GetType() == EntityType::Player) {
         ApplyLighting();
     }
 
 }
 
-void S_HP::HandleHeal(const float &i_hp, const EntityId &i_target) {
+void S_HP::HandleHeal(const int &i_hp, const EntityId &i_target) {
     C_HP* hp = m_systemMgr->GetEntityManager()->GetComponent<C_HP>(i_target,Component::HP );
     C_Type* type = m_systemMgr->GetEntityManager()->GetComponent<C_Type>(i_target, Component::Type);
     if (!hp || !type){return;}
@@ -82,7 +103,7 @@ void S_HP::ApplyLighting() {
     if (!hp){return;}
     S_Lighting* lighting = m_systemMgr->GetSystem<S_Lighting>(System::Lighting);
     if (!lighting){return;}
-    float health = hp->GetHealth();
-    health > 0.2f ? lighting->SetAmbient(lighting->GetIntitialAmbient())
+    int health = hp->GetHealth();
+    health > 20 ? lighting->SetAmbient(lighting->GetIntitialAmbient())
         :lighting->SetAmbient(sf::Color(125, 50, 60));
 }

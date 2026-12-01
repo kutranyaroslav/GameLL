@@ -17,9 +17,9 @@
 |Type|Name|StartFrame|LastFrame|FrameTime|FrameActionStart|End|Looping|
 4 DirectionRows
 5 Idle 1 14 0.05 -1 -1 1
-5 Attack_Gun 0 14 0.05 -1 -1 0
-5 Attack_Melee 0 14 0.05 -1 -1 0
-5 Attack_Crouch 0 14 0.2 -1 -1 0
+5 Attack_Gun 0 15 0.05 -1 -1 0
+5 Attack_Melee 0 14 0.045 -1 -1 0
+5 Attack_Crouch 0 15 0.1 -1 -1 0
 5 Idle_Crouch 0 14 0.2 -1 -1 0
 5 Run_Crouch 0 14 0.2 -1 -1 0
 5 Dying 0 14 0.2 -1 -1 0

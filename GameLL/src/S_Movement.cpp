@@ -16,6 +16,13 @@ void S_Movement::Update(float i_dT) {
 	for (auto& entity : m_entities) {
 		C_Position* position = entities->GetComponent<C_Position>(entity, Component::Position);
 		C_Movable* movable = entities->GetComponent<C_Movable>(entity, Component::Movable);
+		auto* state = entities->GetComponent<C_State>(entity, Component::State);
+
+		if (state && state->GetState() == EntityState::Attack_Melee) {
+			movable->SetVelocity({0.f, 0.f});
+			movable->SetAcceleration({0.f, 0.f});
+			continue;
+		}
 		const sf::Vector2f input = movable->GetAcceleration();
 
 		if (input.x != 0.f || input.y != 0.f) {
@@ -87,6 +94,7 @@ void S_Movement::HandleEvent(const EntityId& i_entity,
 void S_Movement::Notify(const Message& i_message) {
 	EntityManagerNew* eMgr = m_systemMgr->GetEntityManager();
 	EntityMessage m = (EntityMessage)i_message.m_type;
+
 	switch (m)
 
 	{
@@ -106,8 +114,6 @@ void S_Movement::Notify(const Message& i_message) {
 	case EntityMessage::State_Changed:
 		break;
 	case EntityMessage::Direction_Changed:
-		break;
-	case EntityMessage::Switch_State:
 		break;
 	case EntityMessage::Dead:
 		break;

@@ -18,8 +18,8 @@ public:
 	void Notify(const Message& i_message) override;
 	void LoadMaterial(const std::string& i_materialName) override;
 	void LoadMaterials() override;
-private:
 	void StopEntity(const EntityId& i_entity, const Axis& i_axis);
+private:
 	void SetDirection(const EntityId& i_entity, const Direction& i_dir);
 	const sf::Vector2f& GetTileFriction(unsigned int i_elevation, unsigned int x, unsigned int y);
 	void MovementStep(float i_dT, C_Movable* i_movable, C_Position* i_pos);

@@ -17,10 +17,11 @@ public:
     void LoadMaterial(const std::string& i_materialName) override;
     void LoadMaterials() override;
     void SetPlayer(const EntityId& i_player);
-private:
-    void HandleDamage(const float& i_damage, const EntityId& i_target);
-    void HandleHeal(const float& i_hp, const EntityId& i_target);
     void ApplyLighting();
+private:
+    void HandleDamage(const int& i_damage, const EntityId& i_target);
+    void HandleHeal(const int& i_hp, const EntityId& i_target);
+
     EntityId m_player = InvalidEntityId;
 };
 

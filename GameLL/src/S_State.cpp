@@ -44,7 +44,10 @@ void S_State::Notify(const Message& i_msg) {
 	case EntityMessage::Move:
 	{
 		C_State* state = m_systemMgr->GetEntityManager()->GetComponent<C_State>(i_msg.m_receiver, Component::State);
-		if (state->GetState() == EntityState::Dying) { return; }
+		const auto current = state->GetState();
+		if (current == EntityState::Dying || current == EntityState::Attack_Melee) {
+			return;
+		}
 		EntityEvent e;
 		if (i_msg.m_int == (int)Direction::Up) {
 			e = EntityEvent::Moving_Up;

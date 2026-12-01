@@ -14,10 +14,13 @@
 #include <optional>
 #include <vector>
 #include <string>
-
+#define ATTACK_MELEE_RANGE 100;
+#define ATTACK_GUN_RANGE 1000;
+#define ATTACK_CROUCH_RANGE 1000;
 struct PendingAttack {
     EntityId target;
     int damage;
+    Direction AttackDirection;
 };
 class C_Weapon: public C_Base{
     public:
@@ -28,8 +31,10 @@ class C_Weapon: public C_Base{
     bool SetWeaponSelected(const Items::ItemId& i_item);
     std::vector<std::string>* GetStateAnimations(const EntityState& i_attack);
     Items::ItemId& GetSelectedItem();
-    Direction& GetAttackDir(const sf::Vector2f& i_entityPos1, const sf::Vector2f& i_entityPos2,
+    Direction& GetAttackDir(const sf::Vector2f& i_attackerPos, const sf::Vector2f& i_receiverPos2,
         const Direction& i_playeDir);
+    bool TargetReachable(const EntityState& i_state, const sf::Vector2f& i_senderPos,
+        const sf::Vector2f& i_targetPos, const Direction& i_playerDir);
     void AddPendingAttack(const PendingAttack& i_pendingAttack);
     std::optional<PendingAttack> TakePendingAttack();
 private:

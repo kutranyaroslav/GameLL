@@ -22,6 +22,7 @@ public:
 	
 	void Move(EventDetails* i_details);
 	void Stop(EventDetails* i_details);
+	void TempAttack(EventDetails* i_details);
 private:
 	void UpdateCamera();
 	void UpdateMovementInput();
