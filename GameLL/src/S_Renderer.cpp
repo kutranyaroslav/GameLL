@@ -1,6 +1,7 @@
 #include "S_Renderer.h"
 #include "C_Interactable.h"
 #include "C_Collidable.h"
+#include "C_HP.h"
 S_Renderer::S_Renderer(SystemManager* i_systemMgr) :
 	S_Base(System::Renderer, i_systemMgr) {
 	Bitmask req; 
@@ -115,6 +116,7 @@ void S_Renderer::Render(
 			useParts
 		);
 		auto* collidable = entities->GetComponent<C_Collidable>(entity, Component::Collidable);
+		auto* health = entities->GetComponent<C_HP>(entity, Component::HP);
 		//for rendering hitboxes
 		if (!collidable){continue;}
 		if (m_showHitBox && layer == position->getElevation()) {
@@ -131,6 +133,12 @@ void S_Renderer::Render(
 				for (const auto& post : sheet->OpenDoorPosts(position->GetPosition())) { outline(post); }
 			} else { outline(collidable->GetCollidable()); }
 		}
+		if (!health){continue;}
+		if (m_showHealthBar && layer == position->getElevation() ) {
+			sf::RectangleShape* hp = health->GetHealthBar();
+			hp->setPosition(position->GetPosition().x - 30, position->GetPosition().y - 40.f);
+			target.draw(*hp);
+		}
 
 	}
 
@@ -143,9 +151,16 @@ void S_Renderer::LoadMaterial(const std::string& i_materialName)
 void S_Renderer::LoadMaterials()
 {
 }
+void S_Renderer::DebugMode() {
+	ToggleHitBox();
+	ToggleHealthBar();
+}
+void S_Renderer::ToggleHitBox() {
+	m_showHitBox = !m_showHitBox;
+}
 
-void S_Renderer::SetShowHitBox(const bool &i_show) {
-	m_showHitBox = i_show;
+void S_Renderer::ToggleHealthBar() {
+	m_showHealthBar = !m_showHealthBar;
 }
 
 bool & S_Renderer::GetShowHitBox() {

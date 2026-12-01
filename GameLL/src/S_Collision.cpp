@@ -10,6 +10,7 @@ S_Collision::S_Collision(SystemManager* i_systemMgr) :S_Base(System::Collision, 
 	req.Clear();
 	m_gameMap = nullptr;
 	m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::Interaction_Completed,this);
+	m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::Dead, this);
 }
 
 void S_Collision::SetWorld(World* i_world)
@@ -202,17 +203,31 @@ void S_Collision::EntityCollisions() {
 	}
 }
 void S_Collision::Notify(const Message& i_message) {
-	if (static_cast<EntityMessage>(i_message.m_type) != EntityMessage::Interaction_Completed ||
-		!HasEntity(i_message.m_receiver)) { return; }
-	auto* entities = m_systemMgr->GetEntityManager();
-	const auto id = i_message.m_receiver;
-	auto* type = entities->GetComponent<C_Type>(id, Component::Type);
-	if (!type || type->GetType() != EntityType::Door) { return; }
-	auto* collider = entities->GetComponent<C_Collidable>(id, Component::Collidable);
-	auto* position = entities->GetComponent<C_Position>(id, Component::Position);
-	if (!collider || !position) { return; }
-	collider->SetCollidable(i_message.m_int ? sf::FloatRect{} : collider->GetInitialCollidable());
-	collider->SetPosition(position->GetPosition());
+	EntityMessage m = (EntityMessage)i_message.m_type;
+	switch (m) {
+		case EntityMessage::Interaction_Completed: {
+			auto* entities = m_systemMgr->GetEntityManager();
+			const auto id = i_message.m_receiver;
+			auto* type = entities->GetComponent<C_Type>(id, Component::Type);
+			if (!type || type->GetType() != EntityType::Door) { return; }
+			auto* collider = entities->GetComponent<C_Collidable>(id, Component::Collidable);
+			auto* position = entities->GetComponent<C_Position>(id, Component::Position);
+			if (!collider || !position) { return; }
+			collider->SetCollidable(i_message.m_int ? sf::FloatRect{} : collider->GetInitialCollidable());
+			collider->SetPosition(position->GetPosition());
+			break;
+		}
+		case EntityMessage::Dead: {
+			C_Collidable* collidable = m_systemMgr->GetEntityManager()->GetComponent<C_Collidable>(
+				i_message.m_receiver, Component::Collidable);
+			if (!collidable){break;}
+			collidable->SetCollidable(sf::FloatRect(0,0,0,0));
+			break;
+		}
+		default:
+			break;
+	}
+
 }
 void S_Collision::HandleEvent(const EntityId& i_entity, const EntityEvent& i_event) {
 	return;

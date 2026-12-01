@@ -33,7 +33,11 @@ add_executable(GameLL ${GAMELL_SOURCES}
         src/C_Weapon.cpp
         src/C_Weapon.h
         src/S_Weapon.cpp
-        src/S_Weapon.h)
+        src/S_Weapon.h
+        src/C_NPC.cpp
+        src/C_NPC.h
+        src/S_NPC.cpp
+        src/S_NPC.h)
 
 target_include_directories(GameLL PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src"

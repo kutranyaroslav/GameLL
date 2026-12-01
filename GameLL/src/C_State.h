@@ -19,6 +19,7 @@ public:
 	void SetDelay(const float& i_delay) {
 		m_delay = i_delay;
 	}
+
 private:
 	EntityState m_state;
 	float m_delay;

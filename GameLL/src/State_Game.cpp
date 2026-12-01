@@ -1,5 +1,6 @@
 #include "State_Game.h"
 #include "S_Movement.h"
+#include "S_NPC.h"
 #include "S_HP.h"
 #include "S_Collision.h"
 #include "C_SpriteSheet.h"
@@ -9,6 +10,9 @@
 #include "C_Inventory.h"
 #include "World.h"
 #include <cmath>
+
+#include "C_Weapon.h"
+
 State_Game::State_Game(StateManager* i_stateManager) :
 	BaseState(i_stateManager),m_spriteSheet(i_stateManager->GetSharedContext()->m_textureManager)
 {}
@@ -40,6 +44,8 @@ void State_Game::onCreate() {
 	evMgr->AddCallback(StateType::Game, "Player_StopMoveright", &State_Game::Stop, this);
 	evMgr->AddCallback(StateType::Game, "Player_StopMoveup", &State_Game::Stop, this);
 	evMgr->AddCallback(StateType::Game, "Player_StopMovedown", &State_Game::Stop, this);
+	evMgr->AddCallback(StateType::Game,  "Key_R", &State_Game::TempAttack,this );
+	evMgr->AddCallback(StateType::Game , "Key_LeftControl", &State_Game::TempCrouch, this);
 	// Map/tileset setup, m_player and the system wiring used to live here, but onCreate()
 	// only ever runs once per state instance (StateManager keeps states alive and reuses
 	// them - see Activate() for why that matters). Moved to Activate() so it re-runs every
@@ -53,6 +59,7 @@ void State_Game::onDestroy() {
 	evMgr->RemoveCallback(StateType::Game, "Key_Escape");
 	evMgr->RemoveCallback(StateType::Game, "Key_P");
 	evMgr->RemoveCallback(StateType::Game, "Key_R");
+	evMgr->RemoveCallback(StateType::Game, "Mouse_Left");
 	for (const std::string& callback : m_dynamicCallbacks) {
 		evMgr->RemoveCallback(StateType::Game, callback);
 		evMgr->RemoveBinding(callback);
@@ -217,8 +224,40 @@ void State_Game::UpdateMovementInput() {
 	if (!movable) { return; }
 	float x = (m_moveRight ? 1.f : 0.f) - (m_moveLeft ? 1.f : 0.f);
 	float y = (m_moveDown ? 1.f : 0.f) - (m_moveUp ? 1.f : 0.f);
+	auto* ctx = m_stateManager->GetSharedContext();
+	auto* state = ctx->m_entityManager->GetComponent<C_State>(
+		m_player, Component::State);
+
+	if (state && state->GetState() == EntityState::Idle &&
+		(x != 0.f || y != 0.f)) {
+		Message run(static_cast<MessageType>(EntityMessage::Switch_State));
+		run.m_receiver = m_player;
+		run.m_int = static_cast<int>(EntityState::Run);
+		ctx->m_systemManager->GetMessageHandler()->Dispatch(run);
+		}
 	const float length = std::sqrt(x * x + y * y);
 	if (length > 1.f) { x /= length; y /= length; }
 	const sf::Vector2f speed = movable->GetSpeed();
 	movable->SetAcceleration(sf::Vector2f(x * speed.x, y * speed.y));
+}
+
+void State_Game::TempAttack(EventDetails *i_details) {
+	SharedContext* ctx = m_stateManager->GetSharedContext();
+	const EntityId entity = ctx->m_systemManager->GetSystem<S_NPC>(System::NPC)->FindTheClosestNpc(150);
+	int receiver = 0;
+	if (receiver == InvalidEntityId){ receiver = -1;}else{receiver = (int)entity;}
+	Message m((MessageType)EntityMessage::Attack_Melee);
+	m.m_sender = m_player;
+	m.m_receiver = receiver;
+	m.m_int = 20;
+	ctx->m_systemManager->GetMessageHandler()->Dispatch(m);
+}
+
+void State_Game::TempCrouch(EventDetails *i_details) {
+	C_State *state = m_stateManager->GetSharedContext()->m_entityManager->GetComponent<C_State>(m_player,Component::State);
+	Message m((MessageType)EntityMessage::Switch_State);
+	m.m_receiver = m_player;
+	m.m_int = (int)EntityState::Idle_Crouch;
+	m.m_oldState = (int)state->GetState();
+	m_stateManager->GetSharedContext()->m_systemManager->GetMessageHandler()->Dispatch(m);
 }

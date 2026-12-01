@@ -1,5 +1,5 @@
 Name Player
-Attributes 15359
+Attributes 31743
 |Component|ID|Indidividual attributes
 |Position|ID|x|y|elevation|
 Component 0 0 0 2
@@ -24,4 +24,4 @@ Component 9 18 1.6 34 70 3 255 170 90
 |Inventory for Now No Parameters|
 Component 11
 Component 12 0
-
+Component 14

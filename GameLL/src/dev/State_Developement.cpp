@@ -318,7 +318,7 @@ void State_Developement::React(EventDetails* i_details)
 	if (i_details->m_name == "Key_P") {
 		m_hitBoxShow = !m_hitBoxShow;
 		m_stateManager->GetSharedContext()->m_systemManager->GetSystem<S_Renderer>
-		(System::Renderer)->SetShowHitBox(m_hitBoxShow);
+		(System::Renderer)->DebugMode();
 	}
 	if (i_details->m_name == "ViewportMapHover") {
 		GUI_Interface* viewportPanel = gui->GetInterface(StateType::Developement, "Viewport");

@@ -5,6 +5,8 @@
 #include "C_Type.h"
 #include "C_Interactable.h"
 #include "C_Weapon.h"
+#include "S_Movement.h"
+
 S_SheetAnimation::S_SheetAnimation(SystemManager* i_systemMgr) : S_Base(System::SheetAnimation, i_systemMgr) {
 	Bitmask req; 
 	req.turnOnBit((unsigned int)Component::SpriteSheet);
@@ -12,7 +14,6 @@ S_SheetAnimation::S_SheetAnimation(SystemManager* i_systemMgr) : S_Base(System::
 	m_requiredComponents.push_back(req);
 	req.Clear();
 	m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::State_Changed, this);
-	m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::Attack_Finished, this);
 }
 void S_SheetAnimation::Update(float i_dT) {
 	EntityManagerNew* entities = m_systemMgr->GetEntityManager();
@@ -23,20 +24,21 @@ void S_SheetAnimation::Update(float i_dT) {
 		auto* anim = sheet->GetCurrentAnim();
 		const bool wasPlaying = anim && anim->IsPlaying();
 		sprite->GetSpriteSheet()->Update(sf::seconds(i_dT));
+
 		if (wasPlaying && sheet->GetCurrentAnim() == anim && !anim->IsPlaying()) {
-			if (anim->GetName() == "Attack_Melee" || anim->GetName() == "Attack_Crouch" ||
-				anim->GetName() == "Attack_Gun") {
-				C_Weapon* weapon = entities->GetComponent<C_Weapon>(entity, Component::Weapon);
-				if (!weapon){continue;}
-				auto attack = weapon->TakePendingAttack();
-				Message m((MessageType)EntityMessage::Attack_Finished);
-				m.m_receiver = attack->target;
-				m.m_int = attack->damage;
-				m_systemMgr->GetMessageHandler()->Dispatch(m);
-				Message m1((MessageType)EntityMessage::Switch_State);
-				m.m_receiver = attack->target;
-				m.m_int = (int)EntityState::Hurt;
-				m_systemMgr->GetMessageHandler()->Dispatch(m1);
+		 if (anim->GetName() == "Hurt") {
+				Message m2((MessageType)EntityMessage::Switch_State);
+				m2.m_receiver = entity;
+				m2.m_int = (int)EntityState::Idle;
+				m_systemMgr->GetMessageHandler()->Dispatch(m2);
+		 }else if (anim->GetName() == "Attack_Melee" || anim->GetName() == "Attack_Crouch" ||
+			anim->GetName() == "Attack_Gun") {
+		 	C_Weapon* weapon = entities->GetComponent<C_Weapon>(entity, Component::Weapon);
+		 	if (!weapon){continue;}
+		 	Message m2((MessageType)EntityMessage::Switch_State);
+		 	m2.m_receiver = entity;
+		 	m2.m_int = (int)EntityState::Idle;
+		 	m_systemMgr->GetMessageHandler()->Dispatch(m2);
 
 			}
 		}
@@ -69,11 +71,8 @@ void S_SheetAnimation::Update(float i_dT) {
 			msg.m_int = frame;
 			m_systemMgr->GetMessageHandler()->Dispatch(msg);
 		}
-		if (animName == "Death" && currentAnimation->IsPlaying()) {
-			Message msg((MessageType)EntityMessage::Dead);
-			msg.m_receiver = entity;
-			m_systemMgr->GetMessageHandler()->Dispatch(msg);
-		}
+
+
 	}
 }
 
@@ -103,11 +102,13 @@ void S_SheetAnimation::Notify(const Message& i_message) {
 			break;
 		}
 		case EntityState::Dying: {
-			ChangeAnimation(i_message.m_receiver, "Dying", true, false);
+			sheet->SetStateAnimation(EntityState::Dying, "Dying", true, false);
 			break;
 		}
 		case EntityState::Attack_Crouch: {
-			sheet->SetStateAnimation(EntityState::Attack_Crouch , "Attack_Crouch" ,true, false);
+			if (!sheet->SetStateAnimation(EntityState::Attack_Crouch , "Attack_Crouch" ,true, false)) {
+				printf("debug");
+			}
 			break;
 		}
 		case EntityState::Attack_Gun: {
@@ -116,10 +117,33 @@ void S_SheetAnimation::Notify(const Message& i_message) {
 		}
 		case EntityState::Attack_Melee: {
 			sheet->SetStateAnimation(EntityState::Attack_Melee, "Attack_Melee", true, false);
+			C_Weapon* weapon =  m_systemMgr->GetEntityManager()->GetComponent<C_Weapon>(i_message.m_receiver, Component::Weapon);
+			if (!weapon){break;}
+			auto attack = weapon->TakePendingAttack();
+			if (attack == std::nullopt){break;}
+			int receiver = attack->target;
+			int damage = attack->damage;
+			int dir = (int)attack->AttackDirection;
+			Message m((MessageType)EntityMessage::Attack_Finished);
+			m.m_receiver = receiver;
+			m.m_int = damage;
+			m_systemMgr->GetMessageHandler()->Dispatch(m);
+			Message m2((MessageType)EntityMessage::Direction_Changed);
+			m2.m_receiver = receiver;
+			m2.m_int = dir;
+			m_systemMgr->GetMessageHandler()->Dispatch(m2);
+			Message m1((MessageType)EntityMessage::Switch_State);
+			m1.m_receiver = receiver;
+			m1.m_int = (int)EntityState::Hurt;
+			m_systemMgr->GetMessageHandler()->Dispatch(m1);
 			break;
 		}
 		case EntityState::Idle_Crouch: {
 			sheet->SetStateAnimation(EntityState::Idle_Crouch, "Idle_Crouch", true, true);
+			break;
+		}
+		case EntityState::Run_Crouch: {
+			sheet->SetStateAnimation(EntityState::Run_Crouch, "Run_Crouch", true, true );
 			break;
 		}
 

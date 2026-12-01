@@ -16,13 +16,14 @@ void S_State::Update(float i_dT) {
 		C_State* state = entities->GetComponent<C_State>(entity, Component::State);
 		if (state == nullptr) { return; }
 		const auto current = state->GetState();
-		if (current == EntityState::Walking || current == EntityState::Run)  {
+		if (current == EntityState::Walking || current == EntityState::Run || current == EntityState::Run_Crouch )  {
 			if (state->GetDelay() > 0.f) {
 				state->GetDelay() -= i_dT;
 				continue;
 			}
 			Message msg((MessageType)EntityMessage::IsMoving);
 			msg.m_receiver = entity;
+			msg.m_oldState = (int)current;
 			m_systemMgr->GetMessageHandler()->Dispatch(msg);
 		}
 	}
@@ -30,9 +31,14 @@ void S_State::Update(float i_dT) {
 void S_State::HandleEvent(const EntityId& i_entity, const EntityEvent& i_event) {
 	switch (i_event)
 	{
-	case EntityEvent::Became_Idle:
+	case EntityEvent::Became_Idle: {
 		ChangeState(i_entity, EntityState::Idle, false);
 		break;
+	}
+	case EntityEvent::Became_CrouchIdle: {
+		ChangeState(i_entity, EntityState::Idle_Crouch, false);
+		break;
+	}
 	default:
 		break;
 	}
@@ -44,7 +50,10 @@ void S_State::Notify(const Message& i_msg) {
 	case EntityMessage::Move:
 	{
 		C_State* state = m_systemMgr->GetEntityManager()->GetComponent<C_State>(i_msg.m_receiver, Component::State);
-		if (state->GetState() == EntityState::Dying) { return; }
+		const auto current = state->GetState();
+		if (current == EntityState::Dying || current == EntityState::Attack_Melee) {
+			return;
+		}
 		EntityEvent e;
 		if (i_msg.m_int == (int)Direction::Up) {
 			e = EntityEvent::Moving_Up;
@@ -59,7 +68,18 @@ void S_State::Notify(const Message& i_msg) {
 			e = EntityEvent::Moving_Right;
 		}
 		m_systemMgr->AddEvent(i_msg.m_receiver, (EventId)e);
-		ChangeState(i_msg.m_receiver, EntityState::Run, false);
+		switch (current) {
+			case EntityState::Idle: {
+				ChangeState(i_msg.m_receiver, EntityState::Run, false);
+				break;
+			}
+			case EntityState::Idle_Crouch: {
+				ChangeState(i_msg.m_receiver, EntityState::Run_Crouch, false);
+				break;
+			}
+			default:
+				break;
+		}
 		m_systemMgr->GetEntityManager()->GetComponent<C_State>(i_msg.m_receiver, Component::State)->SetDelay(0.4f);
 		break;
 	}
