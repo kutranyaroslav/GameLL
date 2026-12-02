@@ -9,6 +9,7 @@ S_State::S_State(SystemManager* i_systemMgr) : S_Base(System::State,i_systemMgr)
 	req.Clear();
 	m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::Move, this);
 	m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::Switch_State, this);
+	m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::Save_PreviousState,this );
 }
 void S_State::Update(float i_dT) {
 	EntityManagerNew* entities = m_systemMgr->GetEntityManager();
@@ -85,9 +86,17 @@ void S_State::Notify(const Message& i_msg) {
 	}
 		
 
-	case EntityMessage::Switch_State:
+	case EntityMessage::Switch_State: {
 		ChangeState(i_msg.m_receiver, (EntityState)i_msg.m_int, false);
+		if (i_msg.m_oldState>0) {
+			SaveOldState(i_msg.m_receiver, (EntityState)i_msg.m_oldState);
+		}
 		break;
+	}
+		case EntityMessage::Save_PreviousState: {
+			SaveOldState(i_msg.m_receiver, (EntityState)i_msg.m_oldState);
+			break ;
+		}
 	}
 
 }
@@ -119,4 +128,10 @@ void S_State::ChangeState(
 
 	state->SetState(i_state);
 	m_systemMgr->GetMessageHandler()->QueueMessage(msg);
+}
+
+void S_State::SaveOldState(const EntityId &i_entity, const EntityState &i_state) {
+	C_State* state = m_systemMgr->GetEntityManager()->GetComponent<C_State>(i_entity, Component::State);
+	if (!state){return;}
+	state->SetOldState(i_state);
 }

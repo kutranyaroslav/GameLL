@@ -12,8 +12,12 @@ public:
 		m_state = (EntityState)state;
 	}
 	EntityState GetState() { return m_state; }
+	EntityState GetOldState() { return m_oldState; }
 	void SetState(EntityState i_state) {
 		m_state = i_state;
+	}
+	void SetOldState(const EntityState& i_state) {
+		m_oldState = i_state;
 	}
 	float& GetDelay() { return m_delay; }
 	void SetDelay(const float& i_delay) {
@@ -22,6 +26,7 @@ public:
 
 private:
 	EntityState m_state;
+	EntityState m_oldState;
 	float m_delay;
 };
 

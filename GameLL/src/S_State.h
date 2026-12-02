@@ -13,4 +13,5 @@ public:
 	void LoadMaterials() override;
 private:
 	void ChangeState(const EntityId& i_entity, const EntityState& i_state, const bool& i_force);
+	void SaveOldState(const EntityId& i_entity, const EntityState& i_state);
 };

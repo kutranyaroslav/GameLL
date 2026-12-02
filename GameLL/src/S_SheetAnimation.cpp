@@ -34,10 +34,12 @@ void S_SheetAnimation::Update(float i_dT) {
 		 }else if (anim->GetName() == "Attack_Melee" || anim->GetName() == "Attack_Crouch" ||
 			anim->GetName() == "Attack_Gun") {
 		 	C_Weapon* weapon = entities->GetComponent<C_Weapon>(entity, Component::Weapon);
+		 	C_State* state = entities->GetComponent<C_State> (entity, Component::State);
+		 	if (!state)
 		 	if (!weapon){continue;}
 		 	Message m2((MessageType)EntityMessage::Switch_State);
 		 	m2.m_receiver = entity;
-		 	m2.m_int = (int)EntityState::Idle;
+		 	m2.m_int = (int)state->GetOldState();
 		 	m_systemMgr->GetMessageHandler()->Dispatch(m2);
 
 			}
