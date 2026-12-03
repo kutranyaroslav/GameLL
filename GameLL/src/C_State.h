@@ -1,7 +1,9 @@
 #pragma once
 #include "C_Base.h"
 enum class EntityState{Idle,Walking,Attack_Gun, Attack_Melee,Attack_Crouch ,Hurt,Dying,Changing_Axis,
-	Run,Run_Crouch, Idle_Crouch ,Interacted, Uniteracted, Closed, Opened, Strafe_Left ,Strafe_Right,Taunt, Reload, WakeUp};
+	Run,Run_Crouch, Idle_Crouch ,Interacted, Uniteracted, Closed, Opened, Strafe_Left ,Strafe_Right,Taunt, Reload, WakeUp,
+	Targeting, Targeting_Run
+};
 class C_State:public C_Base
 {
 public:

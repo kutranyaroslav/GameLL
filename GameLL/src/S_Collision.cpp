@@ -220,8 +220,11 @@ void S_Collision::Notify(const Message& i_message) {
 		case EntityMessage::Dead: {
 			C_Collidable* collidable = m_systemMgr->GetEntityManager()->GetComponent<C_Collidable>(
 				i_message.m_receiver, Component::Collidable);
+			C_Position* position = m_systemMgr->GetEntityManager()->GetComponent<C_Position>(i_message.m_receiver, Component::Position);
 			if (!collidable){break;}
+			if (!position){break;}
 			collidable->SetCollidable(sf::FloatRect(0,0,0,0));
+			position->SetElevation(position->getElevation() - 1);
 			break;
 		}
 		default:

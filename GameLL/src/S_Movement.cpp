@@ -117,12 +117,11 @@ void S_Movement::Notify(const Message& i_message) {
 				m_systemMgr->AddEvent(i_message.m_receiver, (EventId)EntityEvent::Became_CrouchIdle);
 				break;
 			}
+			//TO DO FOR Run targeting idle state
 			default:
 				break;
 		}
 	}
-		break;
-	
 	case EntityMessage::State_Changed:
 		break;
 	case EntityMessage::Direction_Changed:

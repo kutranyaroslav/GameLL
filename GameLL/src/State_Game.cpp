@@ -44,8 +44,9 @@ void State_Game::onCreate() {
 	evMgr->AddCallback(StateType::Game, "Player_StopMoveright", &State_Game::Stop, this);
 	evMgr->AddCallback(StateType::Game, "Player_StopMoveup", &State_Game::Stop, this);
 	evMgr->AddCallback(StateType::Game, "Player_StopMovedown", &State_Game::Stop, this);
-	evMgr->AddCallback(StateType::Game,  "Key_R", &State_Game::TempAttack,this );
+	evMgr->AddCallback(StateType::Game,  "Key_R", &State_Game::TempAttackMelee,this );
 	evMgr->AddCallback(StateType::Game , "Key_LeftControl", &State_Game::TempCrouch, this);
+	evMgr->AddCallback(StateType::Game, "Key_T", &State_Game::TempTargeting,this );
 	// Map/tileset setup, m_player and the system wiring used to live here, but onCreate()
 	// only ever runs once per state instance (StateManager keeps states alive and reuses
 	// them - see Activate() for why that matters). Moved to Activate() so it re-runs every
@@ -60,6 +61,7 @@ void State_Game::onDestroy() {
 	evMgr->RemoveCallback(StateType::Game, "Key_P");
 	evMgr->RemoveCallback(StateType::Game, "Key_R");
 	evMgr->RemoveCallback(StateType::Game, "Mouse_Left");
+	evMgr->RemoveCallback(StateType::Game, "Key_T");
 	for (const std::string& callback : m_dynamicCallbacks) {
 		evMgr->RemoveCallback(StateType::Game, callback);
 		evMgr->RemoveBinding(callback);
@@ -73,7 +75,6 @@ void State_Game::Update(const sf::Time& i_time) {
 	UpdateMovementInput();
 	context->m_systemManager->Update(i_time.asSeconds());
 	EntityManagerNew* entities = m_stateManager->GetSharedContext()->m_entityManager;
-	printf("hellow");
 }
 
 void State_Game::Draw() {
@@ -235,7 +236,7 @@ void State_Game::UpdateMovementInput() {
 		run.m_int = static_cast<int>(EntityState::Run);
 		ctx->m_systemManager->GetMessageHandler()->Dispatch(run);
 		}
-	if (state && state->GetState() == EntityState::Idle_Crouch &&
+	 if (state && state->GetState() == EntityState::Idle_Crouch &&
 		(x != 0.f || y != 0.f)) {
 		Message run(static_cast<MessageType>(EntityMessage::Switch_State));
 		run.m_receiver = m_player;
@@ -243,27 +244,116 @@ void State_Game::UpdateMovementInput() {
 		run.m_oldState = static_cast<int>(EntityState::Idle_Crouch);
 		ctx->m_systemManager->GetMessageHandler()->Dispatch(run);
 		}
+	 if (state && state->GetState() == EntityState::Targeting &&
+		(x != 0.f || y != 0.f)) {
+		Message run(static_cast<MessageType>(EntityMessage::Switch_State));
+		run.m_receiver = m_player;
+		run.m_int = static_cast<int>(state->GetOldState());
+		run.m_oldState = static_cast<int>(EntityState::Targeting);
+		ctx->m_systemManager->GetMessageHandler()->Dispatch(run);
+	}
+	if (state && state->GetState() == EntityState::Targeting_Run &&
+		(x != 0.f || y != 0.f)) {
+			Message run(static_cast<MessageType>(EntityMessage::Switch_State));
+			run.m_receiver = m_player;
+			run.m_int = static_cast<int>(EntityState::Targeting_Run);
+			run.m_oldState = static_cast<int>(EntityState::Targeting);
+			ctx->m_systemManager->GetMessageHandler()->Dispatch(run);
+		}
+	if (state && (state->GetState() == EntityState::Targeting_Run ||
+		state->GetState() == EntityState::Run ||state->GetState()
+		== EntityState::Run_Crouch) &&
+		 x == 0.f && y == 0.f) {
+			EntityState finalState = state->GetState();
+			switch (finalState) {
+				case EntityState::Targeting_Run: {
+					finalState = EntityState::Targeting;
+					break;
+				}
+				case EntityState::Run_Crouch: {
+					finalState = EntityState::Idle_Crouch;
+					break;
+				}
+				case EntityState::Run: {
+					finalState = EntityState::Idle;
+					break;
+				}
+				default:
+					break;
+
+			}
+			Message msg(static_cast<MessageType>(EntityMessage::Switch_State));
+			msg.m_receiver = m_player;
+			msg.m_int = (int)finalState;
+			ctx->m_systemManager->GetMessageHandler()->Dispatch(msg);
+		 }
 	const float length = std::sqrt(x * x + y * y);
 	if (length > 1.f) { x /= length; y /= length; }
 	const sf::Vector2f speed = movable->GetSpeed();
 	movable->SetAcceleration(sf::Vector2f(x * speed.x, y * speed.y));
 }
 
-void State_Game::TempAttack(EventDetails *i_details) {
+void State_Game::TempAttackMelee(EventDetails *i_details) {
 	SharedContext* ctx = m_stateManager->GetSharedContext();
 	const EntityId entity = ctx->m_systemManager->GetSystem<S_NPC>(System::NPC)->FindTheClosestNpc(150);
-	int receiver = 0;
+	int receiver = -1;
+	receiver =(int)entity;
 	if (receiver == InvalidEntityId){ receiver = -1;}else{receiver = (int)entity;}
 	C_State* state = ctx->m_entityManager->GetComponent<C_State>(m_player, Component::State);
-	Message m1((MessageType)EntityMessage::Save_PreviousState);
-	m1.m_receiver = m_player;
-	m1.m_oldState = (int)state->GetState();
-	ctx->m_systemManager->GetMessageHandler()->Dispatch(m1);
-	Message m((MessageType)EntityMessage::Attack_Melee);
-	m.m_sender = m_player;
-	m.m_receiver = receiver;
-	m.m_int = 20;
-	ctx->m_systemManager->GetMessageHandler()->Dispatch(m);
+	if (!state){return;}
+	EntityState entityState = state->GetState();
+	switch (entityState) {
+		case EntityState::Idle: {
+			Message m1((MessageType)EntityMessage::Save_PreviousState);
+			m1.m_receiver = m_player;
+			m1.m_oldState = (int)state->GetState();
+			ctx->m_systemManager->GetMessageHandler()->Dispatch(m1);
+			Message m((MessageType)EntityMessage::Attack_Melee);
+			m.m_sender = m_player;
+			m.m_receiver = receiver;
+			m.m_int = 20;
+			ctx->m_systemManager->GetMessageHandler()->Dispatch(m);
+			break;
+		}
+		case EntityState::Idle_Crouch: {
+			Message m1((MessageType)EntityMessage::Save_PreviousState);
+			m1.m_receiver = m_player;
+			m1.m_oldState = (int)state->GetState();
+			ctx->m_systemManager->GetMessageHandler()->Dispatch(m1);
+			Message m((MessageType)EntityMessage::Attack_Melee);
+			m.m_sender = m_player;
+			m.m_receiver = receiver;
+			m.m_int = 20;
+			ctx->m_systemManager->GetMessageHandler()->Dispatch(m);
+			break;
+		}
+		case EntityState::Run: {
+			Message m1((MessageType)EntityMessage::Save_PreviousState);
+			m1.m_receiver = m_player;
+			m1.m_oldState = (int)state->GetState();
+			ctx->m_systemManager->GetMessageHandler()->Dispatch(m1);
+			Message m((MessageType)EntityMessage::Attack_Melee);
+			m.m_sender = m_player;
+			m.m_receiver = receiver;
+			m.m_int = 20;
+			ctx->m_systemManager->GetMessageHandler()->Dispatch(m);
+			break;
+		}
+		case EntityState::Run_Crouch: {
+			Message m1((MessageType)EntityMessage::Save_PreviousState);
+			m1.m_receiver = m_player;
+			m1.m_oldState = (int)state->GetState();
+			ctx->m_systemManager->GetMessageHandler()->Dispatch(m1);
+			Message m((MessageType)EntityMessage::Attack_Melee);
+			m.m_sender = m_player;
+			m.m_receiver = receiver;
+			m.m_int = 20;
+			ctx->m_systemManager->GetMessageHandler()->Dispatch(m);
+			break;
+		}
+		default:
+			break;
+	}
 }
 
 void State_Game::TempCrouch(EventDetails *i_details) {
@@ -279,13 +369,83 @@ void State_Game::TempCrouch(EventDetails *i_details) {
 		m.m_int = (int)EntityState::Idle_Crouch;
 		m_stateManager->GetSharedContext()->m_systemManager->GetMessageHandler()->Dispatch(m);
 	}else if (state->GetState() == EntityState::Run_Crouch || state->GetState() == EntityState::Idle_Crouch) {
-		Message m1((MessageType)EntityMessage::Save_PreviousState);
-		m1.m_receiver = m_player;
-		m1.m_oldState = (int)state->GetState();
-		m_stateManager->GetSharedContext()->m_systemManager->GetMessageHandler()->Dispatch(m1);
+		Message m2((MessageType)EntityMessage::Save_PreviousState);
+		m2.m_receiver = m_player;
+		m2.m_oldState = (int)state->GetState();
+		m_stateManager->GetSharedContext()->m_systemManager->GetMessageHandler()->Dispatch(m2);
 		Message m((MessageType)EntityMessage::Switch_State);
 		m.m_receiver = m_player;
 		m.m_int = (int)EntityState::Idle;
 		m_stateManager->GetSharedContext()->m_systemManager->GetMessageHandler()->Dispatch(m);
 	}
+	else if (state->GetState() == EntityState::Targeting_Run || state->GetState() == EntityState::Targeting) {
+		Message m2((MessageType)EntityMessage::Save_PreviousState);
+		m2.m_receiver = m_player;
+		m2.m_oldState = (int)state->GetState();
+		m_stateManager->GetSharedContext()->m_systemManager->GetMessageHandler()->Dispatch(m2);
+		Message m((MessageType)EntityMessage::Switch_State);
+		m.m_receiver = m_player;
+		m.m_int = (int)EntityState::Idle_Crouch;
+		m_stateManager->GetSharedContext()->m_systemManager->GetMessageHandler()->Dispatch(m);
+	}
+}
+void State_Game::TempTargeting(EventDetails* i_details ) {
+	C_State * state = m_stateManager->GetSharedContext()->m_entityManager->GetComponent<C_State>(m_player,Component::State);
+	if (!state){return;}
+	 EntityState entityState = state->GetState();
+	SharedContext* ctx = m_stateManager->GetSharedContext();
+	const EntityId entity = ctx->m_systemManager->GetSystem<S_NPC>(System::NPC)->FindTheClosestNpc(1000);
+	int receiver = -1;
+	receiver = (int)entity;
+	if (receiver == InvalidEntityId){ receiver = -1;}else{receiver = (int)entity;}
+	switch (entityState) {
+		case EntityState::Run: {
+			Message m1((MessageType)EntityMessage::Save_PreviousState);
+			m1.m_receiver = m_player;
+			m1.m_oldState = (int)EntityState::Targeting;
+			ctx->m_systemManager->GetMessageHandler()->Dispatch(m1);
+			Message m2((MessageType)EntityMessage::Switch_State);
+			m2.m_receiver = m_player;
+			m2.m_int = (int)EntityState::Targeting_Run;
+			ctx->m_systemManager->GetMessageHandler()->Dispatch(m2);
+			break;
+		}
+		case EntityState::Idle: {
+			Message m1((MessageType)EntityMessage::Save_PreviousState);
+			m1.m_receiver = m_player;
+			m1.m_oldState = (int)EntityState::Idle;
+			ctx->m_systemManager->GetMessageHandler()->Dispatch(m1);
+			Message m2((MessageType)EntityMessage::Switch_State);
+			m2.m_receiver = m_player ;
+			m2.m_int = (int)EntityState::Targeting;
+			ctx->m_systemManager->GetMessageHandler()->Dispatch(m2);
+			break;
+		}
+		case EntityState::Idle_Crouch: {
+			Message m1((MessageType)EntityMessage::Save_PreviousState);
+			m1.m_receiver = m_player;
+			m1.m_oldState = (int)EntityState::Idle_Crouch;
+			ctx->m_systemManager->GetMessageHandler()->Dispatch(m1);
+			Message m2((MessageType)EntityMessage::Switch_State);
+			m2.m_receiver = m_player;
+			m2.m_int = (int)EntityState::Targeting;
+			ctx->m_systemManager->GetMessageHandler()->Dispatch(m2);
+			break;;
+		}
+		case EntityState::Run_Crouch: {
+			Message m1((MessageType)EntityMessage::Save_PreviousState);
+			m1.m_receiver = m_player;
+			m1.m_oldState = (int)EntityState::Idle_Crouch;
+			ctx->m_systemManager->GetMessageHandler()->Dispatch(m1);
+			Message m2((MessageType)EntityMessage::Switch_State);
+			m2.m_receiver = m_player;
+			m2.m_int = (int)EntityState::Targeting_Run;
+			ctx->m_systemManager->GetMessageHandler()->Dispatch(m2);
+			break;
+		}
+		default:
+			break;
+
+	}
+
 }

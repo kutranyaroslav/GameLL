@@ -78,6 +78,10 @@ void S_State::Notify(const Message& i_msg) {
 				ChangeState(i_msg.m_receiver, EntityState::Run_Crouch, false);
 				break;
 			}
+			case EntityState::Targeting: {
+				ChangeState(i_msg.m_receiver, EntityState::Targeting_Run, false);
+				break;
+			}
 			default:
 				break;
 		}

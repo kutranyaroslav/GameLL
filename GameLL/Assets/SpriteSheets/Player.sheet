@@ -12,12 +12,14 @@
 0 16 PlayerStrafeRight
 0 18 PlayerReload
 0 5 PlayerTakeDamage
+0 20 PlayerAttackGun
+0 21 PlayerStrafeRight
 2 128 128
 3 2 2
 |Type|Name|StartFrame|LastFrame|FrameTime|FrameActionStart|End|Looping|
 4 DirectionRows
 5 Idle 1 14 0.05 -1 -1 1
-5 Attack_Gun 0 15 0.05 -1 -1 0
+5 Attack_Gun 0 14 0.05 -1 -1 1
 5 Attack_Melee 0 14 0.045 -1 -1 0
 5 Attack_Crouch 0 15 0.1 -1 -1 0
 5 Idle_Crouch 0 14 0.2 -1 -1 0
@@ -28,7 +30,8 @@
 5 Strafe_Right 0 14 0.2 -1 -1 0
 5 Reload 0 14 0.2 -1 -1 0
 5 Hurt 0 14 0.2 -1 -1 0
-
+5 Targeting 0 0 0.2 -1 -1 1
+5 Targeting_Run 0 4 0.05 -1 -1 1
 
 
 

@@ -18,21 +18,6 @@ S_HP::S_HP(SystemManager* i_systemManager): S_Base(System::Health, i_systemManag
 }
 
 void S_HP::Update(float i_dT) {
-    for (auto entity: m_entities) {
-        C_HP* hp = m_systemMgr->GetEntityManager()->GetComponent<C_HP>(entity,Component::HP );
-        if (hp->GetHealth() == 0) {
-            Message m((MessageType)EntityMessage::Switch_State);
-            m.m_receiver = entity;
-            m.m_int = (int)EntityState::Dying;
-            m_systemMgr->GetMessageHandler()->Dispatch(m);
-            Message m1((MessageType)EntityMessage::Dead);
-            m1.m_receiver = entity;
-            m_systemMgr->GetMessageHandler()->Dispatch(m1);
-
-        }
-    }
-
-
 }
 
 void S_HP::Notify(const Message &i_message) {
@@ -43,6 +28,17 @@ void S_HP::Notify(const Message &i_message) {
         }
         case EntityMessage::Attack_Finished:{
             HandleDamage(i_message.m_int, i_message.m_receiver);
+            C_HP* hp = m_systemMgr->GetEntityManager()
+            ->GetComponent<C_HP>(i_message.m_receiver,Component::HP);
+            if (hp->GetHealth() <= 0) {
+                Message m((MessageType)EntityMessage::Switch_State);
+                m.m_receiver = i_message.m_receiver;
+                m.m_int = (int)EntityState::Dying;
+                m_systemMgr->GetMessageHandler()->Dispatch(m);
+                Message m1((MessageType)EntityMessage::Dead);
+                m1.m_receiver = i_message.m_receiver;
+                m_systemMgr->GetMessageHandler()->Dispatch(m1);
+            }
             break;
         }
         case EntityMessage::Healed: {

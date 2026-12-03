@@ -20,6 +20,7 @@ public:
 	void SetAcceleration(const sf::Vector2f& i_vec);
 	void SetVelocity(const sf::Vector2f& i_vec);
 	void SetDirection(const Direction& i_dir);
+	int ShiftedDirection(int i_shift) const;
 private:
 	sf::Vector2f m_velocity;
 	float m_velocityMax;

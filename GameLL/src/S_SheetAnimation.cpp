@@ -108,14 +108,22 @@ void S_SheetAnimation::Notify(const Message& i_message) {
 			break;
 		}
 		case EntityState::Attack_Crouch: {
-			if (!sheet->SetStateAnimation(EntityState::Attack_Crouch , "Attack_Crouch" ,true, false)) {
+			if (!sheet->SetStateAnimation(EntityState::Attack_Crouch , "Attack_Crouch" ,true, true)) {
 				printf("debug");
 			}
 			break;
 		}
 		case EntityState::Attack_Gun: {
-			sheet->SetStateAnimation(EntityState::Attack_Gun, "Attack_Gun", true, false);
+			sheet->SetStateAnimation(EntityState::Attack_Gun, "Attack_Gun", true, true);
 			break;
+		}
+		case EntityState::Targeting: {
+				sheet->SetStateAnimation(EntityState::Targeting_Run, "Targeting", true, true );
+				break;
+		}
+		case EntityState::Targeting_Run: {
+				sheet->SetStateAnimation(EntityState::Targeting_Run, "Targeting_Run", true, true);
+				break;
 		}
 		case EntityState::Attack_Melee: {
 			sheet->SetStateAnimation(EntityState::Attack_Melee, "Attack_Melee", true, false);

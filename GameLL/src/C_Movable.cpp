@@ -84,3 +84,7 @@ void C_Movable::SetDirection(const Direction& i_dir) {
 	m_direction = i_dir;
 }
 
+int C_Movable::ShiftedDirection(int i_shift) const {
+	const int direction = static_cast<int>(m_direction);
+	return (direction + (i_shift % 8) + 8) % 8;
+}
