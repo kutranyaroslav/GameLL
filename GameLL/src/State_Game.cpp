@@ -6,6 +6,7 @@
 #include "C_SpriteSheet.h"
 #include "C_State.h"
 #include "C_Movable.h"
+#include "C_Weapon.h"
 #include "GUI_Manager.h"
 #include "C_Inventory.h"
 #include "World.h"
@@ -44,7 +45,7 @@ void State_Game::onCreate() {
 	evMgr->AddCallback(StateType::Game, "Player_StopMoveright", &State_Game::Stop, this);
 	evMgr->AddCallback(StateType::Game, "Player_StopMoveup", &State_Game::Stop, this);
 	evMgr->AddCallback(StateType::Game, "Player_StopMovedown", &State_Game::Stop, this);
-	evMgr->AddCallback(StateType::Game,  "Key_R", &State_Game::TempAttackMelee,this );
+	evMgr->AddCallback(StateType::Game,  "Key_R", &State_Game::TempAttack,this );
 	evMgr->AddCallback(StateType::Game , "Key_LeftControl", &State_Game::TempCrouch, this);
 	evMgr->AddCallback(StateType::Game, "Key_T", &State_Game::TempTargeting,this );
 	// Map/tileset setup, m_player and the system wiring used to live here, but onCreate()
@@ -94,6 +95,7 @@ void State_Game::Draw() {
 }
 
 void State_Game::Activate() {
+	// just for the test delete after
 	World* world = m_stateManager->GetSharedContext()->m_world;
 
 	if (!world->GetCurrentMap()) {
@@ -119,6 +121,15 @@ void State_Game::Activate() {
 	systems->GetSystem<S_Movement>(System::Movement)->SetWorld(world);
 	systems->GetSystem<S_Collision>(System::Collision)->SetWorld(world);
 	systems->GetSystem<S_HP>(System::Health)->SetPlayer(m_player);
+	if (m_stateManager->GetSharedContext()->m_inventoryManager->HasItem(6) ) {
+		C_Weapon* weapon = m_stateManager->GetSharedContext()->m_entityManager->
+		GetComponent<C_Weapon>(m_player, Component::Weapon);
+		if (!weapon){return;}
+		weapon->SetWeaponEquiped((true ));
+		weapon->SetWeaponSelected(6);
+	}else {
+		m_stateManager->GetSharedContext()->m_inventoryManager->AddItem(6 ,1 );
+	}
 }
 void State_Game::Deactivate() {
 	m_moveLeft = m_moveRight = m_moveUp = m_moveDown = false;
@@ -293,7 +304,7 @@ void State_Game::UpdateMovementInput() {
 	movable->SetAcceleration(sf::Vector2f(x * speed.x, y * speed.y));
 }
 
-void State_Game::TempAttackMelee(EventDetails *i_details) {
+void State_Game::TempAttack(EventDetails *i_details) {
 	SharedContext* ctx = m_stateManager->GetSharedContext();
 	const EntityId entity = ctx->m_systemManager->GetSystem<S_NPC>(System::NPC)->FindTheClosestNpc(150);
 	int receiver = -1;
@@ -311,7 +322,6 @@ void State_Game::TempAttackMelee(EventDetails *i_details) {
 			Message m((MessageType)EntityMessage::Attack_Melee);
 			m.m_sender = m_player;
 			m.m_receiver = receiver;
-			m.m_int = 20;
 			ctx->m_systemManager->GetMessageHandler()->Dispatch(m);
 			break;
 		}
@@ -323,7 +333,6 @@ void State_Game::TempAttackMelee(EventDetails *i_details) {
 			Message m((MessageType)EntityMessage::Attack_Melee);
 			m.m_sender = m_player;
 			m.m_receiver = receiver;
-			m.m_int = 20;
 			ctx->m_systemManager->GetMessageHandler()->Dispatch(m);
 			break;
 		}
@@ -335,7 +344,6 @@ void State_Game::TempAttackMelee(EventDetails *i_details) {
 			Message m((MessageType)EntityMessage::Attack_Melee);
 			m.m_sender = m_player;
 			m.m_receiver = receiver;
-			m.m_int = 20;
 			ctx->m_systemManager->GetMessageHandler()->Dispatch(m);
 			break;
 		}
@@ -347,7 +355,28 @@ void State_Game::TempAttackMelee(EventDetails *i_details) {
 			Message m((MessageType)EntityMessage::Attack_Melee);
 			m.m_sender = m_player;
 			m.m_receiver = receiver;
-			m.m_int = 20;
+			ctx->m_systemManager->GetMessageHandler()->Dispatch(m);
+			break;
+		}
+		case EntityState::Targeting: {
+			Message m1((MessageType)EntityMessage::Save_PreviousState);
+			m1.m_receiver = m_player;
+			m1.m_oldState = (int)state->GetState();
+			ctx->m_systemManager->GetMessageHandler()->Dispatch(m1);
+			Message m((MessageType)EntityMessage::Attack_Gun);
+			m.m_sender = m_player;
+			m.m_receiver = receiver;
+			ctx->m_systemManager->GetMessageHandler()->Dispatch(m);
+			break;
+		}
+		case EntityState::Targeting_Run: {
+			Message m1((MessageType)EntityMessage::Save_PreviousState);
+			m1.m_receiver = m_player;
+			m1.m_oldState = (int)state->GetState();
+			ctx->m_systemManager->GetMessageHandler()->Dispatch(m1);
+			Message m((MessageType)EntityMessage::Attack_Gun);
+			m.m_sender = m_player;
+			m.m_receiver = receiver;
 			ctx->m_systemManager->GetMessageHandler()->Dispatch(m);
 			break;
 		}

@@ -2,6 +2,8 @@
 #include "C_Interactable.h"
 #include "C_Collidable.h"
 #include "C_HP.h"
+#include "C_State.h"
+#include "C_Weapon.h"
 S_Renderer::S_Renderer(SystemManager* i_systemMgr) :
 	S_Base(System::Renderer, i_systemMgr) {
 	Bitmask req; 
@@ -139,6 +141,25 @@ void S_Renderer::Render(
 			hp->setPosition(position->GetPosition().x - 30, position->GetPosition().y - 40.f);
 			target.draw(*hp);
 		}
+		C_Weapon* weapon = m_systemMgr->GetEntityManager()->
+		GetComponent<C_Weapon>(entity,Component::Weapon);
+		if (!weapon){continue;}
+		C_State* state = m_systemMgr->GetEntityManager()->
+		GetComponent<C_State>(entity, Component::State);
+		if (!state){continue;}
+		if (( state->GetState() == EntityState::Targeting ||
+			state->GetState() == EntityState::Targeting_Run)
+			&& layer == position->getElevation() &&
+			weapon->GetWeaponEquiped()) {
+			SharedContext* ctx = m_systemMgr->GetSharedContext();
+			sf::Vector2i mousePxPos = ctx->m_eventMgr->GetMousePos(ctx->m_wind->GetRenderWindow());
+			sf::Vector2f mousePos = ctx->m_wind->GetRenderWindow()->mapPixelToCoords(
+		mousePxPos, *ctx->m_wind->GetGameView());
+			mousePos.x -= AIM_WIDTH/2;
+			mousePos.y -= AIM_WIDTH/2;
+			weapon->GetAim()->setPosition(mousePos);
+			target.draw(*weapon->GetAim());
+		}
 
 	}
 
@@ -163,8 +184,13 @@ void S_Renderer::ToggleHealthBar() {
 	m_showHealthBar = !m_showHealthBar;
 }
 
+
 bool & S_Renderer::GetShowHitBox() {
 	return m_showHitBox;
+}
+
+bool & S_Renderer::GetShowHealthBar() {
+	return m_showHealthBar;
 }
 
 void S_Renderer::SetSheetDirection(const EntityId& i_entity, const Direction& i_dir ) {
@@ -187,3 +213,4 @@ void S_Renderer::SortDrawables() {
 		return pos1->getElevation() < pos2->getElevation();
 		});
 }
+

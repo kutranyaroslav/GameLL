@@ -11,7 +11,7 @@ class C_Inventory: public C_Base {
 public:
     C_Inventory():C_Base(Component::Inventory){};
     virtual ~C_Inventory(){};
-    void ReadIn(std::stringstream& i_stream)override{};
+    void ReadIn(std::stringstream& i_stream)override;
     void SetInventoryManager(InventoryManager* i_inventoryManager) {
         m_inventoryManager = i_inventoryManager;
     }

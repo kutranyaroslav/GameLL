@@ -98,4 +98,6 @@ void C_Inventory::setQuestItemWasUsed(const std::size_t &i_slot, const bool &i_u
         m_inventoryManager->setQuestItemWasUsed(i_slot, i_used);
     }
 }
+void C_Inventory::ReadIn(std::stringstream& i_stream) {
 
+}

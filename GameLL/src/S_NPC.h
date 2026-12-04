@@ -14,7 +14,9 @@ public:
     void Notify(const Message& i_message) override;
     void LoadMaterial(const std::string& i_materialName) override;
     void LoadMaterials() override;
-    const EntityId& FindTheClosestNpc(const int& maxDist = 0);
+     EntityId FindTheClosestNpc(const int& maxDist = 0);
+private:
+
 };
 
 

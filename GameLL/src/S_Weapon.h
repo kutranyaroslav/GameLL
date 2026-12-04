@@ -14,9 +14,9 @@ public:
     void LoadMaterial(const std::string& i_materialName) override;
     void LoadMaterials() override;
 private:
-    void HandleMeleeAttack(const EntityId& i_sender, const EntityId& i_receiver, const int& i_damage = 0);
-    void HandleGunAttack(const EntityId&i_sender, const EntityId& i_receiver, const int& i_damage = 0);
-    void HandleCrouchAttack(const EntityId& i_sender, const EntityId& i_receiver, const int& i_damage = 0);
+    void HandleMeleeAttack(const EntityId& i_sender, const EntityId& i_receiver);
+    void HandleGunAttack(const EntityId&i_sender, const EntityId& i_receiver);
+    void HandleCrouchAttack(const EntityId& i_sender, const EntityId& i_receiver);
 };
 
 #endif //GAMELL_S_WEAPON_H

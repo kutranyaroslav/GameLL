@@ -80,7 +80,7 @@ struct SharedContext {
 		// States call LogException/createFile through this from their catch blocks.
 		m_errorLogManager(ErrorLogManager::GetInstance()),
 	m_world(nullptr), m_itemManager(nullptr), m_craftManager(nullptr),
-		m_inventoryManager(nullptr), m_readNotes()
+		m_inventoryManager(nullptr),m_eventMgr(nullptr), m_readNotes()
 	{
 		
 	}
@@ -101,6 +101,7 @@ struct SharedContext {
 	ItemManager* m_itemManager;
 	CraftManager* m_craftManager;
 	InventoryManager* m_inventoryManager;
+	EventManager* m_eventMgr;
 	std::vector<std::string> m_readNotes;
 	
 };

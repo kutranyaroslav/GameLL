@@ -1,5 +1,7 @@
 #include "S_Movement.h"
 #include "Map.h"
+#include "C_Weapon.h"
+#include "C_State.h"
 S_Movement::S_Movement(SystemManager* i_systemMgr) :S_Base(System::Movement, i_systemMgr)  {
 	Bitmask req;
 	req.turnOnBit((unsigned int)Component::Position);
@@ -40,8 +42,20 @@ void S_Movement::Update(float i_dT) {
 				facing = input.x < 0.f ? Direction::Left : Direction::Right;
 			}
 
+
 			SetDirection(entity, facing);
 		}
+		//for targeting
+		C_Weapon * weapon = m_systemMgr->GetEntityManager()->
+						GetComponent<C_Weapon>(entity, Component::Weapon);
+		if (!weapon){continue;}
+		if (state && (state->GetState() == EntityState::Targeting ||
+			state->GetState() == EntityState::Targeting_Run)) {
+			Direction dir = weapon->GetAttackDir(position->GetPosition(),
+				weapon->GetAim()->getPosition(),movable->GetDirection());
+			SetDirection(entity,dir);
+		}
+
 
 		MovementStep(i_dT, movable, position);
  		position->MoveBy(sf::Vector2f((movable->GetVelocity().x* i_dT),(movable->GetVelocity().y * i_dT)));

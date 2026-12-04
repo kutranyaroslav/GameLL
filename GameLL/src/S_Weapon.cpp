@@ -16,6 +16,8 @@ S_Weapon::S_Weapon(SystemManager *i_systemManager): S_Base(System::Weapon ,i_sys
     m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::Attack_Gun, this);
     m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::Attack_Crouch, this);
     m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::Attack_Melee, this);
+    m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::Weapon_Equiped, this);
+
 }
 
 void S_Weapon::Update(float i_dT) {
@@ -29,17 +31,26 @@ void S_Weapon::Notify(const Message &i_message) {
         || state->GetState() == EntityState::Attack_Melee) {return;}
     switch (m) {
         case EntityMessage::Attack_Gun: {
-            HandleGunAttack(i_message.m_sender, i_message.m_receiver, i_message.m_int );
+            HandleGunAttack(i_message.m_sender, i_message.m_receiver );
             break;
         }
         case EntityMessage::Attack_Crouch: {
-            HandleCrouchAttack(i_message.m_sender,i_message.m_receiver, i_message.m_int);
+            HandleCrouchAttack(i_message.m_sender,i_message.m_receiver);
             break;
         }
         case EntityMessage::Attack_Melee: {
-            HandleMeleeAttack(i_message.m_sender, i_message.m_receiver, i_message.m_int);
+            HandleMeleeAttack(i_message.m_sender, i_message.m_receiver);
             break;
         }
+        case EntityMessage::Weapon_Equiped: {
+            C_Weapon* weapon = m_systemMgr->GetEntityManager()->
+            GetComponent<C_Weapon>(i_message.m_receiver, Component::Weapon);
+            if (!weapon){break;}
+            weapon->SetWeaponEquiped(true);
+            weapon->SetWeaponSelected(i_message.m_sender);
+            break;
+        }
+
 
     }
 
@@ -55,10 +66,19 @@ void S_Weapon::LoadMaterials() {
 }
 // sender-> Animation Attack->  receiver-> Animation Hurt receiver-> handle damage
 //i_sender the one who attacked and i_receiver the one who gets hurted
-void S_Weapon::HandleCrouchAttack(const EntityId &i_sender, const EntityId &i_receiver, const int &i_damage) {
+void S_Weapon::HandleCrouchAttack(const EntityId &i_sender, const EntityId &i_receiver) {
     auto entityMgr = m_systemMgr->GetEntityManager();
     C_Weapon* weapon = entityMgr->GetComponent<C_Weapon>(i_sender, Component::Weapon);
     if (!weapon) { return; }
+    Items::ItemId weaponSelected = weapon->GetSelectedItem();
+    const auto* item = m_systemMgr->GetSharedContext()
+    ->m_itemManager->GetItemDef(weaponSelected);
+
+    if (!item) {
+        std::cerr << "Melee: invalid weapon ID "
+                  << weaponSelected << '\n';
+        return;
+    }
     C_Position* senderPos = entityMgr->GetComponent<C_Position>(i_sender, Component::Position);
     if (!senderPos) { return; }
     C_State* senderState = entityMgr->GetComponent<C_State>(i_sender, Component::State);
@@ -74,7 +94,7 @@ void S_Weapon::HandleCrouchAttack(const EntityId &i_sender, const EntityId &i_re
             senderPos->GetPosition(), receiverDir->GetDirection() );
         PendingAttack attack;
         attack.target = i_receiver;
-        attack.damage = i_damage;
+        attack.damage = item->m_damage;
         attack.AttackDirection = attackDir;
         weapon->AddPendingAttack(attack);
         int direction = (int)weapon->GetAttackDir(senderPos->GetPosition(),
@@ -93,10 +113,20 @@ void S_Weapon::HandleCrouchAttack(const EntityId &i_sender, const EntityId &i_re
 }
 
 
-void S_Weapon::HandleGunAttack(const EntityId &i_sender, const EntityId &i_receiver, const int &i_damage) {
+void S_Weapon::HandleGunAttack(const EntityId &i_sender, const EntityId &i_receiver) {
     auto entityMgr = m_systemMgr->GetEntityManager();
     C_Weapon* weapon = entityMgr->GetComponent<C_Weapon>(i_sender, Component::Weapon);
     if (!weapon) { return; }
+    if (!weapon->GetWeaponEquiped());
+    Items::ItemId weaponSelected = weapon->GetSelectedItem();
+    const auto* item = m_systemMgr->GetSharedContext()
+    ->m_itemManager->GetItemDef(weaponSelected);
+
+    if (!item) {
+        std::cerr << "Melee: invalid weapon ID "
+                  << weaponSelected << '\n';
+        return;
+    }
     C_Position* senderPos = entityMgr->GetComponent<C_Position>(i_sender, Component::Position);
     if (!senderPos) { return; }
     C_State* senderState = entityMgr->GetComponent<C_State>(i_sender, Component::State);
@@ -112,7 +142,7 @@ void S_Weapon::HandleGunAttack(const EntityId &i_sender, const EntityId &i_recei
             senderPos->GetPosition(), receiverDir->GetDirection() );
         PendingAttack attack;
         attack.target = i_receiver;
-        attack.damage = i_damage;
+        attack.damage = item->m_damage;
         attack.AttackDirection = attackDir;
         weapon->AddPendingAttack(attack);
         int direction = (int)weapon->GetAttackDir(senderPos->GetPosition(),
@@ -131,11 +161,22 @@ void S_Weapon::HandleGunAttack(const EntityId &i_sender, const EntityId &i_recei
 
 }
 
-void S_Weapon::HandleMeleeAttack(const EntityId &i_sender, const EntityId &i_receiver, const int &i_damage) {
+void S_Weapon::HandleMeleeAttack(const EntityId &i_sender, const EntityId &i_receiver) {
     auto entityMgr = m_systemMgr->GetEntityManager();
 
     C_Weapon* weapon = entityMgr->GetComponent<C_Weapon>(i_sender, Component::Weapon);
     if (!weapon) { return; }
+    Items::ItemId weaponSelected = weapon->GetSelectedItem();
+    const auto* item = m_systemMgr->GetSharedContext()
+    ->m_itemManager->GetItemDef(weaponSelected);
+
+    if (!item) {
+        std::cerr << "Melee: invalid weapon ID "
+                  << weaponSelected << '\n';
+        return;
+    }
+
+const int damage = item->m_damage;
     C_Position* senderPos = entityMgr->GetComponent<C_Position>(i_sender, Component::Position);
     if (!senderPos) { return; }
     C_State* senderState = entityMgr->GetComponent<C_State>(i_sender, Component::State);
@@ -151,7 +192,7 @@ void S_Weapon::HandleMeleeAttack(const EntityId &i_sender, const EntityId &i_rec
             senderPos->GetPosition(), receiverDir->GetDirection() );
         PendingAttack attack;
         attack.target = i_receiver;
-        attack.damage = i_damage;
+        attack.damage = damage;
         attack.AttackDirection = attackDir;
         weapon->AddPendingAttack(attack);
         int direction = (int)weapon->GetAttackDir(senderPos->GetPosition(),

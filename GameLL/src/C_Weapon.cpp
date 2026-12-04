@@ -54,7 +54,7 @@ Items::ItemId & C_Weapon::GetSelectedItem() {
     return m_weaponSelected;
 }
 
-Direction & C_Weapon::GetAttackDir(const sf::Vector2f &i_attackerPos, const sf::Vector2f &i_receiverPos, const Direction& i_playerDir ) {
+Direction C_Weapon::GetAttackDir(const sf::Vector2f &i_attackerPos, const sf::Vector2f &i_receiverPos, const Direction& i_playerDir ) {
 
     const float dx = i_receiverPos.x - i_attackerPos.x;
     const float dy = i_receiverPos.y - i_attackerPos.y;
@@ -105,4 +105,8 @@ std::optional<PendingAttack> C_Weapon::TakePendingAttack() {
     auto hit = m_pendingAttack;
     m_pendingAttack.reset();
     return hit;
+}
+
+sf::RectangleShape * C_Weapon::GetAim() {
+    return &m_Aim;
 }

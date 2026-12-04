@@ -60,6 +60,8 @@ namespace Items {
 		std::string m_description = "";
 		std::string m_textId = "";
 		unsigned int m_slotWidth = 1;
+		unsigned int m_maxAmo = 0;
+		unsigned int m_damage = 0;
 		int m_maxStack = 0;
 		ItemCategory m_category;
 		bool m_keyItem = false;

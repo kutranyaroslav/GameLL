@@ -2,8 +2,10 @@
 #include "S_Base.h"
 #include "Window.h"
 #include "Directions.h"
-
 #include "C_SpriteSheet.h"
+
+
+
 class S_Renderer: public S_Base
 {
 public:
@@ -16,12 +18,12 @@ public:
 	void Render(sf::RenderTarget& target, const sf::View& view, unsigned int layer);
 	void LoadMaterial(const std::string& i_materialName) override;
 	void LoadMaterials() override;
+	void SortDrawables();
 	void DebugMode();
 	void ToggleHitBox();
 	void ToggleHealthBar();
 	bool& GetShowHitBox();
 	bool& GetShowHealthBar();
-	void SortDrawables();
 private:
 	void SetSheetDirection(const EntityId& i_entity, const Direction& i_dir);
 	//For dev mode

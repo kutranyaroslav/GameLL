@@ -44,6 +44,8 @@ void ItemManager::LoadItems(const std::string& i_file) {
             ss >> def.m_textId;
         }else if (def.m_category == Items::ItemCategory::AidKit) {
             ss >> def.m_quantity;
+        }else if (def.m_category == Items::ItemCategory::Weapon) {
+            ss >> def.m_quantity >> def.m_maxAmo >> def.m_damage;
         }
         def.m_keyItem = (keyItemFlag != 0);
         def.m_id = static_cast<Items::ItemId>(m_items.size() + 1); // ids start at 1, 0 == INVALID_ITEM

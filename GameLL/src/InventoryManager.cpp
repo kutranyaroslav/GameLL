@@ -15,6 +15,7 @@ InventoryManager::InventoryManager(
       m_craftManager(i_craftManager)
 {
     m_inventorySlots.resize(SLOTS_AMOUNT_START);
+
 }
 InventoryManager::~InventoryManager() {}
 
@@ -39,9 +40,15 @@ bool InventoryManager::AddItem(Items::ItemId i_itemId, int i_amount) {
         slot.m_amount += AmountToAdd;
         i_amount -= AmountToAdd;
         if (i_amount == 0) {
+            // just for the test delete after
+                Message m((MessageType)EntityMessage::Weapon_Equiped);
+                m.m_receiver = m_context->m_world->GetCurrentMap()->GetPlayerId();
+                m.m_sender = i_itemId;
+                m_context->m_systemManager->GetMessageHandler()->Dispatch(m);
+            }
             return true;
         }
-    }
+
     while (i_amount > 0) {
         const std::size_t placement = FindFreePlacement(itemDef->m_slotWidth);
         if (placement == m_inventorySlots.size()) {
@@ -55,6 +62,10 @@ bool InventoryManager::AddItem(Items::ItemId i_itemId, int i_amount) {
         }
         i_amount -= amountToAdd;
     }
+    Message m((MessageType)EntityMessage::Weapon_Equiped);
+    m.m_receiver = m_context->m_world->GetCurrentMap()->GetPlayerId();
+    m.m_sender = i_itemId;
+    m_context->m_systemManager->GetMessageHandler()->Dispatch(m);
     return true;
 }
 
@@ -77,6 +88,12 @@ bool InventoryManager::Use(std::size_t &i_slot) {
             m.m_receiver = player;
             m_context->m_systemManager->GetMessageHandler()->Dispatch(m);
             break;
+        }
+        case Items::ItemCategory::Weapon: {
+            Message m((MessageType)EntityMessage::Weapon_Equiped);
+            m.m_receiver = player;
+            m.m_sender = itemId;
+            m_context->m_systemManager->GetMessageHandler()->Dispatch(m);
         }
     }
 

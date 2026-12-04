@@ -23,7 +23,7 @@ public:
 	void Move(EventDetails* i_details);
 	void Stop(EventDetails* i_details);
 	//temp for testing
-	void TempAttackMelee(EventDetails* i_details);
+	void TempAttack(EventDetails* i_details);
 	void TempCrouch(EventDetails* i_details);
 	void TempTargeting(EventDetails* i_details);
 private:
@@ -35,6 +35,7 @@ private:
 	TextureManager m_textureMgr;
 	Anim_Directional m_anim;
 	SpriteSheet m_spriteSheet;
+	//debug
 	int m_player;
 	bool m_moveLeft = false;
 	bool m_moveRight = false;

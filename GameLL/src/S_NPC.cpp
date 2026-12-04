@@ -20,7 +20,7 @@ void S_NPC::Notify(const Message& i_message) {}
 void S_NPC::LoadMaterial(const std::string& i_materialName) {}
 void S_NPC:: LoadMaterials() {}
 
-const EntityId& S_NPC::FindTheClosestNpc(const int& maxDist) {
+EntityId S_NPC::FindTheClosestNpc(const int& maxDist) {
     auto* context = m_systemMgr ? m_systemMgr->GetSharedContext() : nullptr;
     if (!context || !context->m_entityManager || !context->m_world || !context->m_world->GetCurrentMap()) {
         return InvalidEntityId;
@@ -33,6 +33,9 @@ const EntityId& S_NPC::FindTheClosestNpc(const int& maxDist) {
     float distance = 0.f;
     if (maxDist > 0) { distance = maxDist*maxDist;}else{distance = 0.f;}
     for (EntityId entity : m_entities) {
+        C_State* state = m_systemMgr->GetEntityManager()->GetComponent<C_State>(entity, Component::State);
+        if (!state){continue;}
+        if (state->GetState() == EntityState::Dying){continue;}
         if (entity == player) { continue; }
         auto* pos = entities->GetComponent<C_Position>(entity, Component::Position);
         if (!pos) { continue; }
