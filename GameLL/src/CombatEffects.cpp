@@ -154,12 +154,12 @@ void CombatEffects::BuildGlow(sf::VertexArray &o_vertices) const {
     for (const auto &tracer: m_tracers) {
         const float fade = 1.f - tracer.m_age / TracerLife;
         // A faint line for the whole path and a bright streak racing toward the impact.
-        Strip(o_vertices, tracer.m_start, tracer.m_end, 0.9f, WithAlpha(tracer.m_color, 0.f),
+        Strip(o_vertices, tracer.m_start, tracer.m_end, 1.2f, WithAlpha(tracer.m_color, 0.f),
               WithAlpha(tracer.m_color, 0.55f * fade));
         const float head = std::min(1.f, tracer.m_age / TracerLife * 1.6f + 0.25f);
         const float tail = std::max(0.f, head - 0.22f);
         const sf::Vector2f path = tracer.m_end - tracer.m_start;
-        Strip(o_vertices, tracer.m_start + path * tail, tracer.m_start + path * head, 1.6f,
+        Strip(o_vertices, tracer.m_start + path * tail, tracer.m_start + path * head, 1.8f,
               WithAlpha(tracer.m_color, 0.f), WithAlpha(sf::Color(255, 250, 235), fade));
     }
     for (const auto &flash: m_flashes) {

@@ -11,7 +11,7 @@ struct Settings {
     bool m_verticalSync = true;  // match the display refresh rate
     unsigned int m_frameLimit = 0; // frames per second cap when vertical sync is off; 0 = none
     bool m_screenShake = true;   // camera shake on hits
-    int m_imageStyle = 1;        // 1 realistic (desaturated, cool), 0 classic colours
+    int m_imageStyle = 2;        // 2 retro (low-res pixels, cold, dithered CRT), 1 realistic, 0 classic colours
     bool m_shadows = true;       // walls block light and cast shadows
 
     // The one instance the game uses.

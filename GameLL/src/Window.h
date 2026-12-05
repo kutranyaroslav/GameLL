@@ -70,7 +70,7 @@ public:
 
     // Colour look of the game world: Realistic (desaturated and cool, like the
     // main menu's camera footage) or Classic (the art's own colours).
-    enum class ImageStyle { Classic = 0, Realistic = 1 };
+    enum class ImageStyle { Classic = 0, Realistic = 1, Retro = 2 };
 
     void SetImageStyle(ImageStyle i_style);
 
@@ -154,6 +154,16 @@ private:
     float m_saturation = 1.f;
     sf::Glsl::Vec3 m_tint{1.f, 1.f, 1.f};
     ImageStyle m_imageStyle = ImageStyle::Classic;
+    float m_redKeep = 0.f;
+    float m_dither = 0.f;
+    float m_levels = 26.f;
+    float m_curvature = 0.f;
+    bool m_pixelScene = false;  // render the world at low resolution and scale it up
+
+    // The scene's render size: the window, or a whole fraction of it for pixel styles.
+    sf::Vector2u SceneSize() const;
+
+    void CreateSceneTargets();
 
     PostProcessor m_postProcessor;
     float m_bloomThreshold = 0.1f;

@@ -135,8 +135,8 @@ settings page and saved to `settings.cfg`:
 - macOS: `~/Library/Application Support/GameLL/settings.cfg`
 
 The same file also accepts `frame_limit <fps>` (used while vertical sync is off),
-`screen_shake 0` to turn off camera shake, `image_style 0` for the art's original
-colours (also in the settings menu) and `shadows 0` to stop walls blocking light. If the game stops on an error, the
+`screen_shake 0` to turn off camera shake, `image_style 0`/`1`/`2` for the image
+style (also in the settings menu) and `shadows 0` to stop walls blocking light. If the game stops on an error, the
 details are appended to `crash.log` in the same folder.
 
 ## Tests
@@ -170,11 +170,19 @@ under Xvfb with the sanitizers on; see the README there.
 
 ## Look
 
-The game world is graded toward the main menu's security-camera footage:
-desaturated and cool (Settings > Изображение switches to the original colours).
-Walls block light and cast shadows, the player carries a flashlight that follows
-the aim, characters have soft contact shadows, and gunfire lights up its
-surroundings.
+Three image styles, switched in Settings > Изображение (or `image_style` in
+settings.cfg):
+
+- **Ретро** (default, `2`): the world is rendered at about 270 pixel rows and
+  scaled up with sharp pixels, in a cold, nearly monochrome palette where strong
+  reds keep their colour, with ordered dithering, scanlines and a slight CRT bulge.
+- **Реализм** (`1`): full resolution, desaturated and cool like the main menu's
+  camera footage.
+- **Классика** (`0`): the art's own colours.
+
+In every style walls block light and cast shadows, the player carries a
+flashlight that follows the aim, characters have soft contact shadows, and
+gunfire and explosions light up their surroundings.
 
 ## Missing assets
 

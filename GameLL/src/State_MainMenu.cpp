@@ -6,6 +6,7 @@
 #include "Settings.h"
 #include "Gamepad.h"
 #include <cstring>
+#include <algorithm>
 #include <SFML/Audio/Listener.hpp>
 
 namespace {
@@ -110,10 +111,9 @@ void State_MainMenu::RefreshSettings() {
         m_options[Sound]->SetSuffix("   " + std::to_string(volume) + "%");
     }
     if (m_options[ImageStyle]) {
-        static const char realistic[] = u8"   [\u0420\u0435\u0430\u043B\u0438\u0437\u043C]", classic[] = u8"   [\u041A\u043B\u0430\u0441\u0441\u0438\u043A\u0430]";
-        const bool real = m_stateManager->GetSharedContext()->m_wind->GetImageStyle() == Window::ImageStyle::Realistic;
-        const char *label = real ? realistic : classic;
-        m_options[ImageStyle]->SetSuffix(label);
+        static const char *labels[] = {u8"   [\u041A\u043B\u0430\u0441\u0441\u0438\u043A\u0430]", u8"   [\u0420\u0435\u0430\u043B\u0438\u0437\u043C]", u8"   [\u0420\u0435\u0442\u0440\u043E]"};
+        const int style = static_cast<int>(m_stateManager->GetSharedContext()->m_wind->GetImageStyle());
+        m_options[ImageStyle]->SetSuffix(labels[std::clamp(style, 0, 2)]);
     }
     if (m_options[VSync]) {
         m_options[VSync]->SetSuffix(
@@ -227,10 +227,12 @@ void State_MainMenu::RunSelection(int index) {
             break;
         }
         case ImageStyle: {
+            // Cycles Retro -> Realistic -> Classic -> Retro.
+            const int current = static_cast<int>(window->GetImageStyle());
+            const int next = current == 0 ? 2 : current - 1;
+            window->SetImageStyle(static_cast<Window::ImageStyle>(next));
             Settings &settings = Settings::Get();
-            const bool real = window->GetImageStyle() != Window::ImageStyle::Realistic;
-            window->SetImageStyle(real ? Window::ImageStyle::Realistic : Window::ImageStyle::Classic);
-            settings.m_imageStyle = real ? 1 : 0;
+            settings.m_imageStyle = next;
             settings.Save();
             RefreshSettings();
             break;

@@ -77,3 +77,12 @@ TEST_F(SettingsTest, SavingCanBeDisabled) {
     EXPECT_FALSE(settings.Save());
     EXPECT_FALSE(fs::exists(Settings::FilePath()));
 }
+
+TEST_F(SettingsTest, ImageStyleDefaultsToRetroAndIsClamped) {
+    EXPECT_EQ(Settings().m_imageStyle, 2);
+    fs::create_directories(fs::path(Settings::FilePath()).parent_path());
+    std::ofstream(Settings::FilePath()) << "image_style 7\n";
+    Settings settings;
+    ASSERT_TRUE(settings.Load());
+    EXPECT_EQ(settings.m_imageStyle, 2);
+}
