@@ -1,16 +1,15 @@
 State Neutral
-Size 150 32
-BgColor 255 0 0 255	
-BgFullElement
-TextColor 255 255 255 255
-TextSize 14
-TextPadding 15 16
-TextCenterOrigin
+Size 555 74
+TextSize 39
+TextPadding 33 8
 Font Main
+TextColor 199 194 177 255
 /State
 State Hover
-BgColor 255 100 0 255
+TextColor 228 221 201 255
+ElementColor 193 78 45 255
+BgColor 101 42 33 145
 /State
 State Clicked
-BgColor 255 150 0 255
+TextColor 255 233 211 255
 /State

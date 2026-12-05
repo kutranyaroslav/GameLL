@@ -30,6 +30,14 @@ void GUI_Tileset::ReadIn(std::stringstream& i_stream){
 	m_selectedTile.setFillColor(sf::Color(rs, gs, bs, as));
 }
 
+bool GUI_Tileset::IsInside(const sf::Vector2f& point) {
+	const sf::Vector2i pixels = GetBgImageSize();
+	const float tileSize = GetScaledTileSize();
+	const sf::Vector2f gridSize((pixels.x / Sheet::Tile_Size) * tileSize,
+		(pixels.y / Sheet::Tile_Size) * tileSize);
+	return sf::FloatRect(GetGlobalPosition(), gridSize).contains(point);
+}
+
 void GUI_Tileset::OnClick(const sf::Vector2f& i_mousePos) {
 	SetState(GUI_ElementState::Clicked);
 	m_selectedTile.setFillColor(m_clickedTileDefColor);
@@ -43,19 +51,10 @@ void GUI_Tileset::OnClick(const sf::Vector2f& i_mousePos) {
 	int tileY = static_cast<int>(local.y / tileSize);
 	m_clickedTilePos = { tileX, tileY };
 
-	int tilesPerRow = static_cast<int>(m_styles[m_state].m_size.x / tileSize);
+	int tilesPerRow = GetBgImageSize().x / Sheet::Tile_Size;
 	if (tilesPerRow <= 0) { tilesPerRow = 1; }
 
 	m_selectedTileId = tileY * tilesPerRow + tileX;
-	float x =
-		std::round(GetGlobalPosition().x)
-		+ tileX * tileSize;
-
-	float y =
-		std::round(GetGlobalPosition().y)
-		+ tileY * tileSize;
-	m_selectedTile.setPosition(x, y);
-	m_selectedTile.setSize(sf::Vector2f(tileSize, tileSize));
 	if (m_hitboxEditMode) {
 		m_draggingHitbox = true;
 		m_hitboxDragStart = sf::Vector2f(local.x - tileX * tileSize,
@@ -89,18 +88,10 @@ void GUI_Tileset::OnHover(const sf::Vector2f& i_mousePos) {
 	sf::Vector2f local = i_mousePos - GetGlobalPosition();
 	int tileX = static_cast<int>(local.x / tileSize);
 	int tileY = static_cast<int>(local.y / tileSize);
-	m_hoverTilePos  = { tileX, tileY };
-
-
-	float x =
-			std::round(GetGlobalPosition().x)
-			+ tileX * tileSize;
-
-	float y =
-			std::round(GetGlobalPosition().y)
-			+ tileY * tileSize;
-	m_hoverTile.setPosition(x, y);
-	m_hoverTile.setSize(sf::Vector2f(tileSize, tileSize));
+	if (m_hoverTilePos != sf::Vector2i(tileX, tileY)) {
+		m_hoverTilePos = {tileX, tileY};
+		SetRedraw(true);
+	}
 	if (m_draggingHitbox) {
 		UpdateHitboxFromMouse(i_mousePos);
 		// GUI_Interface dispatches OnRelease only to children still in Clicked state.
@@ -122,17 +113,19 @@ void GUI_Tileset::Draw(sf::RenderTarget* i_target)
 {
 	i_target->draw(m_visual.m_backgroundSolid);
 	i_target->draw(m_visual.m_backgroundImage);
-}
 
-void GUI_Tileset::DrawOverlay(sf::RenderTarget* i_target)
-{
-	i_target->draw(m_selectedTile);
-	i_target->draw(m_hoverTile);
+	const float tileSize = GetScaledTileSize();
+	if (m_selectedTileId >= 0) {
+		m_selectedTile.setPosition(GetPosition() + sf::Vector2f(m_clickedTilePos) * tileSize);
+		i_target->draw(m_selectedTile);
+	}
+	if (m_hoverTilePos.x >= 0) {
+		m_hoverTile.setPosition(GetPosition() + sf::Vector2f(m_hoverTilePos) * tileSize);
+		i_target->draw(m_hoverTile);
+	}
 	if (TileInfo* tile = GetSelectedTileInfo()) {
 		const float scale = (m_scale > 0.f ? m_scale : 1.f);
-		const float tileSize = GetScaledTileSize();
-		const sf::Vector2f tilePosition = GetGlobalPosition() + sf::Vector2f(
-			m_clickedTilePos.x * tileSize, m_clickedTilePos.y * tileSize);
+		const sf::Vector2f tilePosition = m_selectedTile.getPosition();
 		const sf::FloatRect bounds = tile->GetCollisionBounds();
 		m_hitboxOutline.setPosition(tilePosition.x + bounds.left * scale,
 			tilePosition.y + bounds.top * scale);
@@ -145,6 +138,8 @@ void GUI_Tileset::DrawOverlay(sf::RenderTarget* i_target)
 	}
 	
 }
+
+void GUI_Tileset::DrawOverlay(sf::RenderTarget*) {}
 
 float GUI_Tileset::GetScaledTileSize()
 {

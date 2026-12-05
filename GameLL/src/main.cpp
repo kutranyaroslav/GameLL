@@ -1,7 +1,6 @@
 #include "Game.h"
 
-int main()
-{
+int main() {
     Game game;
     while (!game.getWindow()->IsDone()) {
         game.Update();

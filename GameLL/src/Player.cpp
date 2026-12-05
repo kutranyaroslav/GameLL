@@ -1,4 +1,4 @@
- #include "Player.h"
+#include "Player.h"
 
 //Player::Player(EntityManager* i_entityMgr) :
 //	Character(i_entityMgr) {

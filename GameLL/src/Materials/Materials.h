@@ -13,6 +13,10 @@ namespace Materials {
 		Stone,
 		Metall,
 		AidKit,
+		Spanner,
+		Note,
+		DoorBunker,
+		Screwdriver,
 	};
 	MaterialType StringToMaterialType(const std::string& i_material);
 

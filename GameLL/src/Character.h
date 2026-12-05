@@ -27,4 +27,3 @@
 //	sf::Vector2f m_attackAABBoffset;
 //
 //};
-

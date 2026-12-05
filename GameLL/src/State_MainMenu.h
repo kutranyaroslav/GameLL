@@ -1,25 +1,46 @@
 #pragma once
 #include "StateManager.h"
-#include "GUI_Manager.h"
-class State_MainMenu : public BaseState
-{
-public:
-	State_MainMenu(StateManager* i_stateManager);
-	void onCreate() override;
-	void onDestroy() override;
-	void Activate() override;
-	void Deactivate() override;
-	void Draw() override;
-	void Update(const sf::Time& i_time) override;
-	void MouseClick(EventDetails* i_details);
-	void React(EventDetails* i_details);
-private:
-	sf::Text m_text;
-	sf::Vector2f m_buttonSize;
-	sf::Vector2f m_buttonPos;
-	unsigned int m_buttonPadding;
-	sf::RectangleShape m_rects[3];
-	sf::Text m_labels[3];
-	sf::Font m_font;
-};
+#include <array>
 
+class GUI_Interface;
+class GUI_MenuOption;
+
+class State_MainMenu : public BaseState {
+public:
+    explicit State_MainMenu(StateManager *manager);
+
+    void onCreate() override;
+
+    void onDestroy() override;
+
+    void Activate() override;
+
+    void Deactivate() override {
+    }
+
+    void Draw() override {
+    }
+
+    void Update(const sf::Time &elapsed) override;
+
+    void OnResize(const sf::Vector2u &size) override;
+
+private:
+    void React(EventDetails *event);
+
+    void SetPage(bool settings);
+
+    void Select(int index);
+
+    void RunSelection(int index);
+
+    void RefreshSettings();
+
+    GUI_Interface *m_menu = nullptr;
+    std::array<GUI_MenuOption *, 8> m_options{};
+    sf::Vector2i m_mouse;
+    int m_selected = -1;
+    int m_pending = -1;
+    bool m_settings = false;
+    float m_audibleVolume = 100.f;
+};

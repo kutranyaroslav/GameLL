@@ -364,3 +364,8 @@ FodyWeavers.xsd
 
 /Assets/Tilemaps/
 /Assets/Hud
+/Assets/Notes/
+/Assets/Sprites
+/cmake-build-debug
+/cmake-build-debug-ninja
+/cmake-build-debug-visual-studio    

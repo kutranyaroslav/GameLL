@@ -1,57 +1,67 @@
-#pragma once 
+#pragma once
 #include <cstdint>
 #include <string>
+
 namespace Items {
-	using ItemId = std::uint32_t;
+    using ItemId = std::uint32_t;
 
-	constexpr ItemId INVALID_ITEM_ID = 0;
+    constexpr ItemId INVALID_ITEM_ID = 0;
 
-	enum ItemCategory {
-		Consumable,
-		Ammo,
-		Weapon,
-		KeyItem,
-	};
+    enum ItemCategory {
+        Consumable,
+        Ammo,
+        Weapon,
+        KeyItem,
+        Note,
+        AidKit
+    };
 
-	inline std::string  ItemCategoryToString(const ItemCategory& i_category) {
-		if (i_category == ItemCategory::Consumable) {
-			return "Consumable";
-		}
-		else if (i_category == ItemCategory::Ammo) {
-			return "Ammo";
-		}
-		else if (i_category == ItemCategory::Weapon) {
-			return "Weapon";
-		}
-		else if (i_category == ItemCategory::KeyItem) {
-			return "KeyItem";
-		}
-	}
-	inline ItemCategory ItemCategoryFromString(const std::string& i_category) {
-		if (i_category == "Consumable") {
-			return ItemCategory::Consumable;
-		}
-		else if (i_category == "Ammo") {
-			return ItemCategory::Ammo;
-		}
-		else if (i_category == "Weapon") {
-			return ItemCategory::Weapon;
-		}
-		else if (i_category == "KeyItem") {
-			return ItemCategory::KeyItem;
-		}
-	}
-	struct ItemDef {
+    inline std::string ItemCategoryToString(const ItemCategory &i_category) {
+        if (i_category == ItemCategory::Consumable) {
+            return "Consumable";
+        } else if (i_category == ItemCategory::Ammo) {
+            return "Ammo";
+        } else if (i_category == ItemCategory::Weapon) {
+            return "Weapon";
+        } else if (i_category == ItemCategory::KeyItem) {
+            return "KeyItem";
+        } else if (i_category == ItemCategory::Note) {
+            return "Note";
+        } else if (i_category == ItemCategory::AidKit) {
+            return "AidKit";
+        }
+    }
 
-		ItemId  m_id = INVALID_ITEM_ID;
-		std::string m_stringID = "";//.entity key 
-		std::string m_name = "";
-		std::string m_icon = ""; // icon which appears
-		std::string m_description = "";
-		unsigned int m_slotWidth = 1;
-		int m_maxStack = 0;
-		ItemCategory m_category;
-		bool m_keyItem = false;
-		int m_useAmount = 0;
-	};
+    inline ItemCategory ItemCategoryFromString(const std::string &i_category) {
+        if (i_category == "Consumable") {
+            return ItemCategory::Consumable;
+        } else if (i_category == "Ammo") {
+            return ItemCategory::Ammo;
+        } else if (i_category == "Weapon") {
+            return ItemCategory::Weapon;
+        } else if (i_category == "KeyItem") {
+            return ItemCategory::KeyItem;
+        } else if (i_category == "Note") {
+            return ItemCategory::Note;
+        } else if (i_category == "AidKit") {
+            return ItemCategory::AidKit;
+        }
+    }
+
+    struct ItemDef {
+        ItemId m_id = INVALID_ITEM_ID;
+        std::string m_stringID = ""; //.entity key 
+        std::string m_name = "";
+        std::string m_icon = ""; // icon which appears
+        std::string m_description = "";
+        std::string m_textId = "";
+        unsigned int m_slotWidth = 1;
+        unsigned int m_maxAmo = 0;
+        unsigned int m_damage = 0;
+        int m_maxStack = 0;
+        ItemCategory m_category;
+        bool m_keyItem = false;
+        int m_useAmount = 0;
+        int m_quantity = 0;
+    };
 }
