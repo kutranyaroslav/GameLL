@@ -32,6 +32,12 @@ public:
 
     void ToggleFullScreen(EventDetails *i_details);
 
+    // Frame pacing, applied now and whenever the window is recreated.
+    // i_frameLimit caps frames per second while vertical sync is off (0 = none).
+    void SetFramePacing(bool i_verticalSync, unsigned int i_frameLimit);
+
+    bool IsVerticalSync() const { return m_verticalSync; }
+
     void Close(EventDetails *i_details = nullptr);
 
     void Draw(sf::Drawable &i_drawable);
@@ -85,6 +91,8 @@ private:
 
     void Create();
 
+    void ApplyFramePacing();
+
     void OnResize(const sf::Vector2u &i_size);
 
     void LoadShaders();
@@ -99,6 +107,8 @@ private:
     std::string m_windowTitle;
     bool m_isDone = false;
     bool m_isFocused;
+    bool m_verticalSync = true;
+    unsigned int m_frameLimit = 0;
     bool m_isFullScreen;
     sf::Vector2u m_windowedSize;
     sf::View m_uiView;

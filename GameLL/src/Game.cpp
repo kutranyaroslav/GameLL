@@ -1,6 +1,9 @@
 #include "Game.h"
 #include "S_Sound.h"
 #include "S_Interaction.h"
+#include "Settings.h"
+#include <SFML/Audio/Listener.hpp>
+#include <cmath>
 #include <iostream>
 #include <sstream>
 #include <unordered_map>
@@ -41,6 +44,15 @@ Game::Game() : m_window(),
     m_window.SetSharedContext(&m_context);
     m_window.SetGameViewSize(sf::Vector2f(480.f, 270.f));
     m_inventoryManager.SetContext(&m_context);
+    ApplySettings();
+}
+
+void Game::ApplySettings() {
+    Settings &settings = Settings::Get();
+    settings.Load();
+    m_window.SetFramePacing(settings.m_verticalSync, settings.m_frameLimit);
+    if (settings.m_fullscreen != m_window.IsFullScreen()) { m_window.ToggleFullScreen(nullptr); }
+    sf::Listener::setGlobalVolume(static_cast<float>(settings.m_volume));
 }
 
 Game::~Game() {
@@ -52,14 +64,24 @@ Game::~Game() {
 
 void Game::Update() {
     m_window.Update();
-    m_context.m_guiManager->Update(m_elapsed.asSeconds());
+    // A long frame (loading a map, dragging the window, a debugger pause) must not
+    // move the simulation in one huge step: cap it, then advance in steps of at
+    // most 1/60 s so movement and collision stay stable at any frame rate.
+    constexpr float maxFrame = 0.25f;
+    constexpr float maxStep = 1.f / 60.f;
+    const float frame = std::min(m_elapsed.asSeconds(), maxFrame);
+    m_context.m_guiManager->Update(frame);
     GUI_Event event;
     while (m_context.m_guiManager->PollEvent(event)) {
         m_window.GetEventManager()->HandleEvent(event);
     }
-    m_stateManager.Update(m_elapsed);
-    m_soundManager.Update(m_elapsed.asSeconds());
-    m_world.Update(m_elapsed.asSeconds());
+    const int steps = std::max(1, static_cast<int>(std::ceil(frame / maxStep)));
+    const float step = frame / static_cast<float>(steps);
+    for (int i = 0; i < steps; ++i) {
+        m_stateManager.Update(sf::seconds(step));
+        m_world.Update(step);
+    }
+    m_soundManager.Update(frame);
 }
 
 Window *Game::getWindow() {
@@ -134,6 +156,10 @@ bool Game::SetSmokeScript(const std::string &i_script) {
         steps.push_back(parsed);
     }
     if (steps.empty()) { return false; }
+    // Measure the engine, not the display: no vertical sync or frame cap, and
+    // leave the player's saved settings alone.
+    m_window.SetFramePacing(false, 0);
+    Settings::Get().SetSavingEnabled(false);
     m_smokeSteps = std::move(steps);
     m_smokeStep = 0;
     m_smokeFrame = 0;

@@ -18,7 +18,7 @@ namespace {
 }
 
 Window::Window() {
-    Setup("Window", sf::Vector2u(1920, 1080));
+    Setup("GameLL", sf::Vector2u(1920, 1080));
 }
 
 Window::Window(const std::string &i_title, const sf::Vector2u &i_size) {
@@ -53,9 +53,23 @@ void Window::Create() {
                              ? sf::VideoMode::getDesktopMode()
                              : sf::VideoMode(m_windowedSize.x, m_windowedSize.y, 32);
     m_window.create(mode, m_windowTitle, style);
+    ApplyFramePacing();
 
     LoadShaders();
     OnResize(m_window.getSize());
+}
+
+void Window::SetFramePacing(bool i_verticalSync, unsigned int i_frameLimit) {
+    m_verticalSync = i_verticalSync;
+    m_frameLimit = i_frameLimit;
+    ApplyFramePacing();
+}
+
+void Window::ApplyFramePacing() {
+    // Without either the loop renders as fast as it can: a full CPU core and as
+    // much GPU as it gets, even on a static menu.
+    m_window.setVerticalSyncEnabled(m_verticalSync);
+    m_window.setFramerateLimit(m_verticalSync ? 0 : m_frameLimit);
 }
 
 void Window::LoadShaders() {

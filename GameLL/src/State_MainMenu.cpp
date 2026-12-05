@@ -3,21 +3,26 @@
 #include "GUI_MenuOption.h"
 #include "GUI_CameraFeed.h"
 #include "SoundManager.h"
+#include "Settings.h"
 #include <SFML/Audio/Listener.hpp>
 
 namespace {
-    // The first four rows belong to the main page, the rest to Settings.
-    enum Row { NewGame, Continue, Settings, Quit, Fullscreen, Sound, Editor, Back };
+    // The first mainRows rows belong to the main page, the rest to Settings.
+    enum Row { NewGame, Continue, SettingsPage, Quit, Fullscreen, Sound, VSync, Editor, Back, RowCount };
 
-    constexpr int rowsPerPage = 4;
+    constexpr int mainRows = 4;
     constexpr const char *elements[] = {
-        "Play", "Continue", "Settings", "Quit", "Fullscreen", "Sound", "Developement", "Back"
+        "Play", "Continue", "Settings", "Quit", "Fullscreen", "Sound", "VSync", "Developement", "Back"
     };
+    static_assert(sizeof(elements) / sizeof(elements[0]) == RowCount, "one element per row");
     constexpr const char *bindings[] = {
         "MainMenu_Play", "MainMenu_Continue", "MainMenu_Settings", "MainMenu_Quit",
-        "MainMenu_Fullscreen", "MainMenu_Sound", "MainMenu_Dev", "MainMenu_Back",
+        "MainMenu_Fullscreen", "MainMenu_Sound", "MainMenu_VSync", "MainMenu_Dev", "MainMenu_Back",
         "Key_Up", "Key_Down", "MainMenu_Accept", "Key_Escape"
     };
+
+    int PageStart(bool i_settings) { return i_settings ? mainRows : 0; }
+    int PageRows(bool i_settings) { return i_settings ? RowCount - mainRows : mainRows; }
 }
 
 State_MainMenu::State_MainMenu(StateManager *manager) : BaseState(manager) {
@@ -78,7 +83,7 @@ void State_MainMenu::SetPage(bool settings) {
         auto *option = m_options[i];
         if (!option) { continue; }
         option->SetState(GUI_ElementState::Neutral);
-        option->SetActive((i >= rowsPerPage) == settings);
+        option->SetActive((i >= mainRows) == settings);
         option->SetAvailable((i != Continue || running) && (i != NewGame || !running));
     }
     Select(settings ? Fullscreen : (running ? Continue : NewGame));
@@ -102,16 +107,21 @@ void State_MainMenu::RefreshSettings() {
         const auto volume = static_cast<int>(sf::Listener::getGlobalVolume() + .5f);
         m_options[Sound]->SetSuffix("   " + std::to_string(volume) + "%");
     }
+    if (m_options[VSync]) {
+        m_options[VSync]->SetSuffix(
+            m_stateManager->GetSharedContext()->m_wind->IsVerticalSync() ? "   [+]" : "   [ ]");
+    }
 }
 
 void State_MainMenu::React(EventDetails *event) {
     if (!m_menu || m_pending >= 0) { return; }
     const auto &name = event->m_name;
     if (name == "Key_Up" || name == "Key_Down") {
-        const int start = m_settings ? rowsPerPage : 0;
+        const int start = PageStart(m_settings);
+        const int rows = PageRows(m_settings);
         const int step = name == "Key_Up" ? -1 : 1;
-        for (int hop = 1; hop <= rowsPerPage; ++hop) {
-            const int index = start + (m_selected - start + hop * step + 2 * rowsPerPage) % rowsPerPage;
+        for (int hop = 1; hop <= rows; ++hop) {
+            const int index = start + (m_selected - start + hop * step + 2 * rows) % rows;
             if (m_options[index] && m_options[index]->IsAvailable()) {
                 Select(index);
                 break;
@@ -163,17 +173,34 @@ void State_MainMenu::RunSelection(int index) {
         case NewGame:
         case Continue: m_stateManager->SwitchTo(StateType::Game);
             break;
-        case Settings: SetPage(true);
+        case SettingsPage: SetPage(true);
             break;
         case Quit: window->Close();
             break;
-        case Fullscreen: window->ToggleFullScreen(nullptr);
+        case Fullscreen: {
+            window->ToggleFullScreen(nullptr);
+            Settings &settings = Settings::Get();
+            settings.m_fullscreen = window->IsFullScreen();
+            settings.Save();
             RefreshSettings();
             break;
+        }
         case Sound: {
-            const float volume = sf::Listener::getGlobalVolume();
-            if (volume > 0.f) { m_audibleVolume = volume; }
-            sf::Listener::setGlobalVolume(volume > 0.f ? 0.f : m_audibleVolume);
+            // Steps down 100, 75, 50, 25, 0 and back to 100.
+            const int volume = static_cast<int>(sf::Listener::getGlobalVolume() + .5f);
+            const int next = volume <= 0 ? 100 : ((volume - 1) / 25) * 25;
+            sf::Listener::setGlobalVolume(static_cast<float>(next));
+            Settings &settings = Settings::Get();
+            settings.m_volume = next;
+            settings.Save();
+            RefreshSettings();
+            break;
+        }
+        case VSync: {
+            Settings &settings = Settings::Get();
+            settings.m_verticalSync = !window->IsVerticalSync();
+            window->SetFramePacing(settings.m_verticalSync, settings.m_frameLimit);
+            settings.Save();
             RefreshSettings();
             break;
         }

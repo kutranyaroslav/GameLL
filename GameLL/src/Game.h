@@ -49,6 +49,9 @@ private:
 
     void AdvanceSmokeScript();
 
+    // Loads settings.cfg and applies window mode, frame pacing and volume.
+    void ApplySettings();
+
     void PrintSmokeFrameStats() const;
 
     std::string m_pendingScreenshot;
