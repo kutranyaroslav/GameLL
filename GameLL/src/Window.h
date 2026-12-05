@@ -41,6 +41,9 @@ public:
 
     bool IsVerticalSync() const { return m_verticalSync; }
 
+    // A frame cap used alongside vertical sync when the driver ignores it.
+    void SetFrameLimitFallback(unsigned int i_frameLimit);
+
     ScreenFeedback &GetFeedback() { return m_feedback; }
 
     // Draws the current feedback flash over the whole window, if there is one.
@@ -118,6 +121,7 @@ private:
     bool m_verticalSync = true;
     ScreenFeedback m_feedback;
     unsigned int m_frameLimit = 0;
+    unsigned int m_frameLimitFallback = 0;
     bool m_isFullScreen;
     sf::Vector2u m_windowedSize;
     sf::View m_uiView;

@@ -129,7 +129,22 @@ void Game::Render() {
 void Game::LateUpdate() {
     m_stateManager.ProcessRequests();
     AdvanceSmokeScript();
+    CheckVerticalSync();
     RestartClock();
+}
+
+// Some drivers ignore the vertical sync request. If frames keep arriving much
+// faster than any display refreshes, cap them instead of burning a full core.
+void Game::CheckVerticalSync() {
+    if (m_smokeActive || m_vsyncChecked || !m_window.IsVerticalSync()) { return; }
+    m_vsyncSampleTime += m_elapsed.asSeconds();
+    if (++m_vsyncSampleFrames < 240) { return; }
+    const float average = m_vsyncSampleTime / static_cast<float>(m_vsyncSampleFrames);
+    m_vsyncChecked = true;
+    if (average < 1.f / 400.f) {
+        std::cout << "Vertical sync has no effect here; capping at 240 frames per second" << std::endl;
+        m_window.SetFrameLimitFallback(240);
+    }
 }
 
 bool Game::SetSmokeScript(const std::string &i_script) {

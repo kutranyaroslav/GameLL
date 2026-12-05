@@ -62,6 +62,12 @@ void Window::Create() {
 void Window::SetFramePacing(bool i_verticalSync, unsigned int i_frameLimit) {
     m_verticalSync = i_verticalSync;
     m_frameLimit = i_frameLimit;
+    m_frameLimitFallback = 0;
+    ApplyFramePacing();
+}
+
+void Window::SetFrameLimitFallback(unsigned int i_frameLimit) {
+    m_frameLimitFallback = i_frameLimit;
     ApplyFramePacing();
 }
 
@@ -69,7 +75,7 @@ void Window::ApplyFramePacing() {
     // Without either the loop renders as fast as it can: a full CPU core and as
     // much GPU as it gets, even on a static menu.
     m_window.setVerticalSyncEnabled(m_verticalSync);
-    m_window.setFramerateLimit(m_verticalSync ? 0 : m_frameLimit);
+    m_window.setFramerateLimit(m_verticalSync ? m_frameLimitFallback : m_frameLimit);
 }
 
 void Window::DrawFlash() {

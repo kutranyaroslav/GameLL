@@ -54,6 +54,12 @@ private:
     // Loads settings.cfg and applies window mode, frame pacing and volume.
     void ApplySettings();
 
+    void CheckVerticalSync();
+
+    bool m_vsyncChecked = false;
+    unsigned int m_vsyncSampleFrames = 0;
+    float m_vsyncSampleTime = 0.f;
+
     void PrintSmokeFrameStats() const;
 
     std::string m_pendingScreenshot;
