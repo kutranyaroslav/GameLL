@@ -20,6 +20,11 @@ public:
 
     void Draw() override;
 
+    bool DrawsScene() const override { return true; }
+
+    // Reticle and weapon HUD, in screen space after post-processing.
+    void DrawOverlay() override;
+
     void Update(const sf::Time &i_time) override;
 
     void MainMenu(EventDetails *i_details);
@@ -39,7 +44,49 @@ public:
 
     void TempTargeting(EventDetails *i_details);
 
+    // ---- Weapon controls (bindings in binding_config.cfg) ----
+    void Fire(EventDetails *i_details);          // melee, or a shot while aiming; holds the trigger
+    void FireStop(EventDetails *i_details);      // releases the trigger (automatic weapons)
+    void Reload(EventDetails *i_details);
+    void NextWeapon(EventDetails *i_details);
+    void WeaponWheel(EventDetails *i_details);
+    void WeaponSlot(EventDetails *i_details);    // Game_Weapon1..3
+    void AimHold(EventDetails *i_details);       // hold-to-aim, as opposed to the T toggle
+    void AimRelease(EventDetails *i_details);
+    void ToggleControls(EventDetails *i_details);
+    void ToggleFlashlight(EventDetails *i_details);
+    void ThrowGrenade(EventDetails *i_details);
+
+    bool IsAiming();
+
 private:
+    void DrawReticle(sf::RenderWindow &i_window, Window &i_wind);
+
+    void DrawWeaponHud(sf::RenderWindow &i_window, Window &i_wind);
+
+    void DrawControlsLegend(sf::RenderWindow &i_window, Window &i_wind);
+
+    using Callback = void (State_Game::*)(EventDetails *);
+    const std::vector<std::pair<std::string, Callback> > m_weaponCallbacks{
+        {"Game_Fire", &State_Game::Fire}, {"Game_FireKey", &State_Game::Fire}, {"Pad_Attack", &State_Game::Fire},
+        {"Game_FireStop", &State_Game::FireStop}, {"Game_FireKeyStop", &State_Game::FireStop},
+        {"Pad_FireStop", &State_Game::FireStop},
+        {"Game_Reload", &State_Game::Reload}, {"Pad_Reload", &State_Game::Reload},
+        {"Game_NextWeapon", &State_Game::NextWeapon}, {"Pad_NextWeapon", &State_Game::NextWeapon},
+        {"Game_WeaponWheel", &State_Game::WeaponWheel},
+        {"Game_Weapon1", &State_Game::WeaponSlot}, {"Game_Weapon2", &State_Game::WeaponSlot},
+        {"Game_Weapon3", &State_Game::WeaponSlot},
+        {"Game_AimHold", &State_Game::AimHold}, {"Game_AimRelease", &State_Game::AimRelease},
+        {"Game_Controls", &State_Game::ToggleControls},
+        {"Game_Flashlight", &State_Game::ToggleFlashlight}, {"Pad_Flashlight", &State_Game::ToggleFlashlight},
+        {"Game_Throw", &State_Game::ThrowGrenade}, {"Pad_Throw", &State_Game::ThrowGrenade},
+    };
+    bool m_showControls = false;
+    float m_controlsHint = 6.f; // seconds the "F1: controls" hint stays up
+    sf::Font *m_hudFont = nullptr;
+    sf::Text m_hudText;
+    sf::VertexArray m_hudShapes{sf::Triangles};
+
     void UpdateCamera();
 
     void UpdateMovementInput();

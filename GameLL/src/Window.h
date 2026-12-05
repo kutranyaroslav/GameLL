@@ -1,4 +1,5 @@
 #pragma once
+#include "ScreenFeedback.h"
 #include "Textbox.h"
 #include "EventManager.h"
 #include "PostProcessor.h"
@@ -20,7 +21,11 @@ public:
 
     bool IsFullScreen();
 
-    void BeginDraw();
+    bool IsFocused() const { return m_isFocused; }
+
+    // i_drawScene false skips clearing the scene and light map textures, for
+    // frames where no state draws the world.
+    void BeginDraw(bool i_drawScene = true);
 
     void EndDraw();
 
@@ -29,6 +34,20 @@ public:
     void Update();
 
     void ToggleFullScreen(EventDetails *i_details);
+
+    // Frame pacing, applied now and whenever the window is recreated.
+    // i_frameLimit caps frames per second while vertical sync is off (0 = none).
+    void SetFramePacing(bool i_verticalSync, unsigned int i_frameLimit);
+
+    bool IsVerticalSync() const { return m_verticalSync; }
+
+    // A frame cap used alongside vertical sync when the driver ignores it.
+    void SetFrameLimitFallback(unsigned int i_frameLimit);
+
+    ScreenFeedback &GetFeedback() { return m_feedback; }
+
+    // Draws the current feedback flash over the whole window, if there is one.
+    void DrawFlash();
 
     void Close(EventDetails *i_details = nullptr);
 
@@ -48,6 +67,14 @@ public:
         m_gamma = i_gamma;
         m_gain = i_gain;
     }
+
+    // Colour look of the game world: Realistic (desaturated and cool, like the
+    // main menu's camera footage) or Classic (the art's own colours).
+    enum class ImageStyle { Classic = 0, Realistic = 1, Retro = 2 };
+
+    void SetImageStyle(ImageStyle i_style);
+
+    ImageStyle GetImageStyle() const { return m_imageStyle; }
 
     void SetBloomThreshold(float i_v) { m_bloomThreshold = i_v; }
     void SetBloomIntensity(float i_v) { m_bloomIntensity = i_v; }
@@ -83,6 +110,8 @@ private:
 
     void Create();
 
+    void ApplyFramePacing();
+
     void OnResize(const sf::Vector2u &i_size);
 
     void LoadShaders();
@@ -97,6 +126,10 @@ private:
     std::string m_windowTitle;
     bool m_isDone = false;
     bool m_isFocused;
+    bool m_verticalSync = true;
+    ScreenFeedback m_feedback;
+    unsigned int m_frameLimit = 0;
+    unsigned int m_frameLimitFallback = 0;
     bool m_isFullScreen;
     sf::Vector2u m_windowedSize;
     sf::View m_uiView;
@@ -118,6 +151,19 @@ private:
     sf::Glsl::Vec3 m_lift{0.f, 0.f, 0.f};
     sf::Glsl::Vec3 m_gamma{1.f, 1.f, 1.f};
     sf::Glsl::Vec3 m_gain{1.f, 1.f, 1.f};
+    float m_saturation = 1.f;
+    sf::Glsl::Vec3 m_tint{1.f, 1.f, 1.f};
+    ImageStyle m_imageStyle = ImageStyle::Classic;
+    float m_redKeep = 0.f;
+    float m_dither = 0.f;
+    float m_levels = 26.f;
+    float m_curvature = 0.f;
+    bool m_pixelScene = false;  // render the world at low resolution and scale it up
+
+    // The scene's render size: the window, or a whole fraction of it for pixel styles.
+    sf::Vector2u SceneSize() const;
+
+    void CreateSceneTargets();
 
     PostProcessor m_postProcessor;
     float m_bloomThreshold = 0.1f;

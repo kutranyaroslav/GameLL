@@ -19,6 +19,8 @@ enum class EventType {
     KeyUp = sf::Event::KeyReleased,
     MButtonDown = sf::Event::MouseButtonPressed,
     MButtonUp = sf::Event::MouseButtonReleased,
+    JButtonDown = sf::Event::JoystickButtonPressed,
+    JButtonUp = sf::Event::JoystickButtonReleased,
     MouseWheel = sf::Event::MouseWheelMoved,
     WindowResize = sf::Event::Resized,
     GainedFocus = sf::Event::GainedFocus,
@@ -138,6 +140,24 @@ public:
 
     void HandleEvent(GUI_Event &i_event);
 
+    // Runs the callbacks bound to i_binding as if its input had fired: those of the
+    // current state, then the global ones. Used by scripted runs and tests.
+    // Returns false if no callback is bound to that name.
+    bool Trigger(const std::string &i_binding) {
+        EventDetails details(i_binding);
+        bool called = false;
+        for (StateType state: {m_currentState, StateType(0)}) {
+            if (state == StateType(0) && m_currentState == StateType(0) && called) { break; }
+            auto stateCallbacks = m_callbacks.find(state);
+            if (stateCallbacks == m_callbacks.end()) { continue; }
+            auto callback = stateCallbacks->second.find(i_binding);
+            if (callback == stateCallbacks->second.end()) { continue; }
+            callback->second(&details);
+            called = true;
+        }
+        return called;
+    }
+
     void Update();
 
     sf::Vector2i GetMousePos(sf::RenderWindow *i_wind = nullptr) {
@@ -153,9 +173,22 @@ public:
 private:
     void LoadBindings();
 
-    SharedContext *m_context;
+public:
+    // One binding_config.cfg line as a new Binding (the caller owns it), or nullptr
+    // for comments, blank lines and errors; o_error explains an error.
+    static Binding *ParseBinding(const std::string &i_line, std::string &o_error);
+
+    // The binding with that name, or nullptr; for the controls legend.
+    const Binding *FindBinding(const std::string &i_name) const {
+        const auto found = m_bindings.find(i_name);
+        return found == m_bindings.end() ? nullptr : found->second;
+    }
+
+private:
+
+    SharedContext *m_context = nullptr;
     Bindings m_bindings;
     Callbacks m_callbacks;
-    StateType m_currentState;
+    StateType m_currentState = StateType(0);
     bool m_hasFocus = false;
 };

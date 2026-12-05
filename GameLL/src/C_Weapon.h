@@ -6,7 +6,7 @@
 #define GAMELL_C_WEAPON_H
 #include "C_Base.h"
 #include "C_State.h"
-#include "SFML\Graphics.hpp"
+#include <SFML/Graphics.hpp>
 #include "EntityManagerNew.h"
 #include "Items.h"
 #include "Directions.h"
@@ -79,7 +79,30 @@ public:
 
     const int &GetInitialAttackCrouchRange() const;
 
+    // ---- Firearm state (see WeaponCatalog for the per-weapon rules) ----
+
+    // Rounds loaded in i_item's magazine; i_full when that weapon was never used.
+    int GetRounds(Items::ItemId i_item, int i_full) const;
+
+    void SetRounds(Items::ItemId i_item, int i_rounds);
+
+    float m_cooldown = 0.f;       // seconds until the next shot is allowed
+    float m_reloadLeft = 0.f;     // seconds of reload remaining; 0 when not reloading
+    float m_reloadTotal = 0.f;
+    bool m_triggerHeld = false;   // automatic weapons fire while true
+    float m_throwCooldown = 0.f;  // seconds until the next grenade can be thrown
+
+    // Where shots leave the gun, relative to the entity position, for an entity
+    // aiming to the right; rotated with the aim. From the entity file:
+    // "Component 14 <forward> <side> <height>" (world units, height upwards).
+    sf::Vector2f MuzzleOffset(float i_aimAngle) const;
+
 private:
+    std::unordered_map<Items::ItemId, int> m_rounds;
+    float m_muzzleForward = 16.f;
+    float m_muzzleSide = 0.f;
+    float m_muzzleHeight = 0.f;
+
     std::unordered_map<EntityState, std::vector<std::string> > m_attacks;
     std::optional<PendingAttack> m_pendingAttack;
     Items::ItemId m_weaponSelected = Items::INVALID_ITEM_ID;

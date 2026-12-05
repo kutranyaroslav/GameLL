@@ -3,21 +3,29 @@
 #include "GUI_MenuOption.h"
 #include "GUI_CameraFeed.h"
 #include "SoundManager.h"
+#include "Settings.h"
+#include "Gamepad.h"
+#include <cstring>
+#include <algorithm>
 #include <SFML/Audio/Listener.hpp>
 
 namespace {
-    // The first four rows belong to the main page, the rest to Settings.
-    enum Row { NewGame, Continue, Settings, Quit, Fullscreen, Sound, Editor, Back };
+    // The first mainRows rows belong to the main page, the rest to Settings.
+    enum Row { NewGame, Continue, SettingsPage, Quit, Fullscreen, Sound, VSync, ImageStyle, Editor, Back, RowCount };
 
-    constexpr int rowsPerPage = 4;
+    constexpr int mainRows = 4;
     constexpr const char *elements[] = {
-        "Play", "Continue", "Settings", "Quit", "Fullscreen", "Sound", "Developement", "Back"
+        "Play", "Continue", "Settings", "Quit", "Fullscreen", "Sound", "VSync", "ImageStyle", "Developement", "Back"
     };
+    static_assert(sizeof(elements) / sizeof(elements[0]) == RowCount, "one element per row");
     constexpr const char *bindings[] = {
         "MainMenu_Play", "MainMenu_Continue", "MainMenu_Settings", "MainMenu_Quit",
-        "MainMenu_Fullscreen", "MainMenu_Sound", "MainMenu_Dev", "MainMenu_Back",
-        "Key_Up", "Key_Down", "MainMenu_Accept", "Key_Escape"
+        "MainMenu_Fullscreen", "MainMenu_Sound", "MainMenu_VSync", "MainMenu_ImageStyle", "MainMenu_Dev", "MainMenu_Back",
+        "Key_Up", "Key_Down", "MainMenu_Accept", "Key_Escape", "Pad_Accept", "Pad_Back"
     };
+
+    int PageStart(bool i_settings) { return i_settings ? mainRows : 0; }
+    int PageRows(bool i_settings) { return i_settings ? RowCount - mainRows : mainRows; }
 }
 
 State_MainMenu::State_MainMenu(StateManager *manager) : BaseState(manager) {
@@ -78,7 +86,7 @@ void State_MainMenu::SetPage(bool settings) {
         auto *option = m_options[i];
         if (!option) { continue; }
         option->SetState(GUI_ElementState::Neutral);
-        option->SetActive((i >= rowsPerPage) == settings);
+        option->SetActive((i >= mainRows) == settings);
         option->SetAvailable((i != Continue || running) && (i != NewGame || !running));
     }
     Select(settings ? Fullscreen : (running ? Continue : NewGame));
@@ -102,24 +110,25 @@ void State_MainMenu::RefreshSettings() {
         const auto volume = static_cast<int>(sf::Listener::getGlobalVolume() + .5f);
         m_options[Sound]->SetSuffix("   " + std::to_string(volume) + "%");
     }
+    if (m_options[ImageStyle]) {
+        static const char *labels[] = {u8"   [\u041A\u043B\u0430\u0441\u0441\u0438\u043A\u0430]", u8"   [\u0420\u0435\u0430\u043B\u0438\u0437\u043C]", u8"   [\u0420\u0435\u0442\u0440\u043E]"};
+        const int style = static_cast<int>(m_stateManager->GetSharedContext()->m_wind->GetImageStyle());
+        m_options[ImageStyle]->SetSuffix(labels[std::clamp(style, 0, 2)]);
+    }
+    if (m_options[VSync]) {
+        m_options[VSync]->SetSuffix(
+            m_stateManager->GetSharedContext()->m_wind->IsVerticalSync() ? "   [+]" : "   [ ]");
+    }
 }
 
 void State_MainMenu::React(EventDetails *event) {
     if (!m_menu || m_pending >= 0) { return; }
     const auto &name = event->m_name;
     if (name == "Key_Up" || name == "Key_Down") {
-        const int start = m_settings ? rowsPerPage : 0;
-        const int step = name == "Key_Up" ? -1 : 1;
-        for (int hop = 1; hop <= rowsPerPage; ++hop) {
-            const int index = start + (m_selected - start + hop * step + 2 * rowsPerPage) % rowsPerPage;
-            if (m_options[index] && m_options[index]->IsAvailable()) {
-                Select(index);
-                break;
-            }
-        }
-    } else if (name == "MainMenu_Accept") {
+        Navigate(name == "Key_Up" ? -1 : 1);
+    } else if (name == "MainMenu_Accept" || name == "Pad_Accept") {
         m_pending = m_selected;
-    } else if (name == "Key_Escape") {
+    } else if (name == "Key_Escape" || name == "Pad_Back") {
         if (m_settings) { m_pending = Back; }
     } else {
         for (int i = 0; i < static_cast<int>(m_options.size()); ++i) {
@@ -133,7 +142,37 @@ void State_MainMenu::React(EventDetails *event) {
     }
 }
 
-void State_MainMenu::Update(const sf::Time &) {
+void State_MainMenu::Navigate(int step) {
+    const int start = PageStart(m_settings);
+    const int rows = PageRows(m_settings);
+    for (int hop = 1; hop <= rows; ++hop) {
+        const int index = start + (m_selected - start + hop * step + 2 * rows) % rows;
+        if (m_options[index] && m_options[index]->IsAvailable()) {
+            Select(index);
+            break;
+        }
+    }
+}
+
+void State_MainMenu::NavigateWithStick(float seconds) {
+    auto *window = m_stateManager->GetSharedContext()->m_wind;
+    if (!window->IsFocused()) { return; }
+    const float y = Gamepad::ReadMovement(0.5f).y;
+    const int direction = y < 0.f ? -1 : (y > 0.f ? 1 : 0);
+    if (direction == 0) {
+        m_stickDirection = 0;
+        return;
+    }
+    // One step when the stick is pushed, then repeats while it is held.
+    m_stickRepeat -= seconds;
+    if (direction != m_stickDirection || m_stickRepeat <= 0.f) {
+        m_stickRepeat = direction != m_stickDirection ? 0.4f : 0.15f;
+        m_stickDirection = direction;
+        Navigate(direction);
+    }
+}
+
+void State_MainMenu::Update(const sf::Time &elapsed) {
     if (!m_menu) { return; }
     if (m_pending >= 0) {
         const int action = m_pending;
@@ -141,6 +180,7 @@ void State_MainMenu::Update(const sf::Time &) {
         RunSelection(action);
         return;
     }
+    NavigateWithStick(elapsed.asSeconds());
     if (m_settings) { RefreshSettings(); }
     auto *window = m_stateManager->GetSharedContext()->m_wind;
     const auto pixel = sf::Mouse::getPosition(*window->GetRenderWindow());
@@ -163,17 +203,45 @@ void State_MainMenu::RunSelection(int index) {
         case NewGame:
         case Continue: m_stateManager->SwitchTo(StateType::Game);
             break;
-        case Settings: SetPage(true);
+        case SettingsPage: SetPage(true);
             break;
         case Quit: window->Close();
             break;
-        case Fullscreen: window->ToggleFullScreen(nullptr);
+        case Fullscreen: {
+            window->ToggleFullScreen(nullptr);
+            Settings &settings = Settings::Get();
+            settings.m_fullscreen = window->IsFullScreen();
+            settings.Save();
             RefreshSettings();
             break;
+        }
         case Sound: {
-            const float volume = sf::Listener::getGlobalVolume();
-            if (volume > 0.f) { m_audibleVolume = volume; }
-            sf::Listener::setGlobalVolume(volume > 0.f ? 0.f : m_audibleVolume);
+            // Steps down 100, 75, 50, 25, 0 and back to 100.
+            const int volume = static_cast<int>(sf::Listener::getGlobalVolume() + .5f);
+            const int next = volume <= 0 ? 100 : ((volume - 1) / 25) * 25;
+            sf::Listener::setGlobalVolume(static_cast<float>(next));
+            Settings &settings = Settings::Get();
+            settings.m_volume = next;
+            settings.Save();
+            RefreshSettings();
+            break;
+        }
+        case ImageStyle: {
+            // Cycles Retro -> Realistic -> Classic -> Retro.
+            const int current = static_cast<int>(window->GetImageStyle());
+            const int next = current == 0 ? 2 : current - 1;
+            window->SetImageStyle(static_cast<Window::ImageStyle>(next));
+            Settings &settings = Settings::Get();
+            settings.m_imageStyle = next;
+            settings.Save();
+            RefreshSettings();
+            break;
+        }
+        case VSync: {
+            Settings &settings = Settings::Get();
+            settings.m_verticalSync = !window->IsVerticalSync();
+            window->SetFramePacing(settings.m_verticalSync, settings.m_frameLimit);
+            settings.Save();
             RefreshSettings();
             break;
         }

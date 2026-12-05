@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    name: Linux (GCC, ASan + UBSan)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install SFML 2.6 and a virtual display
+        run: sudo apt-get update && sudo apt-get install -y libsfml-dev xvfb
+
+      - name: Configure
+        run: cmake -S GameLL -B build -DCMAKE_BUILD_TYPE=Debug -DGAMELL_SANITIZE=ON
+
+      - name: Build
+        run: cmake --build build -j 4
+
+      - name: Test
+        run: xvfb-run -a ctest --test-dir build --output-on-failure
+
+      - name: Smoke-run the game
+        env:
+          ALSOFT_DRIVERS: "null"
+        run: |
+          for script in GameLL/tests/smoke/*.txt; do
+            echo "::group::$script"
+            xvfb-run -a -s "-screen 0 1920x1080x24" ./build/GameLL --smoke "$(cat "$script")"
+            echo "::endgroup::"
+          done
+
+  windows:
+    name: Windows (MSVC, static SFML 2.6.1)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download SFML 2.6.1
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://www.sfml-dev.org/files/SFML-2.6.1-windows-vc17-64-bit.zip -OutFile sfml.zip
+          Expand-Archive sfml.zip -DestinationPath C:\
+          Test-Path C:\SFML-2.6.1\lib\sfml-graphics-s.lib
+
+      - name: Configure
+        run: cmake -S GameLL -B build -A x64 -DSFML_ROOT=C:/SFML-2.6.1
+
+      - name: Build
+        run: cmake --build build --config Debug -j 4
+
+      - name: Test
+        run: ctest --test-dir build -C Debug --output-on-failure

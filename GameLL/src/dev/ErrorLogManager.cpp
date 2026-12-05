@@ -1,4 +1,5 @@
 #include "ErrorLogManager.h"
+#include "Utilitites.h"
 
 cException::cException(int i_errorNum, std::string i_errorDesc, std::string i_srcFile, int i_lineNum):
 	m_errorNum(i_errorNum), m_errorDesc(i_errorDesc), m_errorSrcFile(i_srcFile), m_errorLineNum(i_lineNum)
@@ -48,9 +49,7 @@ void ErrorLogManager::LogMessage(const std::string& i_message)
 //return time in form hours:mins:secs
 std::string ErrorLogManager::GetTimeString() {
 	std::stringstream TimeStr;
-	tm pTime;
-	time_t ctTime; time(&ctTime);
-	localtime_s(&pTime,&ctTime);
+	const tm pTime = Utils::LocalTime(std::time(nullptr));
 
 	TimeStr << std::setw(2) << std::setfill('0') << pTime.tm_hour << ":";
 	TimeStr << std::setw(2) << std::setfill('0') << pTime.tm_min << ":";

@@ -1,4 +1,5 @@
 #include "S_SheetAnimation.h"
+#include "C_HP.h"
 
 #include "C_Interactable.h"
 #include "C_Movable.h"
@@ -130,10 +131,14 @@ void S_SheetAnimation::Notify(const Message &i_message) {
                     m2.m_receiver = receiver;
                     m2.m_int = dir;
                     m_systemMgr->GetMessageHandler()->Dispatch(m2);
-                    Message m1((MessageType) EntityMessage::Switch_State);
-                    m1.m_receiver = receiver;
-                    m1.m_int = (int) EntityState::Hurt;
-                    m_systemMgr->GetMessageHandler()->Dispatch(m1);
+                    // A fatal hit already switched the target to Dying; Hurt would undo it.
+                    C_HP *targetHp = m_systemMgr->GetEntityManager()->GetComponent<C_HP>(receiver, Component::HP);
+                    if (!targetHp || targetHp->GetHealth() > 0) {
+                        Message m1((MessageType) EntityMessage::Switch_State);
+                        m1.m_receiver = receiver;
+                        m1.m_int = (int) EntityState::Hurt;
+                        m_systemMgr->GetMessageHandler()->Dispatch(m1);
+                    }
                     break;
                 }
                 case EntityState::Targeting: {
@@ -162,10 +167,14 @@ void S_SheetAnimation::Notify(const Message &i_message) {
                     m2.m_receiver = receiver;
                     m2.m_int = dir;
                     m_systemMgr->GetMessageHandler()->Dispatch(m2);
-                    Message m1((MessageType) EntityMessage::Switch_State);
-                    m1.m_receiver = receiver;
-                    m1.m_int = (int) EntityState::Hurt;
-                    m_systemMgr->GetMessageHandler()->Dispatch(m1);
+                    // A fatal hit already switched the target to Dying; Hurt would undo it.
+                    C_HP *targetHp = m_systemMgr->GetEntityManager()->GetComponent<C_HP>(receiver, Component::HP);
+                    if (!targetHp || targetHp->GetHealth() > 0) {
+                        Message m1((MessageType) EntityMessage::Switch_State);
+                        m1.m_receiver = receiver;
+                        m1.m_int = (int) EntityState::Hurt;
+                        m_systemMgr->GetMessageHandler()->Dispatch(m1);
+                    }
                     break;
                 }
                 case EntityState::Idle_Crouch: {
@@ -226,6 +235,7 @@ void S_SheetAnimation::HandleEvent(const EntityId &i_entity, const EntityEvent &
                             ? sprite->GetSpriteSheet()->
                             SetStateAnimation(state->GetState(), "Door_Opened", true, true)
                             : sprite->GetSpriteSheet()->SetStateAnimation(state->GetState(), "Door_Closed", true, true);
+                        break;
                     }
                     case EntityType::Item: {
                         EntityState entityState = state->GetState();

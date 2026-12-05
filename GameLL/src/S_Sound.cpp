@@ -24,7 +24,7 @@ void S_Sound::SetUp(AudioManager *i_audioManager, SoundManager *i_soundManager) 
 }
 
 void S_Sound::LoadMaterial(const std::string &i_materialName) {
-    std::string path = Utils::GetWorkingDirectory() + "//src//Materials//" + i_materialName + ".material";
+    std::string path = Utils::GetWorkingDirectory() + "src/Materials/" + i_materialName + ".material";
     std::ifstream file(path);
     if (!file.is_open()) { return; }
     std::string line;
@@ -43,8 +43,9 @@ void S_Sound::LoadMaterial(const std::string &i_materialName) {
 }
 
 void S_Sound::LoadMaterials() {
-    std::string path = Utils::GetWorkingDirectory() + "src//Materials/";
-    for (const auto &entry: std::filesystem::directory_iterator(path)) {
+    std::string path = Utils::GetWorkingDirectory() + "src/Materials/";
+    std::error_code listError;
+    for (const auto &entry: std::filesystem::directory_iterator(path, listError)) {
         if (entry.path().extension() == ".material") {
             LoadMaterial(entry.path().stem().string());
         }
@@ -176,6 +177,7 @@ void S_Sound::Notify(const Message &i_message) {
                 }*/
 
             EmitSound(i_message.m_receiver, sound, true, isListener, i_message.m_int);
+            break;
         }
         case EntityMessage::Direction_Changed: {
             if (!isListener) { return; }

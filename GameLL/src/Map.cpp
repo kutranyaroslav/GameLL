@@ -117,7 +117,7 @@ bool Map::SaveTilesetHitbox(const std::string &i_name, const TileInfo *i_tile) {
     if (!i_tile) { return false; }
     auto source = m_tilesetPaths.find(i_name);
     if (source == m_tilesetPaths.end()) { return false; }
-    const std::string fileName = Utils::GetWorkingDirectory() + "nav//" + source->second;
+    const std::string fileName = Utils::GetWorkingDirectory() + "nav/" + source->second;
     std::ifstream input(fileName);
     if (!input.is_open()) { return false; }
 
@@ -203,6 +203,17 @@ std::vector<EntityPlacement> *Map::GetEntityPlacements() {
     return &m_entityPlacements;
 }
 
+bool Map::SolidTileBounds(int i_x, int i_y, sf::FloatRect &o_bounds) {
+    if (i_x < 0 || i_y < 0) { return false; }
+    for (unsigned int layer = 0; layer < Sheet::Num_Layers; ++layer) {
+        Tile *tile = GetTile(static_cast<unsigned int>(i_x), static_cast<unsigned int>(i_y), layer);
+        if (!tile || !tile->m_properties || !tile->m_properties->m_solid) { continue; }
+        o_bounds = tile->m_properties->GetCollisionBounds();
+        return true;
+    }
+    return false;
+}
+
 //all coords given to the function must be divided by tile size
 Tile *Map::GetTile(unsigned int i_x, unsigned int i_y, unsigned int i_layer) {
     if (i_x < 0 || i_y < 0 || i_x >= m_maxMapSize.x
@@ -242,7 +253,8 @@ void Map::Draw(sf::RenderTarget &i_target, const sf::View &i_view, unsigned int 
     sf::Vector2i tileBegin(floor(viewSpace.left / Sheet::Tile_Size), floor(viewSpace.top / Sheet::Tile_Size));
     sf::Vector2i tileEnd(ceil((viewSpace.left + viewSpace.width) / Sheet::Tile_Size),
                          ceil((viewSpace.top + viewSpace.height) / Sheet::Tile_Size));
-    unsigned int count = 0;
+    // Tiles are Tile_Size squares on a grid and never overlap, so batching them by
+    // texture draws the same picture with one draw call per tileset texture.
     for (int x = tileBegin.x; x <= tileEnd.x; ++x) {
         for (int y = tileBegin.y; y <= tileEnd.y; ++y) {
             if (x < 0 || y < 0) { continue; }
@@ -257,10 +269,10 @@ void Map::Draw(sf::RenderTarget &i_target, const sf::View &i_view, unsigned int 
 
             sf::Sprite &sprite = tile->m_properties->m_sprite;
             sprite.setPosition(x * Sheet::Tile_Size, y * Sheet::Tile_Size);
-            i_target.draw(sprite);
-            ++count;
+            m_tileBatch.Add(sprite);
         }
     }
+    m_tileBatch.Draw(i_target);
 }
 
 bool Map::PlaceEditorEntity(const std::string &name, sf::Vector2f position, unsigned layer, int *placedId) {
@@ -543,7 +555,7 @@ void Map::PurgeTileSet() {
 bool Map::LoadTiles(const std::string &i_name, const std::string &i_path, const std::string &i_texture,
                     TileSet &i_outTiles) {
     std::ifstream file;
-    file.open(Utils::GetWorkingDirectory() + "nav//" + i_path);
+    file.open(Utils::GetWorkingDirectory() + "nav/" + i_path);
     if (file.is_open()) {
         std::string line;
         while (std::getline(file, line)) {
@@ -619,8 +631,8 @@ bool Map::LoadTiles(const std::string &i_name, const std::string &i_path, const 
 void Map::LoadMap(const std::string &i_path) {
     if (m_tilesets.empty()) { return; }
     std::ifstream file;
-    file.open(Utils::GetWorkingDirectory() + "Assets//Maps//" + i_path);
-    m_mapFileName = Utils::GetWorkingDirectory() + "Assets//Maps//" + i_path;
+    file.open(Utils::GetWorkingDirectory() + "Assets/maps/" + i_path);
+    m_mapFileName = Utils::GetWorkingDirectory() + "Assets/maps/" + i_path;
     if (file.is_open()) {
         std::string line;
         while (std::getline(file, line)) {

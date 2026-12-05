@@ -18,7 +18,7 @@ namespace {
 }
 
 Window::Window() {
-    Setup("Window", sf::Vector2u(1920, 1080));
+    Setup("GameLL", sf::Vector2u(1920, 1080));
 }
 
 Window::Window(const std::string &i_title, const sf::Vector2u &i_size) {
@@ -53,9 +53,110 @@ void Window::Create() {
                              ? sf::VideoMode::getDesktopMode()
                              : sf::VideoMode(m_windowedSize.x, m_windowedSize.y, 32);
     m_window.create(mode, m_windowTitle, style);
+    ApplyFramePacing();
 
     LoadShaders();
     OnResize(m_window.getSize());
+}
+
+sf::Vector2u Window::SceneSize() const {
+    if (!m_pixelScene || m_windowSize.y == 0) { return m_windowSize; }
+    // A whole number of screen pixels per scene pixel, about 270 scene rows high
+    // like the game view, so pixel art and everything drawn with it stay crisp.
+    const unsigned int scale = std::max(1u, m_windowSize.y / 270u);
+    return {std::max(1u, m_windowSize.x / scale), std::max(1u, m_windowSize.y / scale)};
+}
+
+void Window::CreateSceneTargets() {
+    const sf::Vector2u size = SceneSize();
+    if (size.x == 0 || size.y == 0) { return; }
+    // Resize events arrive continuously while the window is dragged and create()
+    // reallocates the GPU target every time, so only do it when the size changed.
+    if (m_sceneTexture.getSize() != size) {
+        if (m_sceneTexture.create(size.x, size.y)) {
+            // the art is pixel art: never interpolate when the scene is blitted
+            m_sceneTexture.setSmooth(false);
+        }
+        // The light map is a soft gradient, not art: at full resolution it renders
+        // at half size and smoothing upscales it; a low-resolution scene keeps its
+        // own size so lights stay in step with its pixels.
+        const sf::Vector2u light = m_pixelScene ? size : sf::Vector2u(std::max(1u, size.x / 2), std::max(1u, size.y / 2));
+        if (m_lightmapTexture.create(light.x, light.y)) {
+            m_lightmapTexture.setSmooth(true);
+        }
+        m_postProcessor.OnResize(size.x, size.y);
+    }
+}
+
+void Window::SetImageStyle(ImageStyle i_style) {
+    m_imageStyle = i_style;
+    m_redKeep = 0.f;
+    m_dither = 0.f;
+    m_curvature = 0.f;
+    m_pixelScene = false;
+    m_vignetteStrength = 0.9f;
+    m_grainStrength = 0.10f;
+    m_scanlineStrength = 0.5f;
+    m_aberrationStrength = 0.009f;
+    if (i_style == ImageStyle::Retro) {
+        // Cold, nearly monochrome pixel art on an old monitor: reds stay red,
+        // gradients are dithered, the tube bulges a little.
+        m_saturation = 0.2f;
+        m_tint = {0.9f, 0.97f, 1.03f};
+        m_redKeep = 0.9f;
+        m_lift = {0.f, 0.008f, 0.016f};
+        m_gamma = {0.8f, 0.8f, 0.8f};
+        m_gain = {1.05f, 1.05f, 1.05f};
+        m_dither = 1.f;
+        m_levels = 26.f;
+        m_curvature = 0.045f;
+        m_pixelScene = true;
+        m_vignetteStrength = 1.15f;
+        m_grainStrength = 0.07f;
+        m_scanlineStrength = 0.3f;
+        m_aberrationStrength = 0.005f;
+    } else if (i_style == ImageStyle::Realistic) {
+        m_saturation = 0.42f;
+        m_tint = {0.92f, 1.f, 1.05f};
+        m_lift = {0.012f, 0.016f, 0.02f};
+        m_gamma = {0.94f, 0.94f, 0.94f};
+        m_gain = {1.06f, 1.06f, 1.06f};
+    } else {
+        m_saturation = 1.f;
+        m_tint = {1.f, 1.f, 1.f};
+        m_lift = {0.f, 0.f, 0.f};
+        m_gamma = {1.f, 1.f, 1.f};
+        m_gain = {1.f, 1.f, 1.f};
+    }
+    CreateSceneTargets();
+}
+
+void Window::SetFramePacing(bool i_verticalSync, unsigned int i_frameLimit) {
+    m_verticalSync = i_verticalSync;
+    m_frameLimit = i_frameLimit;
+    m_frameLimitFallback = 0;
+    ApplyFramePacing();
+}
+
+void Window::SetFrameLimitFallback(unsigned int i_frameLimit) {
+    m_frameLimitFallback = i_frameLimit;
+    ApplyFramePacing();
+}
+
+void Window::ApplyFramePacing() {
+    // Without either the loop renders as fast as it can: a full CPU core and as
+    // much GPU as it gets, even on a static menu.
+    m_window.setVerticalSyncEnabled(m_verticalSync);
+    m_window.setFramerateLimit(m_verticalSync ? m_frameLimitFallback : m_frameLimit);
+}
+
+void Window::DrawFlash() {
+    const sf::Color color = m_feedback.GetFlashColor();
+    if (color.a == 0) { return; }
+    sf::RectangleShape overlay(sf::Vector2f(static_cast<float>(m_windowSize.x), static_cast<float>(m_windowSize.y)));
+    overlay.setFillColor(color);
+    m_window.setView(m_uiView);
+    m_window.draw(overlay);
 }
 
 void Window::LoadShaders() {
@@ -71,18 +172,7 @@ void Window::OnResize(const sf::Vector2u &i_size) {
     // Resize events arrive continuously while the window is dragged and
     // create() reallocates the GPU target every time, so only do it when the
     // size actually changed.
-    if (i_size.x > 0 && i_size.y > 0 &&
-        (m_sceneTexture.getSize().x != i_size.x || m_sceneTexture.getSize().y != i_size.y)) {
-        if (m_sceneTexture.create(i_size.x, i_size.y)) {
-            // the art is pixel art: never interpolate when the scene is blitted
-            m_sceneTexture.setSmooth(false);
-        }
-        // The light map is smoothed: it is a soft gradient, not art.
-        if (m_lightmapTexture.create(i_size.x, i_size.y)) {
-            m_lightmapTexture.setSmooth(true);
-        }
-    }
-    m_postProcessor.OnResize(i_size.x, i_size.y); // NEW — та же точка, что и у m_sceneTexture
+    CreateSceneTargets();
     m_uiView.reset(sf::FloatRect(0, 0, (float) i_size.x, (float) i_size.y));
     //logic of all interfaces scaling 
 
@@ -107,6 +197,9 @@ void Window::Update() {
     while (m_window.pollEvent(event)) {
         if (event.type == sf::Event::LostFocus) {
             m_isFocused = false;
+            // Keys are read with sf::Keyboard::isKeyPressed, which sees the whole
+            // keyboard: without this the player kept moving while typing elsewhere.
+            m_eventManager.setFocus(false);
         } else if (event.type == sf::Event::GainedFocus) {
             m_isFocused = true;
             m_eventManager.setFocus(m_isFocused);
@@ -128,8 +221,9 @@ void Window::ToggleFullScreen(EventDetails *i_details) {
     Create();
 }
 
-void Window::BeginDraw() {
+void Window::BeginDraw(bool i_drawScene) {
     m_window.clear(sf::Color::Black);
+    if (!i_drawScene) { return; }
     m_sceneTexture.clear(sf::Color::Black);
     // White, not the ambient colour: a state that never builds a light map
     // leaves the scene at full brightness instead of pitch black.
@@ -142,10 +236,14 @@ void Window::EndDraw() { m_window.display(); }
 // did not reach, and it still works on a driver with no GLSL at all.
 void Window::ApplyLightmap() {
     if (!m_lightingEnabled) { return; }
-    if (m_lightmapTexture.getSize() != m_sceneTexture.getSize()) { return; }
+    const sf::Vector2u lightSize = m_lightmapTexture.getSize();
+    const sf::Vector2u sceneSize = m_sceneTexture.getSize();
+    if (lightSize.x == 0 || lightSize.y == 0 || sceneSize.x == 0 || sceneSize.y == 0) { return; }
     m_lightmapTexture.display();
     m_sceneTexture.setView(m_sceneTexture.getDefaultView());
-    m_sceneTexture.draw(sf::Sprite(m_lightmapTexture.getTexture()), sf::BlendMultiply);
+    sf::Sprite lightmap(m_lightmapTexture.getTexture());
+    lightmap.setScale(static_cast<float>(sceneSize.x) / lightSize.x, static_cast<float>(sceneSize.y) / lightSize.y);
+    m_sceneTexture.draw(lightmap, sf::BlendMultiply);
     m_sceneTexture.display();
 }
 
@@ -156,6 +254,9 @@ void Window::DisplayScene() {
     // surface glows, one left in the dark does not.
     m_postProcessor.ApplyBloom(m_sceneTexture, m_bloomThreshold, m_bloomIntensity);
     sf::Sprite full(m_sceneTexture.getTexture());
+    // A low-resolution scene is blown up to the window with whole, sharp pixels.
+    full.setScale(static_cast<float>(m_windowSize.x) / static_cast<float>(m_sceneTexture.getSize().x),
+                  static_cast<float>(m_windowSize.y) / static_cast<float>(m_sceneTexture.getSize().y));
     // Not getDefaultView(): SFML keeps that at the size the window was
     // created with, so after a resize the scene was drawn at the wrong scale
     // and left the rest of the window uncovered. At a 984x611 client on a
@@ -175,6 +276,14 @@ void Window::DisplayScene() {
         m_compositeShader->setUniform("lift", m_lift);
         m_compositeShader->setUniform("gamma", m_gamma);
         m_compositeShader->setUniform("gain", m_gain);
+        m_compositeShader->setUniform("saturation", m_saturation);
+        m_compositeShader->setUniform("tint", m_tint);
+        m_compositeShader->setUniform("redKeep", m_redKeep);
+        m_compositeShader->setUniform("dither", m_dither);
+        m_compositeShader->setUniform("levels", m_levels);
+        m_compositeShader->setUniform("curvature", m_curvature);
+        m_compositeShader->setUniform("pixelSize", static_cast<float>(m_windowSize.y) /
+                                                   static_cast<float>(std::max(1u, m_sceneTexture.getSize().y)));
         m_window.draw(full, m_compositeShader);
     } else {
         m_window.draw(full);

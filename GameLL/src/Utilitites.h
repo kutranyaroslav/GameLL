@@ -1,39 +1,29 @@
 #pragma once
-#define RUNNING_WINDOWS
 #include <iostream>
 #include <string>
 #include <sstream>
 #include <algorithm>
 #include <random>
+#include <ctime>
 
 namespace Utils {
-#ifdef RUNNING_WINDOWS
-#define WIN32_LEAN_AND_MEAN
+    // Absolute path of the game's data folder (the one holding nav/ and Assets/),
+    // always ending in '/'. Found by walking up from the executable, then from the
+    // current directory; the GAMELL_ROOT environment variable overrides both.
+    // Forward slashes work on every platform, including Windows.
+    std::string GetWorkingDirectory();
 
-#include <windows.h>
-#include <Shlwapi.h>
-
-    inline std::string GetWorkingDirectory() {
-        HMODULE hModule = GetModuleHandle(nullptr);
-        if (hModule) {
-            //Potential Error point if you change directory you probably  will need to do more of pathremovefilespeca
-            char path[256];
-            GetModuleFileNameA(hModule, path, sizeof(path));
-            PathRemoveFileSpecA(path);
-            PathRemoveFileSpecA(path);
-            PathRemoveFileSpecA(path);
-            strcat_s(path, "\\");
-            return std::string(path) + "GameLL\\";
-        }
-        return "";
-    }
+    // Thread-safe localtime on every platform.
+    std::tm LocalTime(std::time_t i_time);
 
     inline void ReadQuotedString(std::stringstream &i_stream, std::string &i_string) {
         i_stream >> i_string;
-        if (i_string.at(0) == '"') {
-            while ((i_string.at(i_string.length() - 1) != '"') && !i_stream.eof()) {
+        if (i_string.empty()) { return; }
+        if (i_string.front() == '"') {
+            while ((i_string.size() < 2 || i_string.back() != '"') && !i_stream.eof()) {
                 std::string str;
                 i_stream >> str;
+                if (str.empty()) { break; }
                 i_string.append(" " + str);
             }
         }
@@ -47,25 +37,9 @@ namespace Utils {
     }
 
     inline size_t RandomIndex(size_t count) {
+        if (count == 0) { return 0; }
         static thread_local std::mt19937 rng{std::random_device{}()};
         std::uniform_int_distribution<size_t> dist(0, count - 1);
         return dist(rng);
     }
 }
-
-#elif defined RUNNING_LINUX
-#include <unistd.h>
-inline std::string GetWorkingDirectory() {
-    char cwd[1024];
-    if (getcwd(cwd, sizeof(cwd)) != nullptr) {
-        return std::string(cwd) + std::string("/");
-    }
-    return "";
-}
-#endif
-
-class Utilitites {
-public:
-    Utilitites() {
-    };
-};

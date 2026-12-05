@@ -1,6 +1,14 @@
 #include "Game.h"
 #include "S_Sound.h"
 #include "S_Interaction.h"
+#include "S_Lighting.h"
+#include "Settings.h"
+#include <SFML/Audio/Listener.hpp>
+#include <cmath>
+#include <iostream>
+#include <sstream>
+#include <unordered_map>
+#include <algorithm>
 
 Game::Game() : m_window(),
                m_stateManager(&m_context),
@@ -12,7 +20,7 @@ Game::Game() : m_window(),
     m_systemManager.SetEntityManager(&m_entityManager);
     m_context.m_wind = &m_window;
     m_context.m_eventManager = m_window.GetEventManager();
-    m_context.m_eventManager->setFocus(&m_context);
+    m_context.m_eventManager->SetContext(&m_context);
     m_context.m_textbox = m_window.GetTextbox();
     m_context.m_textureManager = &m_textureManager;
     m_context.m_stateManager = &m_stateManager;
@@ -30,13 +38,25 @@ Game::Game() : m_window(),
     m_systemManager.GetSystem<S_Interaction>(System::Interaction)->LoadMaterials();
     //TO DO Erase after developement done
     m_systemManager.SetSharedContext(&m_context);
-    m_context.m_errorLogManager->GetInstance()->createFile(Utils::GetWorkingDirectory() + "src//dev//devlog.txt");
+    m_context.m_errorLogManager->GetInstance()->createFile(Utils::GetWorkingDirectory() + "src/dev/devlog.txt");
     m_systemManager.GetSystem<S_Sound>(System::Sound)->SetUp(&m_audioManager, &m_soundManager);
     m_systemManager.GetSystem<S_Interaction>(System::Interaction)->InjectCallback();
     m_stateManager.SwitchTo(StateType::MainMenu);
     m_window.SetSharedContext(&m_context);
     m_window.SetGameViewSize(sf::Vector2f(480.f, 270.f));
     m_inventoryManager.SetContext(&m_context);
+    ApplySettings();
+}
+
+void Game::ApplySettings() {
+    Settings &settings = Settings::Get();
+    settings.Load();
+    m_window.SetFramePacing(settings.m_verticalSync, settings.m_frameLimit);
+    if (settings.m_fullscreen != m_window.IsFullScreen()) { m_window.ToggleFullScreen(nullptr); }
+    sf::Listener::setGlobalVolume(static_cast<float>(settings.m_volume));
+    m_window.GetFeedback().SetShakeEnabled(settings.m_screenShake);
+    m_window.SetImageStyle(static_cast<Window::ImageStyle>(settings.m_imageStyle));
+    if (auto *lighting = m_systemManager.GetSystem<S_Lighting>(System::Lighting)) { lighting->SetShadows(settings.m_shadows); }
 }
 
 Game::~Game() {
@@ -48,14 +68,32 @@ Game::~Game() {
 
 void Game::Update() {
     m_window.Update();
-    m_context.m_guiManager->Update(m_elapsed.asSeconds());
+    // Alt-tabbing away mid-game pauses it, as players expect.
+    const bool focused = m_window.IsFocused();
+    if (m_wasFocused && !focused && !m_smokeActive) {
+        BaseState *current = m_stateManager.GetCurrentState();
+        if (current && current->GetState() == StateType::Game) { m_stateManager.SwitchTo(StateType::Paused); }
+    }
+    m_wasFocused = focused;
+    // A long frame (loading a map, dragging the window, a debugger pause) must not
+    // move the simulation in one huge step: cap it, then advance in steps of at
+    // most 1/60 s so movement and collision stay stable at any frame rate.
+    constexpr float maxFrame = 0.25f;
+    constexpr float maxStep = 1.f / 60.f;
+    const float frame = std::min(m_elapsed.asSeconds(), maxFrame);
+    m_context.m_guiManager->Update(frame);
     GUI_Event event;
     while (m_context.m_guiManager->PollEvent(event)) {
         m_window.GetEventManager()->HandleEvent(event);
     }
-    m_stateManager.Update(m_elapsed);
-    m_soundManager.Update(m_elapsed.asSeconds());
-    m_world.Update(m_elapsed.asSeconds());
+    const int steps = std::max(1, static_cast<int>(std::ceil(frame / maxStep)));
+    const float step = frame / static_cast<float>(steps);
+    for (int i = 0; i < steps; ++i) {
+        m_stateManager.Update(sf::seconds(step));
+        m_world.Update(step);
+    }
+    m_soundManager.Update(frame);
+    m_window.GetFeedback().Update(frame);
 }
 
 Window *Game::getWindow() {
@@ -63,20 +101,171 @@ Window *Game::getWindow() {
 }
 
 void Game::Render() {
-    m_window.BeginDraw();;
+    // Menus and the editor draw only GUI: skip the scene, light map, bloom and
+    // composite passes when no visible state draws the world.
+    const bool drawScene = m_stateManager.VisibleStatesDrawScene();
+    m_window.BeginDraw(drawScene);
     m_stateManager.Draw();
-    m_window.DisplayScene();
+    if (drawScene) {
+        m_window.DisplayScene();
+        m_window.DrawFlash();
+    }
     // After the scene is finished, before the GUI: neither is post processed.
     m_stateManager.DrawOverlay();
     m_window.GetRenderWindow()->setView(*m_window.GetUIView());
     m_context.m_guiManager->Draw(m_window.GetRenderWindow());
 
+    if (!m_pendingScreenshot.empty()) {
+        sf::RenderWindow *window = m_window.GetRenderWindow();
+        sf::Texture capture;
+        if (capture.create(window->getSize().x, window->getSize().y)) {
+            capture.update(*window);
+            if (capture.copyToImage().saveToFile(m_pendingScreenshot)) {
+                std::cout << "Saved screenshot " << m_pendingScreenshot << std::endl;
+            }
+        }
+        m_pendingScreenshot.clear();
+    }
     m_window.EndDraw();
 }
 
 void Game::LateUpdate() {
     m_stateManager.ProcessRequests();
+    AdvanceSmokeScript();
+    CheckVerticalSync();
     RestartClock();
+}
+
+// Some drivers ignore the vertical sync request. If frames keep arriving much
+// faster than any display refreshes, cap them instead of burning a full core.
+void Game::CheckVerticalSync() {
+    if (m_smokeActive || m_vsyncChecked || !m_window.IsVerticalSync()) { return; }
+    m_vsyncSampleTime += m_elapsed.asSeconds();
+    if (++m_vsyncSampleFrames < 240) { return; }
+    const float average = m_vsyncSampleTime / static_cast<float>(m_vsyncSampleFrames);
+    m_vsyncChecked = true;
+    if (average < 1.f / 400.f) {
+        std::cout << "Vertical sync has no effect here; capping at 240 frames per second" << std::endl;
+        m_window.SetFrameLimitFallback(240);
+    }
+}
+
+bool Game::SetSmokeScript(const std::string &i_script) {
+    static const std::unordered_map<std::string, StateType> states = {
+        {"menu", StateType::MainMenu}, {"game", StateType::Game}, {"paused", StateType::Paused},
+        {"developement", StateType::Developement}, {"editor", StateType::Developement},
+        {"examine", StateType::Examine},
+    };
+    std::vector<SmokeStep> steps;
+    std::stringstream script(i_script);
+    std::string step;
+    while (std::getline(script, step, ',')) {
+        std::vector<std::string> parts;
+        std::stringstream fields(step);
+        std::string field;
+        while (std::getline(fields, field, ':')) { parts.push_back(field); }
+        SmokeStep parsed{StateType::MainMenu, "", "", 0, 0};
+        try {
+            if (parts.size() == 3 && parts[0] == "press") {
+                parsed.m_binding = parts[1];
+                parsed.m_frames = static_cast<unsigned int>(std::stoul(parts[2]));
+            } else if (parts.size() == 4 && parts[0] == "aim") {
+                parsed.m_aim = true;
+                parsed.m_aimAt = sf::Vector2f(std::stof(parts[1]), std::stof(parts[2]));
+                parsed.m_frames = static_cast<unsigned int>(std::stoul(parts[3]));
+            } else if (parts.size() == 4 && parts[0] == "give") {
+                parsed.m_give = parts[1];
+                parsed.m_amount = std::stoi(parts[2]);
+                parsed.m_frames = static_cast<unsigned int>(std::stoul(parts[3]));
+            } else if (parts.size() == 3 && parts[0] == "hurt") {
+                parsed.m_damage = std::stoi(parts[1]);
+                parsed.m_frames = static_cast<unsigned int>(std::stoul(parts[2]));
+            } else if (parts.size() == 3 && parts[0] == "shot") {
+                parsed.m_screenshot = parts[1];
+                parsed.m_frames = static_cast<unsigned int>(std::stoul(parts[2]));
+            } else if (parts.size() == 2) {
+                const auto state = states.find(parts[0]);
+                if (state == states.end()) { return false; }
+                parsed.m_state = state->second;
+                parsed.m_frames = static_cast<unsigned int>(std::stoul(parts[1]));
+            } else {
+                return false;
+            }
+        } catch (const std::exception &) {
+            return false;
+        }
+        steps.push_back(parsed);
+    }
+    if (steps.empty()) { return false; }
+    // Measure the engine, not the display: no vertical sync or frame cap, and
+    // leave the player's saved settings alone.
+    m_window.SetFramePacing(false, 0);
+    Settings::Get().SetSavingEnabled(false);
+    m_smokeSteps = std::move(steps);
+    m_smokeStep = 0;
+    m_smokeFrame = 0;
+    m_smokeActive = true;
+    StartSmokeStep();
+    return true;
+}
+
+void Game::PrintSmokeFrameStats() const {
+    if (m_smokeFrameMs.size() < 2) { return; }
+    // The first frame includes start-up; leave it out.
+    std::vector<float> frames(m_smokeFrameMs.begin() + 1, m_smokeFrameMs.end());
+    std::sort(frames.begin(), frames.end());
+    double total = 0.0;
+    for (float ms: frames) { total += ms; }
+    auto at = [&frames](double i_fraction) {
+        return frames[std::min(frames.size() - 1, static_cast<std::size_t>(i_fraction * frames.size()))];
+    };
+    std::cout << "Frame times over " << frames.size() << " frames: avg " << total / frames.size()
+            << " ms, p50 " << at(0.50) << " ms, p95 " << at(0.95) << " ms, p99 " << at(0.99)
+            << " ms, max " << frames.back() << " ms" << std::endl;
+}
+
+void Game::StartSmokeStep() {
+    const SmokeStep &step = m_smokeSteps[m_smokeStep];
+    if (step.m_aim) {
+        sf::RenderWindow *window = m_window.GetRenderWindow();
+        sf::Mouse::setPosition(window->mapCoordsToPixel(step.m_aimAt, *m_window.GetGameView()), *window);
+    } else if (!step.m_give.empty()) {
+        const Items::ItemId item = m_itemManager.GetIdByStringId(step.m_give);
+        if (item == Items::INVALID_ITEM_ID || !m_inventoryManager.AddItem(item, step.m_amount)) {
+            std::cout << "Smoke: could not give " << step.m_amount << " " << step.m_give << std::endl;
+        }
+    } else if (step.m_damage > 0) {
+        Map *map = m_world.GetCurrentMap();
+        if (map && map->GetPlayerId() >= 0) {
+            Message hit((MessageType) EntityMessage::Attack_Finished);
+            hit.m_receiver = map->GetPlayerId();
+            hit.m_int = step.m_damage;
+            m_systemManager.GetMessageHandler()->Dispatch(hit);
+        } else {
+            std::cout << "Smoke: no player to hurt" << std::endl;
+        }
+    } else if (!step.m_screenshot.empty()) {
+        m_pendingScreenshot = step.m_screenshot;
+    } else if (step.m_binding.empty()) {
+        m_stateManager.SwitchTo(step.m_state);
+    } else if (!m_window.GetEventManager()->Trigger(step.m_binding)) {
+        std::cout << "Smoke: nothing is bound to " << step.m_binding << " in this state" << std::endl;
+    }
+}
+
+void Game::AdvanceSmokeScript() {
+    if (!m_smokeActive) { return; }
+    m_smokeFrameMs.push_back(m_frameClock.restart().asSeconds() * 1000.f);
+    if (++m_smokeFrame < m_smokeSteps[m_smokeStep].m_frames) { return; }
+    m_smokeFrame = 0;
+    if (++m_smokeStep >= m_smokeSteps.size()) {
+        m_smokeActive = false;
+        PrintSmokeFrameStats();
+        std::cout << "Smoke script finished" << std::endl;
+        m_window.Close();
+        return;
+    }
+    StartSmokeStep();
 }
 
 void Game::RestartClock() {
