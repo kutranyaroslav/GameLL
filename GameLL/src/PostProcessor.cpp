@@ -1,6 +1,6 @@
 #include "PostProcessor.h"
 
-void PostProcessor::LoadShaders(ShaderManager* i_shaderMgr) {
+void PostProcessor::LoadShaders(ShaderManager *i_shaderMgr) {
     if (!i_shaderMgr) { return; }
     if (i_shaderMgr->RequireResource("brightpass")) {
         m_brightPassShader = i_shaderMgr->GetResource("brightpass");
@@ -17,13 +17,13 @@ void PostProcessor::OnResize(unsigned int i_w, unsigned int i_h) {
     m_blurV.create(w, h);
 }
 
-void PostProcessor::ApplyBloom(sf::RenderTexture& i_sceneRT, float i_threshold, float i_intensity) {
+void PostProcessor::ApplyBloom(sf::RenderTexture &i_sceneRT, float i_threshold, float i_intensity) {
     if (!m_brightPassShader || !m_blurShader) { return; }
 
     sf::Sprite sceneSprite(i_sceneRT.getTexture());
     sceneSprite.setScale(
-        (float)m_brightPass.getSize().x / i_sceneRT.getSize().x,
-        (float)m_brightPass.getSize().y / i_sceneRT.getSize().y);
+        (float) m_brightPass.getSize().x / i_sceneRT.getSize().x,
+        (float) m_brightPass.getSize().y / i_sceneRT.getSize().y);
     m_brightPassShader->setUniform("texture", sf::Shader::CurrentTexture);
     m_brightPassShader->setUniform("threshold", i_threshold);
     m_brightPass.clear(sf::Color::Black);
@@ -44,9 +44,9 @@ void PostProcessor::ApplyBloom(sf::RenderTexture& i_sceneRT, float i_threshold, 
 
     sf::Sprite bloomSprite(m_blurV.getTexture());
     bloomSprite.setScale(
-        (float)i_sceneRT.getSize().x / m_blurV.getSize().x,
-        (float)i_sceneRT.getSize().y / m_blurV.getSize().y);
-    bloomSprite.setColor(sf::Color(255, 255, 255, (sf::Uint8)(255 * i_intensity)));
+        (float) i_sceneRT.getSize().x / m_blurV.getSize().x,
+        (float) i_sceneRT.getSize().y / m_blurV.getSize().y);
+    bloomSprite.setColor(sf::Color(255, 255, 255, (sf::Uint8) (255 * i_intensity)));
     i_sceneRT.draw(bloomSprite, sf::RenderStates(sf::BlendAdd));
     i_sceneRT.display();
 }

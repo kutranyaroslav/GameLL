@@ -8,24 +8,31 @@
 #include "SystemManager.h"
 #include "S_Base.h"
 
-class S_HP: public S_Base {
+class S_HP : public S_Base {
 public:
-    S_HP(SystemManager* i_systemManager );
+    S_HP(SystemManager *i_systemManager);
+
     void Update(float i_dT) override;
-    void Notify(const Message& i_message) override;
-    void HandleEvent(const EntityId& i_entity, const EntityEvent& i_event)override;
-    void LoadMaterial(const std::string& i_materialName) override;
+
+    void Notify(const Message &i_message) override;
+
+    void HandleEvent(const EntityId &i_entity, const EntityEvent &i_event) override;
+
+    void LoadMaterial(const std::string &i_materialName) override;
+
     void LoadMaterials() override;
-    void SetPlayer(const EntityId& i_player);
+
+    void SetPlayer(const EntityId &i_player);
+
     void ApplyLighting();
+
 private:
-    void HandleDamage(const int& i_damage, const EntityId& i_target);
-    void HandleHeal(const int& i_hp, const EntityId& i_target);
+    void HandleDamage(const int &i_damage, const EntityId &i_target);
+
+    void HandleHeal(const int &i_hp, const EntityId &i_target);
 
     EntityId m_player = InvalidEntityId;
 };
-
-
 
 
 #endif //GAMELL_S_HP_H

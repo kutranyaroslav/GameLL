@@ -4,386 +4,406 @@
 #include <filesystem>
 #include <iterator>
 
-SpriteSheet::SpriteSheet(TextureManager* i_textureManager):
-	m_textureManager(i_textureManager),m_animationCurrent(nullptr),
-	m_spriteScale(1.0f, 1.0f), m_direction(Direction::Right)
-{	
+SpriteSheet::SpriteSheet(TextureManager *i_textureManager) : m_textureManager(i_textureManager),
+                                                             m_animationCurrent(nullptr),
+                                                             m_spriteScale(1.0f, 1.0f), m_direction(Direction::Right) {
 }
+
 SpriteSheet::~SpriteSheet() { ReleaseSheet(); }
 
-bool SpriteSheet::LoadSheet(const std::string& i_file, const EntityState* previewPose) {
-	std::ifstream sheet;
-	sheet.open(Utils::GetWorkingDirectory() + i_file);
-	if (sheet.is_open()) {
-		ReleaseSheet();
-		m_sourceFile = i_file;
-		m_localDoorPosts = {};
-		static std::unordered_map<std::string, std::weak_ptr<CrouchBoxes>> profiles;
-		auto& cached = profiles[i_file];
-		m_boxes = cached.lock();
-		if (!m_boxes) { m_boxes = std::make_shared<CrouchBoxes>(); cached = m_boxes; }
-		CrouchBoxes loaded{};
-		std::string line;
-		while (std::getline(sheet, line)) {
-			if (line[0] == '|') { continue; }
-			std::stringstream keystream(line);
-			std::string tag;
-			if (keystream >> tag && tag == "CrouchBounds") {
-				int dir; sf::IntRect rect;
-				if (keystream >> dir >> rect.left >> rect.top >> rect.width >> rect.height &&
-					dir >= 0 && dir < 8 && rect.left >= 0 && rect.top >= 0 && rect.width > 0 && rect.height > 0) {
-					loaded[dir] = rect;
-				}
-				continue;
-			}
-			if (tag == "OpenDoorPosts") {
-				std::array<sf::FloatRect, 2> posts{};
-				bool valid = true;
-				for (auto& post : posts) {
-					if (!(keystream >> post.left >> post.top >> post.width >> post.height) ||
-						post.width <= 0 || post.height <= 0) { valid = false; break; }
-				}
-				if (valid) { m_localDoorPosts = posts; }
-				continue;
-			}
-			keystream.clear(); keystream.seekg(0);
-			int type;
-			if (!(keystream >> type)) { continue; }
-			SheetProperties property;
-			property = static_cast<SheetProperties>(type);
-			switch (property){
-				case SheetProperties::EntityEvents: {
-					EntityState event;
-					int tempEvent;
-					if (!(keystream >> tempEvent)) { continue; }
-					event = static_cast<EntityState>(tempEvent);
-					std::string animation;
-					if (!(keystream >> animation)) { continue; }
-					if (previewPose && (event != *previewPose || m_actionsToAnimations.count(event))) { continue; }
-					if (!m_textureManager->RequireResource(animation)) {
-						continue;
-					}
-					m_actionsToAnimations[event].push_back(animation);
-					break;
-				}
-				case SheetProperties::Texture: {
-					if (m_texture != "") {
-						std::cerr << "Duplicate texture entries in: " << i_file << "\n";
-						continue;
-					}
-					std::string texture;
-					keystream >> texture;
-					if (!m_textureManager->RequireResource(texture)) {
-						std::cerr << "Could not set up the texture: " << texture << "\n";
-						continue;
-					}
-					m_texture = texture;
-					if (!m_textureManager->GetResource(texture)) {
+bool SpriteSheet::LoadSheet(const std::string &i_file, const EntityState *previewPose) {
+    std::ifstream sheet;
+    sheet.open(Utils::GetWorkingDirectory() + i_file);
+    if (sheet.is_open()) {
+        ReleaseSheet();
+        m_sourceFile = i_file;
+        m_localDoorPosts = {};
+        static std::unordered_map<std::string, std::weak_ptr<CrouchBoxes> > profiles;
+        auto &cached = profiles[i_file];
+        m_boxes = cached.lock();
+        if (!m_boxes) {
+            m_boxes = std::make_shared<CrouchBoxes>();
+            cached = m_boxes;
+        }
+        CrouchBoxes loaded{};
+        std::string line;
+        while (std::getline(sheet, line)) {
+            if (line[0] == '|') { continue; }
+            std::stringstream keystream(line);
+            std::string tag;
+            if (keystream >> tag && tag == "CrouchBounds") {
+                int dir;
+                sf::IntRect rect;
+                if (keystream >> dir >> rect.left >> rect.top >> rect.width >> rect.height &&
+                    dir >= 0 && dir < 8 && rect.left >= 0 && rect.top >= 0 && rect.width > 0 && rect.height > 0) {
+                    loaded[dir] = rect;
+                }
+                continue;
+            }
+            if (tag == "OpenDoorPosts") {
+                std::array<sf::FloatRect, 2> posts{};
+                bool valid = true;
+                for (auto &post: posts) {
+                    if (!(keystream >> post.left >> post.top >> post.width >> post.height) ||
+                        post.width <= 0 || post.height <= 0) {
+                        valid = false;
+                        break;
+                    }
+                }
+                if (valid) { m_localDoorPosts = posts; }
+                continue;
+            }
+            keystream.clear();
+            keystream.seekg(0);
+            int type;
+            if (!(keystream >> type)) { continue; }
+            SheetProperties property;
+            property = static_cast<SheetProperties>(type);
+            switch (property) {
+                case SheetProperties::EntityEvents: {
+                    EntityState event;
+                    int tempEvent;
+                    if (!(keystream >> tempEvent)) { continue; }
+                    event = static_cast<EntityState>(tempEvent);
+                    std::string animation;
+                    if (!(keystream >> animation)) { continue; }
+                    if (previewPose && (event != *previewPose || m_actionsToAnimations.count(event))) { continue; }
+                    if (!m_textureManager->RequireResource(animation)) {
+                        continue;
+                    }
+                    m_actionsToAnimations[event].push_back(animation);
+                    break;
+                }
+                case SheetProperties::Texture: {
+                    if (m_texture != "") {
+                        std::cerr << "Duplicate texture entries in: " << i_file << "\n";
+                        continue;
+                    }
+                    std::string texture;
+                    keystream >> texture;
+                    if (!m_textureManager->RequireResource(texture)) {
+                        std::cerr << "Could not set up the texture: " << texture << "\n";
+                        continue;
+                    }
+                    m_texture = texture;
+                    if (!m_textureManager->GetResource(texture)) {
+                    } else {
+                    }
+                    m_sprite.setTexture(*m_textureManager->GetResource(m_texture));
+                    break;
+                }
+                case SheetProperties::Size: {
+                    keystream >> m_spriteSize.x >> m_spriteSize.y;
+                    SetSpriteSize(m_spriteSize);
+                    break;
+                }
+                case SheetProperties::Scale: {
+                    keystream >> m_spriteScale.x >> m_spriteScale.y;
+                    m_sprite.setScale(m_spriteScale);
+                    break;
+                }
+                case SheetProperties::AnimationType: {
+                    keystream >> m_animType;
+                    break;
+                }
+                case SheetProperties::Animations: {
+                    std::string name;
+                    keystream >> name;
+                    if (m_animations.find(name) != m_animations.end()) {
+                        std::cerr << "Duplicate Animation " << name << "\n";
+                        continue;
+                    }
+                    Anim_Base *anim = nullptr;
+                    if (m_animType == "Directional") {
+                        anim = new Anim_Directional();
+                    } else if (m_animType == "DirectionRows") {
+                        anim = new Anim_DirectionRows();
+                    } else {
+                        //to be expanded
+                        std::cerr << "unknown type of animations " << "\n ";
+                        continue;
+                    }
+                    keystream >> *anim;
+                    anim->SetSpriteSheet(this);
+                    anim->SetName(name);
+                    anim->Reset();
+                    m_animations.emplace(name, anim);
+                    if (m_animationCurrent) { continue; }
+                    m_animationCurrent = anim;
+                    m_animationCurrent->Play();
+                    break;
+                }
+                case SheetProperties::RenderPart: {
+                    SpritePart part;
+                    if (!(keystream >> part.rectangle.left >>
+                          part.rectangle.top >> part.rectangle.width >>
+                          part.rectangle.height >> part.layerOffset)) {
+                        std::cerr << "Invalid RenderPart in " << i_file << '\n';
+                        continue;
+                    }
+                    const sf::IntRect &rect = part.rectangle;
 
-					}
-					else {
+                    // Size must appear before RenderPart in the sheet file.
+                    if (rect.left < 0 || rect.top < 0 ||
+                        rect.width <= 0 || rect.height <= 0 ||
+                        rect.width > m_spriteSize.x ||
+                        rect.height > m_spriteSize.y ||
+                        rect.left > m_spriteSize.x - rect.width ||
+                        rect.top > m_spriteSize.y - rect.height) {
+                        std::cerr << "RenderPart outside frame in "
+                                << i_file << '\n';
+                        continue;
+                    }
 
-					}
-					m_sprite.setTexture(*m_textureManager->GetResource(m_texture));
-					break;
-				}
-				case SheetProperties::Size: {
-					keystream >> m_spriteSize.x >> m_spriteSize.y;
-					SetSpriteSize(m_spriteSize);
-					break;
-				}
-				case SheetProperties::Scale: {
-					keystream >> m_spriteScale.x >> m_spriteScale.y;
-					m_sprite.setScale(m_spriteScale);
-					break;
-				}
-				case SheetProperties::AnimationType: {
-					keystream >> m_animType;
-					break;
-				}
-				case SheetProperties::Animations: {
-					std::string name;
-					keystream >> name;
-					if (m_animations.find(name) != m_animations.end()) {
-						std::cerr << "Duplicate Animation " << name << "\n";
-						continue;
-					}
-					Anim_Base* anim = nullptr;
-					if (m_animType == "Directional") {
-						anim = new Anim_Directional();
-					}else if (m_animType =="DirectionRows"){
-						anim = new Anim_DirectionRows();
-					}
-					else {//to be expanded
-						std::cerr << "unknown type of animations " << "\n ";
-						continue;
-					}
-					keystream >> *anim;
-					anim->SetSpriteSheet(this);
-					anim->SetName(name);
-					anim->Reset();
-					m_animations.emplace(name, anim);
-					if (m_animationCurrent) { continue;}
-					m_animationCurrent = anim;
-					m_animationCurrent->Play();
-					break;
-				}
-				case SheetProperties::RenderPart: {
-					SpritePart part;
-					if (!(keystream >> part.rectangle.left >>
-						part.rectangle.top >> part.rectangle.width >>
-						part.rectangle.height >> part.layerOffset)){
-						std::cerr << "Invalid RenderPart in " << i_file << '\n';
-						continue;
-						}
-					const sf::IntRect& rect = part.rectangle;
+                    m_parts.push_back(part);
+                    break;
+                }
+                default:
+                    break;
+            }
+        }
+        sheet.close();
+        *m_boxes = loaded;
 
-					// Size must appear before RenderPart in the sheet file.
-					if (rect.left < 0 || rect.top < 0 ||
-						rect.width <= 0 || rect.height <= 0 ||
-						rect.width > m_spriteSize.x ||
-						rect.height > m_spriteSize.y ||
-						rect.left > m_spriteSize.x - rect.width ||
-						rect.top > m_spriteSize.y - rect.height) {
-						std::cerr << "RenderPart outside frame in "
-								  << i_file << '\n';
-						continue;
-						}
-
-					m_parts.push_back(part);
-					break;
-
-				}
-				default:
-					break;
-			}
-		}
-		sheet.close();
-		*m_boxes = loaded;
-
-		const EntityState initial = previewPose ? *previewPose : EntityState::Idle;
-		if (m_animType == "DirectionRows" &&
-			!SetStateAnimation(initial, initial == EntityState::Idle_Crouch ? "Idle_Crouch" : "Idle", true, true)) {
-			std::cerr << "Could not bind the idle texture in " << i_file << '\n';
-			return false;
-			}
-		if (previewPose && m_animationCurrent) { m_animationCurrent->Reset(); }
-		return true;
-	}
-	std::cerr << "Failed oppening the file " << i_file << "\n";
-	return false;
-}
-bool SpriteSheet::GenerateCrouchBoxes(CrouchBoxes& boxes, std::array<bool, 8>& detected) {
-	if (m_animType != "DirectionRows" || !m_animationCurrent || m_animationCurrent->GetName() != "Idle_Crouch" ||
-		!m_sprite.getTexture() || m_spriteSize.x <= 0 || m_spriteSize.y <= 0) { return false; }
-	const auto image = m_sprite.getTexture()->copyToImage();
-	const auto size = image.getSize();
-	const auto first = m_animationCurrent->m_startFrame, last = m_animationCurrent->m_endFrameEast;
-	if (first > last || last >= size.x / m_spriteSize.x || size.y / m_spriteSize.y < 8) { return false; }
-	boxes = *m_boxes;
-	for (int d = 0; d < 8; ++d) {
-		SetSpriteDir(static_cast<Direction>(d));
-		const int row = m_sprite.getTextureRect().top;
-		std::array<std::vector<int>, 4> edges;
-		for (unsigned frame = first; frame <= last; ++frame) {
-			int left = m_spriteSize.x, top = m_spriteSize.y, right = 0, bottom = 0;
-			for (int y = 0; y < m_spriteSize.y; ++y) {
-				const auto* pixels = image.getPixelsPtr() + 4ull * ((row + y) * size.x + frame * m_spriteSize.x);
-				for (int x = 0; x < m_spriteSize.x; ++x) {
-					if (pixels[4*x + 3] < 220) { continue; }
-					left = std::min(left,x); right = std::max(right,x+1);
-					top = std::min(top,y); bottom = std::max(bottom,y+1);
-				}
-			}
-			if (right > left) {
-				edges[0].push_back(left); edges[1].push_back(top);
-				edges[2].push_back(right); edges[3].push_back(bottom);
-			}
-		}
-		detected[d] = !edges[0].empty();
-		if (!detected[d]) { continue; }
-		int med[4];
-		for (int i = 0; i < 4; ++i) {
-			auto& e = edges[i]; std::sort(e.begin(), e.end());
-			med[i] = (e[(e.size()-1)/2] + e[e.size()/2])/2;
-		}
-		boxes[d] = {med[0], med[1], med[2]-med[0], med[3]-med[1]};
-	}
-	SetSpriteDir(Direction::Right);
-	return true;
+        const EntityState initial = previewPose ? *previewPose : EntityState::Idle;
+        if (m_animType == "DirectionRows" &&
+            !SetStateAnimation(initial, initial == EntityState::Idle_Crouch ? "Idle_Crouch" : "Idle", true, true)) {
+            std::cerr << "Could not bind the idle texture in " << i_file << '\n';
+            return false;
+        }
+        if (previewPose && m_animationCurrent) { m_animationCurrent->Reset(); }
+        return true;
+    }
+    std::cerr << "Failed oppening the file " << i_file << "\n";
+    return false;
 }
 
-bool SpriteSheet::SaveCrouchBoxes(const CrouchBoxes& boxes) {
-	const std::filesystem::path path(Utils::GetWorkingDirectory() + m_sourceFile);
-	std::ifstream input(path, std::ios::binary);
-	if (!input) { return false; }
-	std::string original{std::istreambuf_iterator<char>(input), {}};
-	if (input.bad() || original.empty()) { return false; }
-	input.close();
-	const char* newline = original.find("\r\n") == std::string::npos ? "\n" : "\r\n";
-	std::istringstream lines(original);
-	std::string content, line;
-	while (std::getline(lines, line)) {
-		std::istringstream tokens(line); std::string tag;
-		if (tokens >> tag && tag == "CrouchBounds") { continue; }
-		content += line;
-		if (!lines.eof()) { content += '\n'; }
-	}
-	if (!content.empty() && content.back() != '\n') { content += newline; }
-	std::ostringstream output;
-	output << content;
-	for (int d = 0; d < 8; ++d) {
-		const auto& r = boxes[d];
-		if (r.width > 0 && r.height > 0) {
-			output << "CrouchBounds " << d << ' ' << r.left << ' ' << r.top << ' ' << r.width << ' ' << r.height << newline;
-		}
-	}
-	const auto temporary = path.string() + ".saving";
-	std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-	if (!file) { return false; }
-	file << output.str(); file.close();
-	std::error_code error;
-	if (file) { std::filesystem::rename(temporary, path, error); }
-	if (!file || error) { std::filesystem::remove(temporary,error); return false; }
-	*m_boxes = boxes;
-	return true;
+bool SpriteSheet::GenerateCrouchBoxes(CrouchBoxes &boxes, std::array<bool, 8> &detected) {
+    if (m_animType != "DirectionRows" || !m_animationCurrent || m_animationCurrent->GetName() != "Idle_Crouch" ||
+        !m_sprite.getTexture() || m_spriteSize.x <= 0 || m_spriteSize.y <= 0) { return false; }
+    const auto image = m_sprite.getTexture()->copyToImage();
+    const auto size = image.getSize();
+    const auto first = m_animationCurrent->m_startFrame, last = m_animationCurrent->m_endFrameEast;
+    if (first > last || last >= size.x / m_spriteSize.x || size.y / m_spriteSize.y < 8) { return false; }
+    boxes = *m_boxes;
+    for (int d = 0; d < 8; ++d) {
+        SetSpriteDir(static_cast<Direction>(d));
+        const int row = m_sprite.getTextureRect().top;
+        std::array<std::vector<int>, 4> edges;
+        for (unsigned frame = first; frame <= last; ++frame) {
+            int left = m_spriteSize.x, top = m_spriteSize.y, right = 0, bottom = 0;
+            for (int y = 0; y < m_spriteSize.y; ++y) {
+                const auto *pixels = image.getPixelsPtr() + 4ull * ((row + y) * size.x + frame * m_spriteSize.x);
+                for (int x = 0; x < m_spriteSize.x; ++x) {
+                    if (pixels[4 * x + 3] < 220) { continue; }
+                    left = std::min(left, x);
+                    right = std::max(right, x + 1);
+                    top = std::min(top, y);
+                    bottom = std::max(bottom, y + 1);
+                }
+            }
+            if (right > left) {
+                edges[0].push_back(left);
+                edges[1].push_back(top);
+                edges[2].push_back(right);
+                edges[3].push_back(bottom);
+            }
+        }
+        detected[d] = !edges[0].empty();
+        if (!detected[d]) { continue; }
+        int med[4];
+        for (int i = 0; i < 4; ++i) {
+            auto &e = edges[i];
+            std::sort(e.begin(), e.end());
+            med[i] = (e[(e.size() - 1) / 2] + e[e.size() / 2]) / 2;
+        }
+        boxes[d] = {med[0], med[1], med[2] - med[0], med[3] - med[1]};
+    }
+    SetSpriteDir(Direction::Right);
+    return true;
+}
+
+bool SpriteSheet::SaveCrouchBoxes(const CrouchBoxes &boxes) {
+    const std::filesystem::path path(Utils::GetWorkingDirectory() + m_sourceFile);
+    std::ifstream input(path, std::ios::binary);
+    if (!input) { return false; }
+    std::string original{std::istreambuf_iterator<char>(input), {}};
+    if (input.bad() || original.empty()) { return false; }
+    input.close();
+    const char *newline = original.find("\r\n") == std::string::npos ? "\n" : "\r\n";
+    std::istringstream lines(original);
+    std::string content, line;
+    while (std::getline(lines, line)) {
+        std::istringstream tokens(line);
+        std::string tag;
+        if (tokens >> tag && tag == "CrouchBounds") { continue; }
+        content += line;
+        if (!lines.eof()) { content += '\n'; }
+    }
+    if (!content.empty() && content.back() != '\n') { content += newline; }
+    std::ostringstream output;
+    output << content;
+    for (int d = 0; d < 8; ++d) {
+        const auto &r = boxes[d];
+        if (r.width > 0 && r.height > 0) {
+            output << "CrouchBounds " << d << ' ' << r.left << ' ' << r.top << ' ' << r.width << ' ' << r.height <<
+                    newline;
+        }
+    }
+    const auto temporary = path.string() + ".saving";
+    std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
+    if (!file) { return false; }
+    file << output.str();
+    file.close();
+    std::error_code error;
+    if (file) { std::filesystem::rename(temporary, path, error); }
+    if (!file || error) {
+        std::filesystem::remove(temporary, error);
+        return false;
+    }
+    *m_boxes = boxes;
+    return true;
 }
 
 std::array<sf::FloatRect, 2> SpriteSheet::OpenDoorPosts(sf::Vector2f worldPosition) const {
-	sf::Transformable pose = m_sprite;
-	pose.setPosition(worldPosition);
-	auto posts = m_localDoorPosts;
-	for (auto& rect : posts) { rect = pose.getTransform().transformRect(rect); }
-	return posts;
+    sf::Transformable pose = m_sprite;
+    pose.setPosition(worldPosition);
+    auto posts = m_localDoorPosts;
+    for (auto &rect: posts) { rect = pose.getTransform().transformRect(rect); }
+    return posts;
 }
 
 void SpriteSheet::ReleaseSheet() {
-	m_sprite = sf::Sprite{};
-	m_parts.clear();
-	for (const auto& mapping : m_actionsToAnimations) {
-		for (const auto& texture : mapping.second) { m_textureManager->ReleaseResource(texture); }
-	}
-	m_actionsToAnimations.clear();
-	if (m_texture != "") {
-		m_textureManager->ReleaseResource(m_texture);
-		m_texture.clear();
-	}
-	m_animationCurrent = nullptr;
-	while (m_animations.begin() != m_animations.end()) {
-		delete m_animations.begin()->second;
-		m_animations.erase(m_animations.begin());
-	}
+    m_sprite = sf::Sprite{};
+    m_parts.clear();
+    for (const auto &mapping: m_actionsToAnimations) {
+        for (const auto &texture: mapping.second) { m_textureManager->ReleaseResource(texture); }
+    }
+    m_actionsToAnimations.clear();
+    if (m_texture != "") {
+        m_textureManager->ReleaseResource(m_texture);
+        m_texture.clear();
+    }
+    m_animationCurrent = nullptr;
+    while (m_animations.begin() != m_animations.end()) {
+        delete m_animations.begin()->second;
+        m_animations.erase(m_animations.begin());
+    }
 }
-void SpriteSheet::SetSpriteSize(const sf::Vector2i& i_size) {
-	m_spriteSize = i_size;
-	
-	m_sprite.setOrigin(m_spriteSize.x / 2, m_spriteSize.y / 2);
+
+void SpriteSheet::SetSpriteSize(const sf::Vector2i &i_size) {
+    m_spriteSize = i_size;
+
+    m_sprite.setOrigin(m_spriteSize.x / 2, m_spriteSize.y / 2);
 }
+
 sf::Vector2i SpriteSheet::GetSpriteSize() {
-	return m_spriteSize;
+    return m_spriteSize;
 }
-void SpriteSheet::SetSpritePos(const sf::Vector2f& i_pos) {
-	m_sprite.setPosition(i_pos);
-}
-void SpriteSheet::SetSpriteDir(const Direction& i_dir) {
-	if (m_direction == i_dir) { return; }
 
-	m_direction = i_dir;
-
-	if (m_animationCurrent) {
-		m_animationCurrent->CropSprite();
-	}
+void SpriteSheet::SetSpritePos(const sf::Vector2f &i_pos) {
+    m_sprite.setPosition(i_pos);
 }
+
+void SpriteSheet::SetSpriteDir(const Direction &i_dir) {
+    if (m_direction == i_dir) { return; }
+
+    m_direction = i_dir;
+
+    if (m_animationCurrent) {
+        m_animationCurrent->CropSprite();
+    }
+}
+
 Direction SpriteSheet::GetSpriteDir() {
-	return m_direction;
+    return m_direction;
 }
 
-void SpriteSheet::CropSprite(const sf::IntRect& i_rect) { 
-	m_sprite.setTextureRect(i_rect);
+void SpriteSheet::CropSprite(const sf::IntRect &i_rect) {
+    m_sprite.setTextureRect(i_rect);
 }
 
-bool SpriteSheet::SetAnimation(const std::string& name, const bool& play, const bool& loop, const std::string& textureId) {
-	const auto clip = m_animations.find(name);
-	if (clip == m_animations.end()) { return false; }
+bool SpriteSheet::SetAnimation(const std::string &name, const bool &play, const bool &loop,
+                               const std::string &textureId) {
+    const auto clip = m_animations.find(name);
+    if (clip == m_animations.end()) { return false; }
 
-	const std::string& id = textureId.empty() ? m_texture : textureId;
-	sf::Texture* texture = m_textureManager->GetResource(id);
-	if (!texture) { return false; }
+    const std::string &id = textureId.empty() ? m_texture : textureId;
+    sf::Texture *texture = m_textureManager->GetResource(id);
+    if (!texture) { return false; }
 
-	if (m_animationCurrent == clip->second &&
-		m_sprite.getTexture() == texture) {
-		return false;
-		}
+    if (m_animationCurrent == clip->second &&
+        m_sprite.getTexture() == texture) {
+        return false;
+    }
 
-	if (m_animationCurrent) {
-		m_animationCurrent->Stop();
-	}
+    if (m_animationCurrent) {
+        m_animationCurrent->Stop();
+    }
 
-	m_sprite.setTexture(*texture);	
-	m_animationCurrent = clip->second;
-	m_animationCurrent->SetLooping(loop);
-	m_animationCurrent->Reset();  // Applies frame zero to the new texture.
-	if (play) { m_animationCurrent->Play(); }
-	return true;
-}
-bool SpriteSheet::SetStateAnimation(EntityState state,const std::string& clip,
-									bool play, bool loop ,std::size_t variant) {
-	// Older sheets use one default texture for all clips.
-	if (m_actionsToAnimations.empty()) {
-		return SetAnimation(clip, play, loop);
-	}
-	const auto entry = m_actionsToAnimations.find(state);
-	if (entry == m_actionsToAnimations.end() ||
-		variant >= entry->second.size()) {
-		return false;
-	}
-	return SetAnimation(clip, play, loop, entry->second[variant]);
+    m_sprite.setTexture(*texture);
+    m_animationCurrent = clip->second;
+    m_animationCurrent->SetLooping(loop);
+    m_animationCurrent->Reset(); // Applies frame zero to the new texture.
+    if (play) { m_animationCurrent->Play(); }
+    return true;
 }
 
-void SpriteSheet::Update(const sf::Time& i_dT) {
-	if (m_animationCurrent) {
-		m_animationCurrent->Update(i_dT);
-	}
+bool SpriteSheet::SetStateAnimation(EntityState state, const std::string &clip,
+                                    bool play, bool loop, std::size_t variant) {
+    // Older sheets use one default texture for all clips.
+    if (m_actionsToAnimations.empty()) {
+        return SetAnimation(clip, play, loop);
+    }
+    const auto entry = m_actionsToAnimations.find(state);
+    if (entry == m_actionsToAnimations.end() ||
+        variant >= entry->second.size()) {
+        return false;
+    }
+    return SetAnimation(clip, play, loop, entry->second[variant]);
 }
 
-void SpriteSheet::Draw(sf::RenderTarget* i_wind) {
-	i_wind->draw(m_sprite);
+void SpriteSheet::Update(const sf::Time &i_dT) {
+    if (m_animationCurrent) {
+        m_animationCurrent->Update(i_dT);
+    }
 }
 
-void SpriteSheet::DrawOnLayer(sf::RenderTarget& i_wind,
-		unsigned int i_entityLayer, unsigned int i_drawingLayer,bool useParts) {
+void SpriteSheet::Draw(sf::RenderTarget *i_wind) {
+    i_wind->draw(m_sprite);
+}
 
-	if (!useParts || m_parts.empty()) {
-		if (i_entityLayer == i_drawingLayer) {
-			i_wind.draw(m_sprite);
-		}
-		return;
-	}
-	const sf::IntRect frame = m_sprite.getTextureRect();
-	for (const SpritePart& part : m_parts) {
-		const long long partLayer = static_cast<long long>(i_entityLayer) + part.layerOffset;
-		if (partLayer != static_cast<long long>(i_drawingLayer)) {
-			continue;
-		}
-		const sf::IntRect& region = part.rectangle;
-		sf::Sprite piece = m_sprite;
-		piece.setTextureRect(sf::IntRect(
-			frame.left + region.left,
-			frame.top + region.top,
-			region.width,
-			region.height
-			));
-		piece.setOrigin(m_sprite.getOrigin().x - region.left,
-			m_sprite.getOrigin().y - region.top);
-		i_wind.draw(piece);
-
-	}
+void SpriteSheet::DrawOnLayer(sf::RenderTarget &i_wind,
+                              unsigned int i_entityLayer, unsigned int i_drawingLayer, bool useParts) {
+    if (!useParts || m_parts.empty()) {
+        if (i_entityLayer == i_drawingLayer) {
+            i_wind.draw(m_sprite);
+        }
+        return;
+    }
+    const sf::IntRect frame = m_sprite.getTextureRect();
+    for (const SpritePart &part: m_parts) {
+        const long long partLayer = static_cast<long long>(i_entityLayer) + part.layerOffset;
+        if (partLayer != static_cast<long long>(i_drawingLayer)) {
+            continue;
+        }
+        const sf::IntRect &region = part.rectangle;
+        sf::Sprite piece = m_sprite;
+        piece.setTextureRect(sf::IntRect(
+            frame.left + region.left,
+            frame.top + region.top,
+            region.width,
+            region.height
+        ));
+        piece.setOrigin(m_sprite.getOrigin().x - region.left,
+                        m_sprite.getOrigin().y - region.top);
+        i_wind.draw(piece);
+    }
 }
 
 
-
-Anim_Base* SpriteSheet::GetCurrentAnim() {
-	return m_animationCurrent;
+Anim_Base *SpriteSheet::GetCurrentAnim() {
+    return m_animationCurrent;
 }
 
-sf::Sprite* SpriteSheet::GetSprite() { return &m_sprite; }
+sf::Sprite *SpriteSheet::GetSprite() { return &m_sprite; }

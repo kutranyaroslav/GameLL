@@ -14,6 +14,7 @@
 #include <cstdint>
 
 using RecepyId = std::int32_t;
+
 struct CraftRecepy {
     std::string m_item1;
     std::string m_item2;
@@ -21,29 +22,34 @@ struct CraftRecepy {
 };
 
 
-using RecepyContainer = std::unordered_map<RecepyId, CraftRecepy*>;
+using RecepyContainer = std::unordered_map<RecepyId, CraftRecepy *>;
 
 class CraftManager {
 public:
-    CraftManager(ItemManager* i_itemManager);
+    CraftManager(ItemManager *i_itemManager);
+
     ~CraftManager();
-    void LoadRecepies(const std::string& i_path);
-    int AddRecepy(const std::string& item1, const std::string& item2,
-        const std::string& itemOutcome);
+
+    void LoadRecepies(const std::string &i_path);
+
+    int AddRecepy(const std::string &item1, const std::string &item2,
+                  const std::string &itemOutcome);
+
     void Purge();
-    bool RemoveRecepy(const std::string& i_name);
+
+    bool RemoveRecepy(const std::string &i_name);
 
     RecepyId GetRecepyId(const std::string &item1, const std::string &item2);
-    std::string GetRecepyOutcome(const std::string& i_item1, const std::string& i_item2) const;
 
-    RecepyId GetIdByStringId(const std::string& i_stringId) const;
+    std::string GetRecepyOutcome(const std::string &i_item1, const std::string &i_item2) const;
+
+    RecepyId GetIdByStringId(const std::string &i_stringId) const;
 
 private:
     RecepyContainer m_recepies;
     std::unordered_map<std::string, RecepyId> m_stringToId;
-    ItemManager* m_itemManager;
+    ItemManager *m_itemManager;
     int m_idCounter = 0;
-
 };
 
 

@@ -6,14 +6,18 @@
 #define GAMELL_C_TYPE_H
 #include "C_Base.h"
 
-enum class EntityType{Player = 0, NPC, Item, Door};
+enum class EntityType { Player = 0, NPC, Item, Door };
 
-class C_Type: public C_Base {
+class C_Type : public C_Base {
 public:
     C_Type();
-    void ReadIn(std::stringstream& i_stream) override;
-    EntityType& GetType();
-    void SetType(const EntityType& i_type);
+
+    void ReadIn(std::stringstream &i_stream) override;
+
+    EntityType &GetType();
+
+    void SetType(const EntityType &i_type);
+
 private:
     EntityType m_type;
 };

@@ -2,10 +2,11 @@
 #include "Utilitites.h"
 #include <cmath>
 
-GUI_CameraFeed::GUI_CameraFeed(const std::string& name, GUI_Interface* owner)
-    : GUI_Element(name, GUI_ElementType::CameraFeed, owner) {}
+GUI_CameraFeed::GUI_CameraFeed(const std::string &name, GUI_Interface *owner)
+    : GUI_Element(name, GUI_ElementType::CameraFeed, owner) {
+}
 
-void GUI_CameraFeed::ReadIn(std::stringstream& input) {
+void GUI_CameraFeed::ReadIn(std::stringstream &input) {
     std::string asset;
     input >> asset;
     const std::string path = Utils::GetWorkingDirectory() + asset;
@@ -35,7 +36,7 @@ bool GUI_CameraFeed::ShowFrame(std::size_t frame) {
     m_bytes.resize(static_cast<std::size_t>(bytes));
     m_clip.clear();
     m_clip.seekg(m_offsets[frame]);
-    if (!m_clip.read(reinterpret_cast<char*>(m_bytes.data()), bytes)) { return false; }
+    if (!m_clip.read(reinterpret_cast<char *>(m_bytes.data()), bytes)) { return false; }
     sf::Image image;
     if (!image.loadFromMemory(m_bytes.data(), m_bytes.size())) { return false; }
     if (m_texture.getSize() != image.getSize()) {
@@ -64,7 +65,7 @@ void GUI_CameraFeed::Update(float seconds) {
     if (frame != m_frame && !ShowFrame(frame)) { m_fps = 0; }
 }
 
-void GUI_CameraFeed::DrawOverlay(sf::RenderTarget* target) {
+void GUI_CameraFeed::DrawOverlay(sf::RenderTarget *target) {
     if (!GetActive() || !m_sprite.getTexture()) { return; }
     const auto pixels = m_texture.getSize();
     m_sprite.setPosition(GetGlobalPosition());

@@ -10,7 +10,7 @@ ItemManager::ItemManager() {
 }
 
 // row format: id "Name" icon maxStack category keyItem(0/1) useAmount ["Description"] [slotWidth]
-void ItemManager::LoadItems(const std::string& i_file) {
+void ItemManager::LoadItems(const std::string &i_file) {
     std::string path = Utils::GetWorkingDirectory() + "nav//" + i_file;
     std::ifstream in(path);
     if (!in.is_open()) {
@@ -31,20 +31,20 @@ void ItemManager::LoadItems(const std::string& i_file) {
         if (def.m_stringID.empty()) { continue; }
         Utils::ReadQuotedString(ss, def.m_name);
         ss >> def.m_icon >> def.m_maxStack >> categoryStr >> keyItemFlag >> def.m_useAmount;
-		ss >> std::ws;
-		if (ss.peek() == '"') {
-			Utils::ReadQuotedString(ss, def.m_description);
-			ss >> std::ws;
-		}
-		if (!ss.eof()) { ss >> def.m_slotWidth; }
-		if (def.m_slotWidth < 1) { def.m_slotWidth = 1; }
-		if (def.m_slotWidth > 2) { def.m_slotWidth = 2; }
+        ss >> std::ws;
+        if (ss.peek() == '"') {
+            Utils::ReadQuotedString(ss, def.m_description);
+            ss >> std::ws;
+        }
+        if (!ss.eof()) { ss >> def.m_slotWidth; }
+        if (def.m_slotWidth < 1) { def.m_slotWidth = 1; }
+        if (def.m_slotWidth > 2) { def.m_slotWidth = 2; }
         def.m_category = Items::ItemCategoryFromString(categoryStr);
         if (def.m_category == Items::ItemCategory::Note) {
             ss >> def.m_textId;
-        }else if (def.m_category == Items::ItemCategory::AidKit) {
+        } else if (def.m_category == Items::ItemCategory::AidKit) {
             ss >> def.m_quantity;
-        }else if (def.m_category == Items::ItemCategory::Weapon) {
+        } else if (def.m_category == Items::ItemCategory::Weapon) {
             ss >> def.m_quantity >> def.m_maxAmo >> def.m_damage;
         }
         def.m_keyItem = (keyItemFlag != 0);
@@ -55,16 +55,16 @@ void ItemManager::LoadItems(const std::string& i_file) {
     }
 }
 
-const Items::ItemDef* ItemManager::GetItemDef(Items::ItemId i_id) const {
+const Items::ItemDef *ItemManager::GetItemDef(Items::ItemId i_id) const {
     if (i_id == Items::INVALID_ITEM_ID || i_id > m_items.size()) { return nullptr; }
     return &m_items[i_id - 1];
 }
 
-const Items::ItemDef* ItemManager::GetItemDef(const std::string& i_stringId) const {
+const Items::ItemDef *ItemManager::GetItemDef(const std::string &i_stringId) const {
     return GetItemDef(GetIdByStringId(i_stringId));
 }
 
-Items::ItemId ItemManager::GetIdByStringId(const std::string& i_stringId) const {
+Items::ItemId ItemManager::GetIdByStringId(const std::string &i_stringId) const {
     auto itr = m_stringToId.find(i_stringId);
     return itr != m_stringToId.end() ? itr->second : Items::INVALID_ITEM_ID;
 }

@@ -8,19 +8,37 @@
 // of the interface's cached backdrop and button textures.
 class GUI_CameraFeed : public GUI_Element {
 public:
-    GUI_CameraFeed(const std::string& name, GUI_Interface* owner);
-    void ReadIn(std::stringstream& input) override;
+    GUI_CameraFeed(const std::string &name, GUI_Interface *owner);
+
+    void ReadIn(std::stringstream &input) override;
+
     void Update(float seconds) override;
-    void DrawOverlay(sf::RenderTarget* target) override;
+
+    void DrawOverlay(sf::RenderTarget *target) override;
+
     void Restart();
-    void Draw(sf::RenderTarget*) override {}
-    void OnClick(const sf::Vector2f&) override {}
-    void OnRelease() override {}
-    void OnHover(const sf::Vector2f&) override {}
-    void OnLeave() override {}
-    void CallbackSetup() override {}
+
+    void Draw(sf::RenderTarget *) override {
+    }
+
+    void OnClick(const sf::Vector2f &) override {
+    }
+
+    void OnRelease() override {
+    }
+
+    void OnHover(const sf::Vector2f &) override {
+    }
+
+    void OnLeave() override {
+    }
+
+    void CallbackSetup() override {
+    }
+
 private:
     bool ShowFrame(std::size_t frame);
+
     std::ifstream m_clip;
     std::vector<std::streamoff> m_offsets;
     std::vector<sf::Uint8> m_bytes;

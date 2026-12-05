@@ -7,10 +7,11 @@
 #include "Anim_Directional.h"
 #include "Directions.h"
 
-class Anim_DirectionRows: public Anim_Directional {
+class Anim_DirectionRows : public Anim_Directional {
 public:
     void ReadIn(std::stringstream &i_stream) override;
-    void CropSprite()override;
+
+    void CropSprite() override;
 };
 
 

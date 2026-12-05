@@ -7,22 +7,37 @@ class GUI_MenuOption;
 
 class State_MainMenu : public BaseState {
 public:
-    explicit State_MainMenu(StateManager* manager);
+    explicit State_MainMenu(StateManager *manager);
+
     void onCreate() override;
+
     void onDestroy() override;
+
     void Activate() override;
-    void Deactivate() override {}
-    void Draw() override {}
-    void Update(const sf::Time& elapsed) override;
-    void OnResize(const sf::Vector2u& size) override;
+
+    void Deactivate() override {
+    }
+
+    void Draw() override {
+    }
+
+    void Update(const sf::Time &elapsed) override;
+
+    void OnResize(const sf::Vector2u &size) override;
+
 private:
-    void React(EventDetails* event);
+    void React(EventDetails *event);
+
     void SetPage(bool settings);
+
     void Select(int index);
+
     void RunSelection(int index);
+
     void RefreshSettings();
-    GUI_Interface* m_menu = nullptr;
-    std::array<GUI_MenuOption*, 8> m_options{};
+
+    GUI_Interface *m_menu = nullptr;
+    std::array<GUI_MenuOption *, 8> m_options{};
     sf::Vector2i m_mouse;
     int m_selected = -1;
     int m_pending = -1;

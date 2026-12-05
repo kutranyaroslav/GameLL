@@ -6,10 +6,13 @@
 #define GAMELL_C_NPC_H
 #include "C_Base.h"
 
-class C_NPC: public C_Base {
+class C_NPC : public C_Base {
 public:
-    C_NPC():C_Base(Component::NPC){}
+    C_NPC() : C_Base(Component::NPC) {
+    }
+
     void ReadIn(std::stringstream &i_stream) override;
+
 private:
 };
 

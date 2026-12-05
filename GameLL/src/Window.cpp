@@ -1,233 +1,233 @@
 #include "Window.h"
-#include "GUI_Manager.h"	
+#include "GUI_Manager.h"
+
 namespace {
-	sf::FloatRect GetLetterboxViewport(const sf::View& i_view, const sf::Vector2u& i_windowSize) {
-		float windowRatio = i_windowSize.x / (float)i_windowSize.y;
-		float viewRatio = i_view.getSize().x / (float)i_view.getSize().y;
-		float sizeX = 1.f, sizeY = 1.f, posX = 0.f, posY = 0.f;
-		if (windowRatio > viewRatio) {
-			sizeX = viewRatio / windowRatio;
-			posX = (1.f - sizeX) / 2.f;
-		}
-		else {
-			sizeY = windowRatio / viewRatio;
-			posY = (1.f - sizeY) / 2.f;
-		}
-		return sf::FloatRect(posX, posY, sizeX, sizeY);
-	}
-}
-Window::Window()
-{
-	Setup("Window", sf::Vector2u(1920, 1080));
-	
+    sf::FloatRect GetLetterboxViewport(const sf::View &i_view, const sf::Vector2u &i_windowSize) {
+        float windowRatio = i_windowSize.x / (float) i_windowSize.y;
+        float viewRatio = i_view.getSize().x / (float) i_view.getSize().y;
+        float sizeX = 1.f, sizeY = 1.f, posX = 0.f, posY = 0.f;
+        if (windowRatio > viewRatio) {
+            sizeX = viewRatio / windowRatio;
+            posX = (1.f - sizeX) / 2.f;
+        } else {
+            sizeY = windowRatio / viewRatio;
+            posY = (1.f - sizeY) / 2.f;
+        }
+        return sf::FloatRect(posX, posY, sizeX, sizeY);
+    }
 }
 
-Window::Window(const std::string& i_title, const sf::Vector2u& i_size) {
-	Setup(i_title, i_size);
+Window::Window() {
+    Setup("Window", sf::Vector2u(1920, 1080));
+}
+
+Window::Window(const std::string &i_title, const sf::Vector2u &i_size) {
+    Setup(i_title, i_size);
 }
 
 Window::~Window() { Destroy(); }
 
-sf::FloatRect Window::GetSceneViewSpace()
-{
-	sf::Vector2f viewCenter = m_sceneTexture.getView().getCenter();
-	sf::Vector2f viewSize = m_sceneTexture.getView().getSize();
-	sf::Vector2f viewSizeHalf(viewSize.x / 2, viewSize.y / 2);
-	sf::FloatRect viewSpace(viewCenter - viewSizeHalf, viewSize);
-	return viewSpace;
+sf::FloatRect Window::GetSceneViewSpace() {
+    sf::Vector2f viewCenter = m_sceneTexture.getView().getCenter();
+    sf::Vector2f viewSize = m_sceneTexture.getView().getSize();
+    sf::Vector2f viewSizeHalf(viewSize.x / 2, viewSize.y / 2);
+    sf::FloatRect viewSpace(viewCenter - viewSizeHalf, viewSize);
+    return viewSpace;
 }
 
-void Window::Setup(const std::string& i_title, const sf::Vector2u& i_size) {
-	m_windowTitle = i_title;
-	m_windowedSize = i_size;   // remember the *preferred windowed* size separately
-	m_windowSize = i_size;     // current/live size — kept in sync from here on
-	m_isDone = false;
-	m_isFullScreen = false;
-	m_isFocused = true;
-	m_eventManager.AddCallback(StateType(0), "Fullscreen_toggle", &Window::ToggleFullScreen, this);
-	m_eventManager.AddCallback(StateType(0), "Window_close", &Window::Close, this);
-	Create();
+void Window::Setup(const std::string &i_title, const sf::Vector2u &i_size) {
+    m_windowTitle = i_title;
+    m_windowedSize = i_size; // remember the *preferred windowed* size separately
+    m_windowSize = i_size; // current/live size — kept in sync from here on
+    m_isDone = false;
+    m_isFullScreen = false;
+    m_isFocused = true;
+    m_eventManager.AddCallback(StateType(0), "Fullscreen_toggle", &Window::ToggleFullScreen, this);
+    m_eventManager.AddCallback(StateType(0), "Window_close", &Window::Close, this);
+    Create();
 }
+
 void Window::Create() {
-	auto style = (m_isFullScreen ? sf::Style::Fullscreen : sf::Style::Default);
-	sf::VideoMode mode = m_isFullScreen ? sf::VideoMode::getDesktopMode() :
-		sf::VideoMode(m_windowedSize.x, m_windowedSize.y, 32);
-	m_window.create(mode, m_windowTitle, style);
+    auto style = (m_isFullScreen ? sf::Style::Fullscreen : sf::Style::Default);
+    sf::VideoMode mode = m_isFullScreen
+                             ? sf::VideoMode::getDesktopMode()
+                             : sf::VideoMode(m_windowedSize.x, m_windowedSize.y, 32);
+    m_window.create(mode, m_windowTitle, style);
 
-	LoadShaders();
-	OnResize(m_window.getSize());
+    LoadShaders();
+    OnResize(m_window.getSize());
 }
 
 void Window::LoadShaders() {
-	if (!m_context || !m_context->m_shaderManager) { return; }
-	if (m_context->m_shaderManager->RequireResource("composite")) {
-		m_compositeShader = m_context->m_shaderManager->GetResource("composite");
-	}
-	m_postProcessor.LoadShaders(m_context->m_shaderManager);
+    if (!m_context || !m_context->m_shaderManager) { return; }
+    if (m_context->m_shaderManager->RequireResource("composite")) {
+        m_compositeShader = m_context->m_shaderManager->GetResource("composite");
+    }
+    m_postProcessor.LoadShaders(m_context->m_shaderManager);
 }
-void Window::OnResize(const sf::Vector2u& i_size)
-{
-	m_windowSize = i_size;
-	// Resize events arrive continuously while the window is dragged and
-	// create() reallocates the GPU target every time, so only do it when the
-	// size actually changed.
-	if (i_size.x > 0 && i_size.y > 0 &&
-		(m_sceneTexture.getSize().x != i_size.x || m_sceneTexture.getSize().y != i_size.y)) {
-		if (m_sceneTexture.create(i_size.x, i_size.y)) {
-			// the art is pixel art: never interpolate when the scene is blitted
-			m_sceneTexture.setSmooth(false);
-		}
-		// The light map is smoothed: it is a soft gradient, not art.
-		if (m_lightmapTexture.create(i_size.x, i_size.y)) {
-			m_lightmapTexture.setSmooth(true);
-		}
-	}
-	m_postProcessor.OnResize(i_size.x, i_size.y); // NEW — та же точка, что и у m_sceneTexture
-	m_uiView.reset(sf::FloatRect(0, 0, (float)i_size.x, (float)i_size.y));
-	//logic of all interfaces scaling 
+
+void Window::OnResize(const sf::Vector2u &i_size) {
+    m_windowSize = i_size;
+    // Resize events arrive continuously while the window is dragged and
+    // create() reallocates the GPU target every time, so only do it when the
+    // size actually changed.
+    if (i_size.x > 0 && i_size.y > 0 &&
+        (m_sceneTexture.getSize().x != i_size.x || m_sceneTexture.getSize().y != i_size.y)) {
+        if (m_sceneTexture.create(i_size.x, i_size.y)) {
+            // the art is pixel art: never interpolate when the scene is blitted
+            m_sceneTexture.setSmooth(false);
+        }
+        // The light map is smoothed: it is a soft gradient, not art.
+        if (m_lightmapTexture.create(i_size.x, i_size.y)) {
+            m_lightmapTexture.setSmooth(true);
+        }
+    }
+    m_postProcessor.OnResize(i_size.x, i_size.y); // NEW — та же точка, что и у m_sceneTexture
+    m_uiView.reset(sf::FloatRect(0, 0, (float) i_size.x, (float) i_size.y));
+    //logic of all interfaces scaling 
 
 
-	if (m_context && m_context->m_guiManager) {
-		m_context->m_guiManager->OnResize(i_size);
-	}
-	// After the GUI, never before: state layout code reads the already-rescaled
-	// element sizes and positions.
-	if (m_context && m_context->m_stateManager) {
-		m_context->m_stateManager->OnResize(i_size);
-	}
-	m_gameView.setViewport(GetLetterboxViewport(m_gameView, i_size));
+    if (m_context && m_context->m_guiManager) {
+        m_context->m_guiManager->OnResize(i_size);
+    }
+    // After the GUI, never before: state layout code reads the already-rescaled
+    // element sizes and positions.
+    if (m_context && m_context->m_stateManager) {
+        m_context->m_stateManager->OnResize(i_size);
+    }
+    m_gameView.setViewport(GetLetterboxViewport(m_gameView, i_size));
 }
+
 void Window::Destroy() {
-	m_window.close();
-}
-void Window::Update() {
-	sf::Event event;
-	while (m_window.pollEvent(event)) {
-		if (event.type == sf::Event::LostFocus) {
-			m_isFocused = false;
-		}
-		else if (event.type == sf::Event::GainedFocus) {
-			m_isFocused = true;
-			m_eventManager.setFocus(m_isFocused);
-		}
-		else if (event.type == sf::Event::Resized) {
-			OnResize({ event.size.width, event.size.height });
-		}
- 		m_eventManager.HandleEvent(event);
-		
-	}
-	m_eventManager.Update();
+    m_window.close();
 }
 
-sf::RenderWindow* Window::GetRenderWindow() {
-	return &m_window;
+void Window::Update() {
+    sf::Event event;
+    while (m_window.pollEvent(event)) {
+        if (event.type == sf::Event::LostFocus) {
+            m_isFocused = false;
+        } else if (event.type == sf::Event::GainedFocus) {
+            m_isFocused = true;
+            m_eventManager.setFocus(m_isFocused);
+        } else if (event.type == sf::Event::Resized) {
+            OnResize({event.size.width, event.size.height});
+        }
+        m_eventManager.HandleEvent(event);
+    }
+    m_eventManager.Update();
 }
-void Window::ToggleFullScreen(EventDetails* i_details) {
-	m_isFullScreen = !m_isFullScreen;
-	Destroy();
-	Create();
+
+sf::RenderWindow *Window::GetRenderWindow() {
+    return &m_window;
 }
-void Window::BeginDraw() { 
-	m_window.clear(sf::Color::Black);
-	m_sceneTexture.clear(sf::Color::Black);
-	// White, not the ambient colour: a state that never builds a light map
-	// leaves the scene at full brightness instead of pitch black.
-	m_lightmapTexture.clear(sf::Color::White);
+
+void Window::ToggleFullScreen(EventDetails *i_details) {
+    m_isFullScreen = !m_isFullScreen;
+    Destroy();
+    Create();
 }
+
+void Window::BeginDraw() {
+    m_window.clear(sf::Color::Black);
+    m_sceneTexture.clear(sf::Color::Black);
+    // White, not the ambient colour: a state that never builds a light map
+    // leaves the scene at full brightness instead of pitch black.
+    m_lightmapTexture.clear(sf::Color::White);
+}
+
 void Window::EndDraw() { m_window.display(); }
 // Multiplies the light map into the scene in place. No shader: the map already
 // carries the ambient level, so a multiply blend darkens everything the lights
 // did not reach, and it still works on a driver with no GLSL at all.
 void Window::ApplyLightmap() {
-	if (!m_lightingEnabled) { return; }
-	if (m_lightmapTexture.getSize() != m_sceneTexture.getSize()) { return; }
-	m_lightmapTexture.display();
-	m_sceneTexture.setView(m_sceneTexture.getDefaultView());
-	m_sceneTexture.draw(sf::Sprite(m_lightmapTexture.getTexture()), sf::BlendMultiply);
-	m_sceneTexture.display();
+    if (!m_lightingEnabled) { return; }
+    if (m_lightmapTexture.getSize() != m_sceneTexture.getSize()) { return; }
+    m_lightmapTexture.display();
+    m_sceneTexture.setView(m_sceneTexture.getDefaultView());
+    m_sceneTexture.draw(sf::Sprite(m_lightmapTexture.getTexture()), sf::BlendMultiply);
+    m_sceneTexture.display();
 }
 
-void Window::DisplayScene()
-{
-	m_sceneTexture.display();
-	ApplyLightmap();
-	// After the light map, so the bright pass sees the lit image: a lit
-	// surface glows, one left in the dark does not.
-	m_postProcessor.ApplyBloom(m_sceneTexture, m_bloomThreshold, m_bloomIntensity);
-	sf::Sprite full(m_sceneTexture.getTexture());
-	// Not getDefaultView(): SFML keeps that at the size the window was
-	// created with, so after a resize the scene was drawn at the wrong scale
-	// and left the rest of the window uncovered. At a 984x611 client on a
-	// window created at 1920x1080 it reached about half of each axis.
-	// m_uiView is reset to the live window size on every resize, which is
-	// what a full screen pass needs.
-	m_window.setView(m_uiView);
+void Window::DisplayScene() {
+    m_sceneTexture.display();
+    ApplyLightmap();
+    // After the light map, so the bright pass sees the lit image: a lit
+    // surface glows, one left in the dark does not.
+    m_postProcessor.ApplyBloom(m_sceneTexture, m_bloomThreshold, m_bloomIntensity);
+    sf::Sprite full(m_sceneTexture.getTexture());
+    // Not getDefaultView(): SFML keeps that at the size the window was
+    // created with, so after a resize the scene was drawn at the wrong scale
+    // and left the rest of the window uncovered. At a 984x611 client on a
+    // window created at 1920x1080 it reached about half of each axis.
+    // m_uiView is reset to the live window size on every resize, which is
+    // what a full screen pass needs.
+    m_window.setView(m_uiView);
 
-	if (m_compositeShader) {
-		m_compositeShader->setUniform("texture", sf::Shader::CurrentTexture);
-		m_compositeShader->setUniform("resolution", sf::Glsl::Vec2((float)m_windowSize.x, (float)m_windowSize.y));
-		m_compositeShader->setUniform("time", m_fxClock.getElapsedTime().asSeconds());
-		m_compositeShader->setUniform("vignetteStrength", m_vignetteStrength);
-		m_compositeShader->setUniform("grainStrength", m_grainStrength);
-		m_compositeShader->setUniform("aberrationStrength", m_aberrationStrength);
-		m_compositeShader->setUniform("scanlineStrength", m_scanlineStrength);
-		m_compositeShader->setUniform("lift", m_lift);
-		m_compositeShader->setUniform("gamma", m_gamma);
-		m_compositeShader->	setUniform("gain", m_gain);
-		m_window.draw(full, m_compositeShader);
-	}
-	else {
-		m_window.draw(full);
-	}
+    if (m_compositeShader) {
+        m_compositeShader->setUniform("texture", sf::Shader::CurrentTexture);
+        m_compositeShader->setUniform("resolution", sf::Glsl::Vec2((float) m_windowSize.x, (float) m_windowSize.y));
+        m_compositeShader->setUniform("time", m_fxClock.getElapsedTime().asSeconds());
+        m_compositeShader->setUniform("vignetteStrength", m_vignetteStrength);
+        m_compositeShader->setUniform("grainStrength", m_grainStrength);
+        m_compositeShader->setUniform("aberrationStrength", m_aberrationStrength);
+        m_compositeShader->setUniform("scanlineStrength", m_scanlineStrength);
+        m_compositeShader->setUniform("lift", m_lift);
+        m_compositeShader->setUniform("gamma", m_gamma);
+        m_compositeShader->setUniform("gain", m_gain);
+        m_window.draw(full, m_compositeShader);
+    } else {
+        m_window.draw(full);
+    }
 }
+
 bool Window::IsDone() { return m_isDone; }
 bool Window::IsFullScreen() { return m_isFullScreen; }
 sf::Vector2u Window::GetWindowSize() { return m_windowSize; }
-Textbox* Window::GetTextbox() { return &m_textbox; }
+Textbox *Window::GetTextbox() { return &m_textbox; }
 
-void Window::Draw(sf::Drawable& i_drawable) {
-	m_window.draw(i_drawable);
+void Window::Draw(sf::Drawable &i_drawable) {
+    m_window.draw(i_drawable);
 }
 
-void Window::Close(EventDetails* i_details) {
-	m_isDone = true;
+void Window::Close(EventDetails *i_details) {
+    m_isDone = true;
 }
 
-EventManager* Window::GetEventManager() {
-	return &m_eventManager;
+EventManager *Window::GetEventManager() {
+    return &m_eventManager;
 }
+
 sf::FloatRect Window::GetViewSpace() {
-	sf::Vector2f viewCenter = m_window.getView().getCenter();
-	sf::Vector2f viewSize = m_window.getView().getSize();
-	sf::Vector2f viewSizeHalf(viewSize.x / 2, viewSize.y / 2);
-	sf::FloatRect viewSpace(viewCenter - viewSizeHalf, viewSize);
-	return viewSpace;
+    sf::Vector2f viewCenter = m_window.getView().getCenter();
+    sf::Vector2f viewSize = m_window.getView().getSize();
+    sf::Vector2f viewSizeHalf(viewSize.x / 2, viewSize.y / 2);
+    sf::FloatRect viewSpace(viewCenter - viewSizeHalf, viewSize);
+    return viewSpace;
 }
+
 sf::FloatRect Window::GetGameViewSpace() {
-	sf::Vector2f viewCenter = m_gameView.getCenter();
-	sf::Vector2f viewSize = m_gameView.getSize();
-	return sf::FloatRect(viewCenter - viewSize / 2.f, viewSize);
+    sf::Vector2f viewCenter = m_gameView.getCenter();
+    sf::Vector2f viewSize = m_gameView.getSize();
+    return sf::FloatRect(viewCenter - viewSize / 2.f, viewSize);
 }
 
-sf::Vector2u& Window::GetWindowedSize()
-{
-	return m_windowedSize;
+sf::Vector2u &Window::GetWindowedSize() {
+    return m_windowedSize;
 }
 
-void Window::SetGameViewSize(const sf::Vector2f& i_size)
-{
-	m_gameView.setSize(i_size);
-	OnResize(m_windowSize);
+void Window::SetGameViewSize(const sf::Vector2f &i_size) {
+    m_gameView.setSize(i_size);
+    OnResize(m_windowSize);
 }
 
-void Window::SetSharedContext(SharedContext* i_context)
-{
-	m_context= i_context;
-	LoadShaders();
+void Window::SetSharedContext(SharedContext *i_context) {
+    m_context = i_context;
+    LoadShaders();
 }
 
-SharedContext* Window::GetSharedContext() {
-	return m_context;
+SharedContext *Window::GetSharedContext() {
+    return m_context;
 }
 
-bool Window::IsFocused()  { return m_isFocused; }
+bool Window::IsFocused() { return m_isFocused; }
