@@ -72,6 +72,15 @@ void Window::ApplyFramePacing() {
     m_window.setFramerateLimit(m_verticalSync ? 0 : m_frameLimit);
 }
 
+void Window::DrawFlash() {
+    const sf::Color color = m_feedback.GetFlashColor();
+    if (color.a == 0) { return; }
+    sf::RectangleShape overlay(sf::Vector2f(static_cast<float>(m_windowSize.x), static_cast<float>(m_windowSize.y)));
+    overlay.setFillColor(color);
+    m_window.setView(m_uiView);
+    m_window.draw(overlay);
+}
+
 void Window::LoadShaders() {
     if (!m_context || !m_context->m_shaderManager) { return; }
     if (m_context->m_shaderManager->RequireResource("composite")) {
@@ -122,6 +131,9 @@ void Window::Update() {
     while (m_window.pollEvent(event)) {
         if (event.type == sf::Event::LostFocus) {
             m_isFocused = false;
+            // Keys are read with sf::Keyboard::isKeyPressed, which sees the whole
+            // keyboard: without this the player kept moving while typing elsewhere.
+            m_eventManager.setFocus(false);
         } else if (event.type == sf::Event::GainedFocus) {
             m_isFocused = true;
             m_eventManager.setFocus(m_isFocused);

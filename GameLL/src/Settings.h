@@ -10,6 +10,7 @@ struct Settings {
     int m_volume = 100;          // global volume, 0-100
     bool m_verticalSync = true;  // match the display refresh rate
     unsigned int m_frameLimit = 0; // frames per second cap when vertical sync is off; 0 = none
+    bool m_screenShake = true;   // camera shake on hits
 
     // The one instance the game uses.
     static Settings &Get();

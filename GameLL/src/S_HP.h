@@ -26,6 +26,9 @@ public:
 
     void ApplyLighting();
 
+    // Camera shake and a red flash when the player is hurt.
+    void PlayerHitFeedback(int i_damage);
+
 private:
     void HandleDamage(const int &i_damage, const EntityId &i_target);
 

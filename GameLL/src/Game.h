@@ -32,6 +32,7 @@ public :
     //   <state>:<frames>            switch to menu, game, paused, developement or examine
     //   press:<binding>:<frames>    fire a binding from binding_config.cfg once
     //   shot:<file.png>:<frames>    save a screenshot of the next frame
+    //   hurt:<damage>:<frames>      damage the player, as an enemy hit would
     // e.g. "game:120,press:Player_Moveright:60,press:Player_StopMoveright:10".
     // The window closes after the last step.
     // Returns false if the script cannot be parsed.
@@ -42,6 +43,7 @@ private:
         StateType m_state;          // used when m_binding is empty
         std::string m_binding;      // "press:<binding>:<frames>" fires this binding once
         std::string m_screenshot;   // "shot:<file.png>:<frames>" saves the next rendered frame
+        int m_damage = 0;           // "hurt:<damage>:<frames>" damages the player
         unsigned int m_frames;
     };
 
@@ -61,6 +63,7 @@ private:
     std::size_t m_smokeStep = 0;
     unsigned int m_smokeFrame = 0;
     bool m_smokeActive = false;
+    bool m_wasFocused = true;
 
     Window m_window;
     StateManager m_stateManager;

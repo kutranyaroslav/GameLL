@@ -187,6 +187,8 @@ void State_Game::UpdateCamera() {
                            * Sheet::Tile_Size) - (viewSpace.height / 2));
         context->m_wind->GetRenderWindow()->setView(*m_view);
     }
+    // After clamping, so a hit near a wall still shakes the camera.
+    m_view->move(context->m_wind->GetFeedback().GetShakeOffset());
 }
 
 void State_Game::Move(EventDetails *i_details) {

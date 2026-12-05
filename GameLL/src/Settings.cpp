@@ -42,6 +42,7 @@ bool Settings::Load() {
         if (key == "fullscreen") { m_fullscreen = value != 0; }
         else if (key == "volume") { m_volume = static_cast<int>(std::clamp(value, 0L, 100L)); }
         else if (key == "vsync") { m_verticalSync = value != 0; }
+        else if (key == "screen_shake") { m_screenShake = value != 0; }
         else if (key == "frame_limit") { m_frameLimit = static_cast<unsigned int>(std::clamp(value, 0L, 1000L)); }
     }
     return true;
@@ -57,6 +58,7 @@ bool Settings::Save() const {
     out << "fullscreen " << (m_fullscreen ? 1 : 0) << '\n'
         << "volume " << m_volume << '\n'
         << "vsync " << (m_verticalSync ? 1 : 0) << '\n'
-        << "frame_limit " << m_frameLimit << '\n';
+        << "frame_limit " << m_frameLimit << '\n'
+        << "screen_shake " << (m_screenShake ? 1 : 0) << '\n';
     return static_cast<bool>(out);
 }

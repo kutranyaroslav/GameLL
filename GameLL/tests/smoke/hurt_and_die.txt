@@ -1,0 +1,1 @@
+game:60,hurt:30:30,hurt:30:30,hurt:30:30,hurt:30:120,press:Player_Moveright:30,press:Key_R:30,press:Key_E:30,game:300,press:Key_Escape:30,menu:30

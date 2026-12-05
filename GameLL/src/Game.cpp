@@ -19,7 +19,7 @@ Game::Game() : m_window(),
     m_systemManager.SetEntityManager(&m_entityManager);
     m_context.m_wind = &m_window;
     m_context.m_eventManager = m_window.GetEventManager();
-    m_context.m_eventManager->setFocus(&m_context);
+    m_context.m_eventManager->SetContext(&m_context);
     m_context.m_textbox = m_window.GetTextbox();
     m_context.m_textureManager = &m_textureManager;
     m_context.m_stateManager = &m_stateManager;
@@ -53,6 +53,7 @@ void Game::ApplySettings() {
     m_window.SetFramePacing(settings.m_verticalSync, settings.m_frameLimit);
     if (settings.m_fullscreen != m_window.IsFullScreen()) { m_window.ToggleFullScreen(nullptr); }
     sf::Listener::setGlobalVolume(static_cast<float>(settings.m_volume));
+    m_window.GetFeedback().SetShakeEnabled(settings.m_screenShake);
 }
 
 Game::~Game() {
@@ -64,6 +65,13 @@ Game::~Game() {
 
 void Game::Update() {
     m_window.Update();
+    // Alt-tabbing away mid-game pauses it, as players expect.
+    const bool focused = m_window.IsFocused();
+    if (m_wasFocused && !focused && !m_smokeActive) {
+        BaseState *current = m_stateManager.GetCurrentState();
+        if (current && current->GetState() == StateType::Game) { m_stateManager.SwitchTo(StateType::Paused); }
+    }
+    m_wasFocused = focused;
     // A long frame (loading a map, dragging the window, a debugger pause) must not
     // move the simulation in one huge step: cap it, then advance in steps of at
     // most 1/60 s so movement and collision stay stable at any frame rate.
@@ -82,6 +90,7 @@ void Game::Update() {
         m_world.Update(step);
     }
     m_soundManager.Update(frame);
+    m_window.GetFeedback().Update(frame);
 }
 
 Window *Game::getWindow() {
@@ -94,7 +103,10 @@ void Game::Render() {
     const bool drawScene = m_stateManager.VisibleStatesDrawScene();
     m_window.BeginDraw(drawScene);
     m_stateManager.Draw();
-    if (drawScene) { m_window.DisplayScene(); }
+    if (drawScene) {
+        m_window.DisplayScene();
+        m_window.DrawFlash();
+    }
     // After the scene is finished, before the GUI: neither is post processed.
     m_stateManager.DrawOverlay();
     m_window.GetRenderWindow()->setView(*m_window.GetUIView());
@@ -134,10 +146,13 @@ bool Game::SetSmokeScript(const std::string &i_script) {
         std::stringstream fields(step);
         std::string field;
         while (std::getline(fields, field, ':')) { parts.push_back(field); }
-        SmokeStep parsed{StateType::MainMenu, "", "", 0};
+        SmokeStep parsed{StateType::MainMenu, "", "", 0, 0};
         try {
             if (parts.size() == 3 && parts[0] == "press") {
                 parsed.m_binding = parts[1];
+                parsed.m_frames = static_cast<unsigned int>(std::stoul(parts[2]));
+            } else if (parts.size() == 3 && parts[0] == "hurt") {
+                parsed.m_damage = std::stoi(parts[1]);
                 parsed.m_frames = static_cast<unsigned int>(std::stoul(parts[2]));
             } else if (parts.size() == 3 && parts[0] == "shot") {
                 parsed.m_screenshot = parts[1];
@@ -185,7 +200,17 @@ void Game::PrintSmokeFrameStats() const {
 
 void Game::StartSmokeStep() {
     const SmokeStep &step = m_smokeSteps[m_smokeStep];
-    if (!step.m_screenshot.empty()) {
+    if (step.m_damage > 0) {
+        Map *map = m_world.GetCurrentMap();
+        if (map && map->GetPlayerId() >= 0) {
+            Message hit((MessageType) EntityMessage::Attack_Finished);
+            hit.m_receiver = map->GetPlayerId();
+            hit.m_int = step.m_damage;
+            m_systemManager.GetMessageHandler()->Dispatch(hit);
+        } else {
+            std::cout << "Smoke: no player to hurt" << std::endl;
+        }
+    } else if (!step.m_screenshot.empty()) {
         m_pendingScreenshot = step.m_screenshot;
     } else if (step.m_binding.empty()) {
         m_stateManager.SwitchTo(step.m_state);

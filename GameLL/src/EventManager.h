@@ -170,9 +170,9 @@ public:
 private:
     void LoadBindings();
 
-    SharedContext *m_context;
+    SharedContext *m_context = nullptr;
     Bindings m_bindings;
     Callbacks m_callbacks;
-    StateType m_currentState;
+    StateType m_currentState = StateType(0);
     bool m_hasFocus = false;
 };

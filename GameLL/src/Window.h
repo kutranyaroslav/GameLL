@@ -1,4 +1,5 @@
 #pragma once
+#include "ScreenFeedback.h"
 #include "Textbox.h"
 #include "EventManager.h"
 #include "PostProcessor.h"
@@ -20,6 +21,8 @@ public:
 
     bool IsFullScreen();
 
+    bool IsFocused() const { return m_isFocused; }
+
     // i_drawScene false skips clearing the scene and light map textures, for
     // frames where no state draws the world.
     void BeginDraw(bool i_drawScene = true);
@@ -37,6 +40,11 @@ public:
     void SetFramePacing(bool i_verticalSync, unsigned int i_frameLimit);
 
     bool IsVerticalSync() const { return m_verticalSync; }
+
+    ScreenFeedback &GetFeedback() { return m_feedback; }
+
+    // Draws the current feedback flash over the whole window, if there is one.
+    void DrawFlash();
 
     void Close(EventDetails *i_details = nullptr);
 
@@ -108,6 +116,7 @@ private:
     bool m_isDone = false;
     bool m_isFocused;
     bool m_verticalSync = true;
+    ScreenFeedback m_feedback;
     unsigned int m_frameLimit = 0;
     bool m_isFullScreen;
     sf::Vector2u m_windowedSize;
