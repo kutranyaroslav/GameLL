@@ -46,6 +46,7 @@ S_Interaction::S_Interaction(SystemManager *i_systemMgr) : S_Base(System::Intera
 }
 
 S_Interaction::~S_Interaction() {
+    if (!m_systemMgr) { return; }
     SharedContext *context = m_systemMgr->GetSharedContext();
     if (context && context->m_eventManager) {
         context->m_eventManager->RemoveCallback(StateType(0), "Key_E");

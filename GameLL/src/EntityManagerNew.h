@@ -22,8 +22,9 @@ class SystemManager;
 
 class EntityManagerNew {
 public:
-    EntityManagerNew(SystemManager *i_systemMgr, TextureManager *i_textureMgr
-                     , InventoryManager *i_inventoryMgr);
+    EntityManagerNew(SystemManager *i_systemMgr,
+        TextureManager *i_textureMgr = nullptr
+    , InventoryManager *i_inventoryMgr= nullptr);
 
     ~EntityManagerNew();
 

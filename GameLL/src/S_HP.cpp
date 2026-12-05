@@ -38,13 +38,7 @@ void S_HP::Notify(const Message &i_message) {
             // Only the hit that ends a life kills: hitting a corpse again must not
             // restart the dying state or send Dead twice.
             if (wasAlive && hp->GetHealth() <= 0) {
-                Message m((MessageType) EntityMessage::Switch_State);
-                m.m_receiver = i_message.m_receiver;
-                m.m_int = (int) EntityState::Dying;
-                m_systemMgr->GetMessageHandler()->Dispatch(m);
-                Message m1((MessageType) EntityMessage::Dead);
-                m1.m_receiver = i_message.m_receiver;
-                m_systemMgr->GetMessageHandler()->Dispatch(m1);
+                SetDead(i_message.m_receiver);
             }
             break;
         }
@@ -105,6 +99,19 @@ void S_HP::HandleHeal(const int &i_hp, const EntityId &i_target) {
     hp->SetHealth(health);
     if (type->GetType() == EntityType::Player) {
         ApplyLighting();
+    }
+}
+
+void S_HP::SetDead(const int &i_receiver) {
+    C_HP *hp = m_systemMgr->GetEntityManager()->GetComponent<C_HP>(i_receiver, Component::HP);
+    if (hp->GetHealth() <= 0) {
+        Message m((MessageType) EntityMessage::Switch_State);
+        m.m_receiver = i_receiver;
+        m.m_int = (int) EntityState::Dying;
+        m_systemMgr->GetMessageHandler()->Dispatch(m);
+        Message m1((MessageType) EntityMessage::Dead);
+        m1.m_receiver = i_receiver;
+        m_systemMgr->GetMessageHandler()->Dispatch(m1);
     }
 }
 

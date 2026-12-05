@@ -1,0 +1,94 @@
+name: GameLL Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Build and test on Windows
+    runs-on: windows-2022
+    timeout-minutes: 30
+
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: 1. Download project
+        uses: actions/checkout@v7
+
+      - name: 2. Install SFML 2.6.1
+        run: |
+          $archive = "$env:RUNNER_TEMP\sfml.zip"
+          $destination = "$env:RUNNER_TEMP\dependencies"
+
+          $release = Invoke-RestMethod `
+            -Uri "https://api.github.com/repos/SFML/SFML/releases/tags/2.6.1"
+
+          $asset = $release.assets |
+            Where-Object { $_.name -eq "SFML-2.6.1-windows-vc17-64-bit.zip" }
+
+          if (!$asset) {
+            throw "SFML archive was not found in the GitHub release"
+          }
+
+          curl.exe --fail --location `
+            --retry 3 --retry-all-errors `
+            --connect-timeout 30 --max-time 180 `
+            --output $archive `
+            $asset.browser_download_url
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "SFML download failed"
+          }
+
+          Expand-Archive `
+            -Path $archive `
+            -DestinationPath $destination `
+            -Force
+
+          $sfml = "$destination\SFML-2.6.1"
+
+          if (!(Test-Path "$sfml\include\SFML\Config.hpp")) {
+            throw "SFML installation was not found"
+          }
+
+          "SFML_ROOT=$sfml" >> $env:GITHUB_ENV
+          "$sfml\bin" >> $env:GITHUB_PATH
+
+      - name: 3. Configure CMake
+        run: |
+          cmake -S GameLL -B GameLL/build `
+            -G "Visual Studio 17 2022" -A x64 `
+            "-DSFML_ROOT=$env:SFML_ROOT" `
+            "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_DEBUG=$env:GITHUB_WORKSPACE/GameLL/build"
+
+      - name: 4. Build tests
+        run: |
+          cmake --build GameLL/build `
+            --config Debug `
+            --target GameLLUnitTests GameLLIntegrationTests `
+            --parallel 2
+
+      - name: 5. Run unit tests
+        run: |
+          ctest --test-dir GameLL/build `
+            -C Debug `
+            -L "^unit$" `
+            --output-on-failure `
+            --no-tests=error `
+            --timeout 60
+
+      - name: 6. Run integration tests
+        run: |
+          ctest --test-dir GameLL/build `
+            -C Debug `
+            -L "^integration$" `
+            --output-on-failure `
+            --no-tests=error `
+            --timeout 60 --timeout 60

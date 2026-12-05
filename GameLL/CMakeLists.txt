@@ -98,6 +98,9 @@ FetchContent_MakeAvailable(googletest)
 
 file(GLOB_RECURSE UNIT_TEST_SOURCES CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/Unit/*.cpp"
+)
+
+file(GLOB_RECURSE INTEGRATION_TEST_SOURCES CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/Integration/*.cpp"
 )
 
@@ -121,4 +124,19 @@ include(GoogleTest)
 gtest_discover_tests(GameLLUnitTests
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         PROPERTIES LABELS "unit"
+)
+
+add_executable(GameLLIntegrationTests ${INTEGRATION_TEST_SOURCES})
+
+set_target_properties(GameLLIntegrationTests PROPERTIES
+    VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+
+target_link_libraries(GameLLIntegrationTests PRIVATE
+        GameLLCore
+        GTest::gtest_main
+)
+
+gtest_discover_tests(GameLLIntegrationTests
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        PROPERTIES LABELS "integration"
 )
