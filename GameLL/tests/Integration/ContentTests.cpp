@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <set>
 #include <sstream>
@@ -234,4 +235,22 @@ TEST(Content, InterfacesReferenceExistingStyles) {
         }
     }
     ExpectOnlyKnownProblems("style", problems);
+}
+
+// Building from GameLL.sln needs every source in GameLL.vcxproj; it fell 21 files
+// behind before. Add new files there too (CMake picks them up on its own).
+TEST(Content, VisualStudioProjectListsEverySource) {
+    std::ifstream project(Root() + "GameLL.vcxproj");
+    ASSERT_TRUE(project) << "GameLL.vcxproj not found in " << Root();
+    const std::string text((std::istreambuf_iterator<char>(project)), std::istreambuf_iterator<char>());
+    std::string missing;
+    std::error_code error;
+    for (fs::recursive_directory_iterator it(Root() + "src", error), end; !error && it != end; it.increment(error)) {
+        const auto extension = it->path().extension();
+        if (extension != ".cpp" && extension != ".h") { continue; }
+        std::string relative = fs::relative(it->path(), Root()).generic_string();
+        std::replace(relative.begin(), relative.end(), '/', '\\');
+        if (text.find("Include=\"" + relative + "\"") == std::string::npos) { missing += "\n  " + relative; }
+    }
+    EXPECT_TRUE(missing.empty()) << "Not in GameLL.vcxproj (and GameLL.vcxproj.filters):" << missing;
 }
