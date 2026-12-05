@@ -42,6 +42,9 @@ public:
 
     bool HasItem(const Items::ItemId &i_item);
 
+    // Total amount of i_item across all slots.
+    int CountItem(Items::ItemId i_item) const;
+
     bool Craft(Items::ItemId i_first, Items::ItemId i_second);
 
     bool Rearrange();

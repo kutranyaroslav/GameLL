@@ -1,1 +1,1 @@
-game:3000,press:Key_R:60,press:Key_T:30,press:Key_R:120,game:600
+game:3000,press:Game_Fire:60,press:Game_FireStop:1,press:Key_T:30,press:Game_Fire:120,press:Game_FireStop:1,game:600

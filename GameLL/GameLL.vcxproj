@@ -94,6 +94,7 @@
     <ClCompile Include="src\Anim_Directional.cpp" />
     <ClCompile Include="src\Anim_DirectionRows.cpp" />
     <ClCompile Include="src\AudioManager.cpp" />
+    <ClCompile Include="src\Ballistics.cpp" />
     <ClCompile Include="src\Bitmask.cpp" />
     <ClCompile Include="src\C_Base.cpp" />
     <ClCompile Include="src\C_Collidable.cpp" />
@@ -112,6 +113,7 @@
     <ClCompile Include="src\C_Type.cpp" />
     <ClCompile Include="src\C_Weapon.cpp" />
     <ClCompile Include="src\Character.cpp" />
+    <ClCompile Include="src\CombatEffects.cpp" />
     <ClCompile Include="src\CraftManager.cpp" />
     <ClCompile Include="src\dev\CrouchBoxEditor.cpp" />
     <ClCompile Include="src\dev\EntityQuickPicker.cpp" />
@@ -137,6 +139,7 @@
     <ClCompile Include="src\GUI_Scrollbar.cpp" />
     <ClCompile Include="src\GUI_Textfield.cpp" />
     <ClCompile Include="src\GUI_Viewport.cpp" />
+    <ClCompile Include="src\InputNames.cpp" />
     <ClCompile Include="src\InventoryManager.cpp" />
     <ClCompile Include="src\ItemManager.cpp" />
     <ClCompile Include="src\main.cpp" />
@@ -178,6 +181,7 @@
     <ClCompile Include="src\TextureManager.cpp" />
     <ClCompile Include="src\TileBatch.cpp" />
     <ClCompile Include="src\Utilitites.cpp" />
+    <ClCompile Include="src\WeaponCatalog.cpp" />
     <ClCompile Include="src\Window.cpp" />
     <ClCompile Include="src\World.cpp" />
     <ClCompile Include="src\WorldManager.cpp" />
@@ -187,6 +191,7 @@
     <ClInclude Include="src\Anim_Directional.h" />
     <ClInclude Include="src\Anim_DirectionRows.h" />
     <ClInclude Include="src\AudioManager.h" />
+    <ClInclude Include="src\Ballistics.h" />
     <ClInclude Include="src\Bitmask.h" />
     <ClInclude Include="src\C_Base.h" />
     <ClInclude Include="src\C_Collidable.h" />
@@ -207,6 +212,7 @@
     <ClInclude Include="src\C_Type.h" />
     <ClInclude Include="src\C_Weapon.h" />
     <ClInclude Include="src\Character.h" />
+    <ClInclude Include="src\CombatEffects.h" />
     <ClInclude Include="src\CraftManager.h" />
     <ClInclude Include="src\dev\CrouchBoxEditor.h" />
     <ClInclude Include="src\dev\EntityQuickPicker.h" />
@@ -238,6 +244,7 @@
     <ClInclude Include="src\GUI_Scrollbar.h" />
     <ClInclude Include="src\GUI_Textfield.h" />
     <ClInclude Include="src\GUI_Viewport.h" />
+    <ClInclude Include="src\InputNames.h" />
     <ClInclude Include="src\InventoryManager.h" />
     <ClInclude Include="src\ItemManager.h" />
     <ClInclude Include="src\Items.h" />
@@ -280,6 +287,7 @@
     <ClInclude Include="src\TextureManager.h" />
     <ClInclude Include="src\TileBatch.h" />
     <ClInclude Include="src\Utilitites.h" />
+    <ClInclude Include="src\WeaponCatalog.h" />
     <ClInclude Include="src\Window.h" />
     <ClInclude Include="src\World.h" />
     <ClInclude Include="src\WorldManager.h" />

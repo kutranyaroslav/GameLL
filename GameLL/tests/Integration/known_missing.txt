@@ -135,4 +135,3 @@ file in textures.cfg: /Assets/Tilemaps/tileTest2.png
 item icon: AidKitBoost (AidKidBoost)
 sheet: AidKit (AidKit.entity)
 sound: MeleeAttack (PLAYER.entity)
-sound: WeaponDefaultSingleShot (PLAYER.entity)

@@ -173,6 +173,19 @@ public:
 private:
     void LoadBindings();
 
+public:
+    // One binding_config.cfg line as a new Binding (the caller owns it), or nullptr
+    // for comments, blank lines and errors; o_error explains an error.
+    static Binding *ParseBinding(const std::string &i_line, std::string &o_error);
+
+    // The binding with that name, or nullptr; for the controls legend.
+    const Binding *FindBinding(const std::string &i_name) const {
+        const auto found = m_bindings.find(i_name);
+        return found == m_bindings.end() ? nullptr : found->second;
+    }
+
+private:
+
     SharedContext *m_context = nullptr;
     Bindings m_bindings;
     Callbacks m_callbacks;

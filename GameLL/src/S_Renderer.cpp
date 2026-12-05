@@ -161,7 +161,8 @@ void S_Renderer::Render(
             mousePos.x -= weapon->GetAimSize() / 2;
             mousePos.y -= weapon->GetAimSize() / 2;
             weapon->GetAim()->setPosition(mousePos);
-            target.draw(*weapon->GetAim());
+            // The reticle itself is drawn by State_Game::DrawOverlay, in screen space,
+            // so lighting and post-processing do not dim it.
         }
     }
 

@@ -2,6 +2,7 @@
 #include "C_Position.h"
 #include "C_LightSource.h"
 #include "SystemManager.h"
+#include "S_Weapon.h"
 #include <cmath>
 
 S_Lighting::S_Lighting(SystemManager *i_systemMgr) : S_Base(System::Lighting, i_systemMgr) {
@@ -65,20 +66,38 @@ void S_Lighting::Render(Window *i_wind) {
             static_cast<sf::Uint8>(base.r * peak),
             static_cast<sf::Uint8>(base.g * peak),
             static_cast<sf::Uint8>(base.b * peak));
-        sf::Color rim(base.r, base.g, base.b, 0);
+        DrawLight(*lightmap, centre, radius, hot);
+    }
 
-        m_fan[0] = sf::Vertex(centre, hot);
-        for (unsigned int i = 0; i <= LIGHT_SEGMENTS; ++i) {
-            const float angle = (2.f * 3.14159265f * static_cast<float>(i))
-                                / static_cast<float>(LIGHT_SEGMENTS);
-            m_fan[i + 1] = sf::Vertex(
-                sf::Vector2f(centre.x + std::cos(angle) * radius,
-                             centre.y + std::sin(angle) * radius),
-                rim);
+    // Muzzle flashes light their surroundings, and tracers and sparks glow by
+    // themselves instead of being darkened by the multiply.
+    if (auto *weapons = m_systemMgr->GetSystem<S_Weapon>(System::Weapon)) {
+        m_transient.clear();
+        weapons->GetEffects().CollectLights(m_transient);
+        for (const auto &light: m_transient) {
+            const float strength = light.m_color.a / 255.f;
+            DrawLight(*lightmap, light.m_position, light.m_radius,
+                      sf::Color(static_cast<sf::Uint8>(light.m_color.r * strength),
+                                static_cast<sf::Uint8>(light.m_color.g * strength),
+                                static_cast<sf::Uint8>(light.m_color.b * strength)));
         }
-        // Additive so overlapping lights build up instead of replacing.
-        lightmap->draw(m_fan, sf::BlendAdd);
+        weapons->GetEffects().RenderEmissive(*lightmap);
     }
 
     lightmap->display();
+}
+
+void S_Lighting::DrawLight(sf::RenderTarget &i_lightmap, sf::Vector2f i_centre, float i_radius, sf::Color i_hot) {
+    const sf::Color rim(i_hot.r, i_hot.g, i_hot.b, 0);
+    m_fan[0] = sf::Vertex(i_centre, i_hot);
+    for (unsigned int i = 0; i <= LIGHT_SEGMENTS; ++i) {
+        const float angle = (2.f * 3.14159265f * static_cast<float>(i))
+                            / static_cast<float>(LIGHT_SEGMENTS);
+        m_fan[i + 1] = sf::Vertex(
+            sf::Vector2f(i_centre.x + std::cos(angle) * i_radius,
+                         i_centre.y + std::sin(angle) * i_radius),
+            rim);
+    }
+    // Additive so overlapping lights build up instead of replacing.
+    i_lightmap.draw(m_fan, sf::BlendAdd);
 }

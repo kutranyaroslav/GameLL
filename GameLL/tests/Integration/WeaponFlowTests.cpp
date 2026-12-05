@@ -1,0 +1,230 @@
+// Firearm rules through the real weapon system, inventory and message bus,
+// without a window: rounds, fire rate, reloading from inventory ammunition,
+// dry fire, automatic fire, switching and hits.
+
+#include <gtest/gtest.h>
+
+#include <sstream>
+
+#include "C_Collidable.h"
+#include "C_HP.h"
+#include "C_Position.h"
+#include "C_State.h"
+#include "C_Type.h"
+#include "C_Weapon.h"
+#include "CraftManager.h"
+#include "EntityManagerNew.h"
+#include "EventManager.h"
+#include "InventoryManager.h"
+#include "ItemManager.h"
+#include "S_Weapon.h"
+#include "StateManager.h"
+#include "SystemManager.h"
+
+class WeaponFlowTest : public ::testing::Test {
+protected:
+    WeaponFlowTest() : m_crafts(&m_items), m_inventory(&m_items, &m_crafts), m_entities(&m_systems, nullptr, nullptr) {
+        m_items.LoadItems();
+        m_context.m_eventManager = &m_events;
+        m_context.m_systemManager = &m_systems;
+        m_context.m_entityManager = &m_entities;
+        m_context.m_itemManager = &m_items;
+        m_context.m_craftManager = &m_crafts;
+        m_context.m_inventoryManager = &m_inventory;
+        m_inventory.SetContext(&m_context);
+        m_systems.SetSharedContext(&m_context);
+        m_systems.SetEntityManager(&m_entities);
+        m_weapons = m_systems.GetSystem<S_Weapon>(System::Weapon);
+
+        Bitmask mask;
+        for (Component c: {Component::Weapon, Component::Movable, Component::Position, Component::State, Component::Type}) {
+            mask.turnOnBit((unsigned int) c);
+        }
+        m_player = static_cast<EntityId>(m_entities.AddEntity(mask));
+        m_entities.GetComponent<C_Type>(m_player, Component::Type)->SetType(EntityType::Player);
+        Aim({200.f, 0.f});
+    }
+
+    Items::ItemId Id(const std::string &i_name) { return m_items.GetIdByStringId(i_name); }
+
+    void Give(const std::string &i_item, int i_amount) { ASSERT_TRUE(m_inventory.AddItem(Id(i_item), i_amount)); }
+
+    void Equip(const std::string &i_item) {
+        Give(i_item, 1);
+        ASSERT_TRUE(m_weapons->SelectWeapon(m_player, Id(i_item)));
+        Weapon()->m_cooldown = 0.f; // skip the raise time
+    }
+
+    // Aims (the reticle centre) at a world position; the player stands at 0, 0.
+    void Aim(sf::Vector2f i_at) {
+        auto *aim = Weapon()->GetAim();
+        aim->setPosition(i_at - aim->getSize() * 0.5f);
+        m_entities.GetComponent<C_State>(m_player, Component::State);
+    }
+
+    C_Weapon *Weapon() { return m_entities.GetComponent<C_Weapon>(m_player, Component::Weapon); }
+
+    int Rounds() { return m_weapons->GetHudInfo(m_player).m_rounds; }
+
+    void Run(float i_seconds, float i_step = 0.02f) {
+        for (float t = 0.f; t < i_seconds; t += i_step) { m_weapons->Update(i_step); }
+    }
+
+    SharedContext m_context;
+    EventManager m_events;
+    ItemManager m_items;
+    CraftManager m_crafts;
+    InventoryManager m_inventory;
+    SystemManager m_systems;
+    EntityManagerNew m_entities;
+    S_Weapon *m_weapons = nullptr;
+    EntityId m_player = InvalidEntityId;
+};
+
+TEST_F(WeaponFlowTest, PistolShotsUseRoundsAtTheWeaponsRate) {
+    Equip("WeaponDefault");
+    EXPECT_EQ(Rounds(), 12);
+    EXPECT_TRUE(m_weapons->TryFire(m_player));
+    EXPECT_EQ(Rounds(), 11);
+    EXPECT_FALSE(m_weapons->TryFire(m_player)); // still inside the fire interval
+    EXPECT_EQ(Rounds(), 11);
+    Run(0.3f);
+    EXPECT_TRUE(m_weapons->TryFire(m_player));
+    EXPECT_EQ(Rounds(), 10);
+}
+
+TEST_F(WeaponFlowTest, EachShotLeavesATracer) {
+    Equip("Shotgun");
+    Give("Shells", 6);
+    m_weapons->TryFire(m_player);
+    EXPECT_GE(m_weapons->GetEffects().TracerCount(), 7u); // one per pellet
+}
+
+TEST_F(WeaponFlowTest, PistolReloadNeedsNoAmmunition) {
+    Equip("WeaponDefault");
+    for (int i = 0; i < 12; ++i) {
+        ASSERT_TRUE(m_weapons->TryFire(m_player));
+        Run(0.3f);
+    }
+    // The last shot emptied the magazine and started a reload on its own.
+    EXPECT_GE(m_weapons->GetHudInfo(m_player).m_reloadProgress, 0.f);
+    Run(1.5f);
+    EXPECT_EQ(Rounds(), 12);
+    EXPECT_EQ(m_weapons->GetHudInfo(m_player).m_reserve, -1);
+}
+
+TEST_F(WeaponFlowTest, ShotgunReloadTakesShellsFromTheInventory) {
+    Equip("Shotgun");
+    Give("Shells", 8);
+    for (int i = 0; i < 6; ++i) {
+        ASSERT_TRUE(m_weapons->TryFire(m_player));
+        Run(1.f);
+    }
+    Run(3.f);
+    EXPECT_EQ(Rounds(), 6);
+    EXPECT_EQ(m_inventory.CountItem(Id("Shells")), 2);
+    EXPECT_EQ(m_weapons->GetHudInfo(m_player).m_reserve, 2);
+}
+
+TEST_F(WeaponFlowTest, ManualReloadTopsUpAPartialMagazine) {
+    Equip("Shotgun");
+    Give("Shells", 10);
+    m_weapons->TryFire(m_player);
+    Run(1.f);
+    m_weapons->TryFire(m_player);
+    EXPECT_EQ(Rounds(), 4);
+    ASSERT_TRUE(m_weapons->StartReload(m_player));
+    EXPECT_FALSE(m_weapons->TryFire(m_player)); // no shooting while reloading
+    Run(3.f);
+    EXPECT_EQ(Rounds(), 6);
+    EXPECT_EQ(m_inventory.CountItem(Id("Shells")), 8);
+    EXPECT_FALSE(m_weapons->StartReload(m_player)); // already full
+}
+
+TEST_F(WeaponFlowTest, WithoutAmmunitionTheGunClicksDry) {
+    Equip("Shotgun");
+    for (int i = 0; i < 6; ++i) {
+        m_weapons->TryFire(m_player);
+        Run(1.f);
+    }
+    EXPECT_EQ(Rounds(), 0);
+    EXPECT_LT(m_weapons->GetHudInfo(m_player).m_reloadProgress, 0.f); // nothing to reload with
+    const std::size_t tracers = m_weapons->GetEffects().TracerCount();
+    EXPECT_TRUE(m_weapons->TryFire(m_player)); // a click, not a shot
+    EXPECT_EQ(m_weapons->GetEffects().TracerCount(), tracers);
+    EXPECT_EQ(Rounds(), 0);
+}
+
+TEST_F(WeaponFlowTest, AutomaticWeaponsFireWhileTheTriggerIsHeld) {
+    Equip("SMG");
+    Give("Ammo9mm", 60);
+    m_entities.GetComponent<C_State>(m_player, Component::State);
+    // Automatic fire only happens while aiming.
+    Message aim((MessageType) EntityMessage::Switch_State);
+    aim.m_receiver = static_cast<int>(m_player);
+    aim.m_int = static_cast<int>(EntityState::Targeting);
+    m_systems.GetMessageHandler()->Dispatch(aim);
+    m_weapons->SetTriggerHeld(m_player, true);
+    Run(1.f, 0.01f);
+    m_weapons->SetTriggerHeld(m_player, false);
+    const int fired = 30 - Rounds();
+    EXPECT_GE(fired, 10); // 0.085 s between shots
+    EXPECT_LE(fired, 13);
+    const int after = Rounds();
+    Run(1.f);
+    EXPECT_EQ(Rounds(), after); // released: no more shots
+}
+
+TEST_F(WeaponFlowTest, SwitchingCyclesCarriedWeaponsAndCancelsAReload) {
+    Equip("WeaponDefault");
+    Give("Shotgun", 1);
+    Give("SMG", 1);
+    ASSERT_TRUE(m_weapons->SelectWeapon(m_player, Id("WeaponDefault")));
+    m_weapons->TryFire(m_player);
+    ASSERT_TRUE(m_weapons->StartReload(m_player));
+    ASSERT_TRUE(m_weapons->CycleWeapon(m_player, 1));
+    EXPECT_EQ(Weapon()->GetSelectedItem(), Id("Shotgun"));
+    EXPECT_LT(m_weapons->GetHudInfo(m_player).m_reloadProgress, 0.f);
+    ASSERT_TRUE(m_weapons->CycleWeapon(m_player, 1));
+    EXPECT_EQ(Weapon()->GetSelectedItem(), Id("SMG"));
+    ASSERT_TRUE(m_weapons->CycleWeapon(m_player, 1));
+    EXPECT_EQ(Weapon()->GetSelectedItem(), Id("WeaponDefault"));
+    ASSERT_TRUE(m_weapons->CycleWeapon(m_player, -1));
+    EXPECT_EQ(Weapon()->GetSelectedItem(), Id("SMG"));
+    ASSERT_TRUE(m_weapons->SelectWeaponSlot(m_player, 1));
+    EXPECT_EQ(Weapon()->GetSelectedItem(), Id("Shotgun"));
+    // Each weapon keeps its own magazine.
+    EXPECT_EQ(Weapon()->GetRounds(Id("WeaponDefault"), 12), 11);
+}
+
+TEST_F(WeaponFlowTest, CannotSelectAWeaponThatIsNotCarried) {
+    Equip("WeaponDefault");
+    EXPECT_FALSE(m_weapons->SelectWeapon(m_player, Id("Shotgun")));
+    EXPECT_FALSE(m_weapons->SelectWeapon(m_player, Id("AidKit")));
+    EXPECT_FALSE(m_weapons->SelectWeaponSlot(m_player, 5));
+}
+
+TEST_F(WeaponFlowTest, ShotsHitTheNearestEnemyInLine) {
+    Equip("WeaponDefault");
+    Bitmask mask;
+    for (Component c: {Component::Position, Component::State, Component::Collidable, Component::Type, Component::HP,
+                       Component::NPC}) {
+        mask.turnOnBit((unsigned int) c);
+    }
+    auto spawn = [&](sf::Vector2f i_at) {
+        const auto zombie = static_cast<EntityId>(m_entities.AddEntity(mask));
+        m_entities.GetComponent<C_Type>(zombie, Component::Type)->SetType(EntityType::NPC);
+        auto *collider = m_entities.GetComponent<C_Collidable>(zombie, Component::Collidable);
+        std::stringstream box("20 40 0 0 1");
+        collider->ReadIn(box);
+        m_entities.GetComponent<C_Position>(zombie, Component::Position)->SetPosition(i_at);
+        collider->SetPosition(i_at);
+        return zombie;
+    };
+    const EntityId near = spawn({120.f, 0.f}), far = spawn({180.f, 0.f}), aside = spawn({120.f, 150.f});
+    Aim({300.f, 0.f});
+    ASSERT_TRUE(m_weapons->TryFire(m_player));
+    EXPECT_EQ(m_entities.GetComponent<C_HP>(near, Component::HP)->GetHealth(), 80);
+    EXPECT_EQ(m_entities.GetComponent<C_HP>(far, Component::HP)->GetHealth(), 100);
+    EXPECT_EQ(m_entities.GetComponent<C_HP>(aside, Component::HP)->GetHealth(), 100);
+}

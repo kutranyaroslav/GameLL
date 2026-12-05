@@ -18,6 +18,8 @@ public:
 
     bool HasEntity(const EntityId &i_entity);
 
+    const EntityList &GetEntities() const { return m_entities; }
+
     bool RemoveEntity(const EntityId &i_entity);
 
     System GetId();

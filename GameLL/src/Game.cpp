@@ -166,6 +166,14 @@ bool Game::SetSmokeScript(const std::string &i_script) {
             if (parts.size() == 3 && parts[0] == "press") {
                 parsed.m_binding = parts[1];
                 parsed.m_frames = static_cast<unsigned int>(std::stoul(parts[2]));
+            } else if (parts.size() == 4 && parts[0] == "aim") {
+                parsed.m_aim = true;
+                parsed.m_aimAt = sf::Vector2f(std::stof(parts[1]), std::stof(parts[2]));
+                parsed.m_frames = static_cast<unsigned int>(std::stoul(parts[3]));
+            } else if (parts.size() == 4 && parts[0] == "give") {
+                parsed.m_give = parts[1];
+                parsed.m_amount = std::stoi(parts[2]);
+                parsed.m_frames = static_cast<unsigned int>(std::stoul(parts[3]));
             } else if (parts.size() == 3 && parts[0] == "hurt") {
                 parsed.m_damage = std::stoi(parts[1]);
                 parsed.m_frames = static_cast<unsigned int>(std::stoul(parts[2]));
@@ -215,7 +223,15 @@ void Game::PrintSmokeFrameStats() const {
 
 void Game::StartSmokeStep() {
     const SmokeStep &step = m_smokeSteps[m_smokeStep];
-    if (step.m_damage > 0) {
+    if (step.m_aim) {
+        sf::RenderWindow *window = m_window.GetRenderWindow();
+        sf::Mouse::setPosition(window->mapCoordsToPixel(step.m_aimAt, *m_window.GetGameView()), *window);
+    } else if (!step.m_give.empty()) {
+        const Items::ItemId item = m_itemManager.GetIdByStringId(step.m_give);
+        if (item == Items::INVALID_ITEM_ID || !m_inventoryManager.AddItem(item, step.m_amount)) {
+            std::cout << "Smoke: could not give " << step.m_amount << " " << step.m_give << std::endl;
+        }
+    } else if (step.m_damage > 0) {
         Map *map = m_world.GetCurrentMap();
         if (map && map->GetPlayerId() >= 0) {
             Message hit((MessageType) EntityMessage::Attack_Finished);

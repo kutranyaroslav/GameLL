@@ -33,6 +33,8 @@ public :
     //   press:<binding>:<frames>    fire a binding from binding_config.cfg once
     //   shot:<file.png>:<frames>    save a screenshot of the next frame
     //   hurt:<damage>:<frames>      damage the player, as an enemy hit would
+    //   aim:<x>:<y>:<frames>        move the mouse over world position x, y
+    //   give:<item>:<amount>:<frames> add Items.cfg items to the inventory
     // e.g. "game:120,press:Player_Moveright:60,press:Player_StopMoveright:10".
     // The window closes after the last step.
     // Returns false if the script cannot be parsed.
@@ -44,6 +46,10 @@ private:
         std::string m_binding;      // "press:<binding>:<frames>" fires this binding once
         std::string m_screenshot;   // "shot:<file.png>:<frames>" saves the next rendered frame
         int m_damage = 0;           // "hurt:<damage>:<frames>" damages the player
+        bool m_aim = false;         // "aim:<x>:<y>:<frames>" moves the mouse to a world position
+        sf::Vector2f m_aimAt;
+        std::string m_give;         // "give:<item>:<amount>:<frames>" adds items to the inventory
+        int m_amount = 0;
         unsigned int m_frames;
     };
 

@@ -1,5 +1,7 @@
 #include "EventManager.h"
 #include "StateManager.h"
+#include "InputNames.h"
+#include <memory>
 
 EventManager::EventManager() {
     m_hasFocus = true;
@@ -177,76 +179,64 @@ void EventManager::Update() {
     }
 }
 
+Binding *EventManager::ParseBinding(const std::string &i_line, std::string &o_error) {
+    o_error.clear();
+    std::string line = i_line;
+    if (!line.empty() && line.back() == '\r') { line.pop_back(); }
+    std::stringstream fields(line);
+    std::string name;
+    if (!(fields >> name) || name[0] == '|' || name[0] == '#') { return nullptr; }
+    auto binding = std::make_unique<Binding>(name);
+    std::string token;
+    while (fields >> token) {
+        const auto colon = token.find(':');
+        if (colon == std::string::npos) {
+            o_error = name + ": expected <event>:<code>, got " + token;
+            return nullptr;
+        }
+        const int eventNumber = InputNames::EventFromName(token.substr(0, colon));
+        if (eventNumber < 0) {
+            o_error = name + ": unknown event " + token.substr(0, colon);
+            return nullptr;
+        }
+        const EventType type = static_cast<EventType>(eventNumber);
+        EventInfo info;
+        const std::string rest = token.substr(colon + 1);
+        if (type == EventType::GUI_Click || type == EventType::GUI_Release ||
+            type == EventType::GUI_Hover || type == EventType::GUI_Leave) {
+            const auto second = rest.find(':');
+            info.m_guiEvent.m_interface = rest.substr(0, second);
+            if (second != std::string::npos) { info.m_guiEvent.m_element = rest.substr(second + 1); }
+        } else {
+            const int code = InputNames::CodeFromName(InputNames::DeviceOfEvent(eventNumber), rest);
+            if (code < 0) {
+                o_error = name + ": unknown input " + rest;
+                return nullptr;
+            }
+            info.m_code = code;
+        }
+        binding->BindEvent(type, info);
+    }
+    if (binding->m_events.empty()) {
+        o_error = name + ": no events";
+        return nullptr;
+    }
+    return binding.release();
+}
+
 void EventManager::LoadBindings() {
-    //TO DO Fix the problem of bindings GUI_EVENTS not being binded probebly cause code initialized only in else
-    std::string delimiter = ":";
-    std::ifstream bindings;
-    bindings.open(Utils::GetWorkingDirectory() + "nav/" + "binding_config.cfg");
+    std::ifstream bindings(Utils::GetWorkingDirectory() + "nav/binding_config.cfg");
     if (!bindings.is_open()) {
-        std::cout << "Something went wrong " << std::endl;
+        std::cerr << "! Can not open nav/binding_config.cfg: no controls are bound" << std::endl;
         return;
     }
     std::string line;
     while (std::getline(bindings, line)) {
-        std::stringstream keystream(line);
-        std::string callbackName;
-        keystream >> callbackName;
-        Binding *bind = new Binding(callbackName);
-        while (!keystream.eof()) {
-            std::string keyval;
-            keystream >> keyval;
-            int start = 0;
-            int end = keyval.find(delimiter);
-            if (end == std::string::npos) {
-                std::cout << "delimiter not found " << std::endl;
-                delete bind;
-                bind = nullptr;
-                break;
-            }
-            EventType event = EventType(stoi(keyval.substr(start, end)));
-            EventInfo eventInfo;
-            if (event == EventType::GUI_Click || event == EventType::GUI_Release ||
-                event == EventType::GUI_Hover || event == EventType::GUI_Leave) {
-                start = end + delimiter.length();
-                end = keyval.find(delimiter, start);
-                std::string window = keyval.substr(start, end - start);
-                std::string element;
-                if (end != std::string::npos) {
-                    start = end + delimiter.length();
-                    end = keyval.length();
-                    element = keyval.substr(start, end);
-                }
-                eventInfo.m_guiEvent.m_interface = window;
-                eventInfo.m_guiEvent.m_element = element;
-            } else {
-                int code = stoi(keyval.substr(end + delimiter.length(),
-                                              keyval.find(delimiter, end + delimiter.length())));
-
-                eventInfo.m_code = code;
-            }
-
-            try {
-                EventType type = static_cast<EventType>(std::stoi(keyval.substr(0, end)));
-                if (event != EventType::GUI_Click && event != EventType::GUI_Release &&
-                    event != EventType::GUI_Hover && event != EventType::GUI_Leave) {
-                    int code = std::stoi(keyval.substr(end + delimiter.length()));
-                    eventInfo.m_code = code;
-                }
-                bind->BindEvent(type, eventInfo);
-            } catch (const cException &e) {
-                THROW_EXCEPTION(100048, "Bind failed: - " + bind->m_name);
-                if (m_context) {
-                    m_context->m_errorLogManager->GetInstance()->LogException(e);
-                }
-                delete bind;
-                bind = nullptr;
-                break;
-            }
-        }
-        if (bind) { if (!AddBinding(bind)) { delete bind; } }
-        bind = nullptr;
+        std::string error;
+        Binding *binding = ParseBinding(line, error);
+        if (!error.empty()) { std::cerr << "! binding_config.cfg: " << error << std::endl; }
+        if (binding && !AddBinding(binding)) { delete binding; }
     }
-    bindings.close();
 }
 
 void EventManager::setFocus(bool i_focus) {

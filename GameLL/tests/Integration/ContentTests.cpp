@@ -20,6 +20,8 @@
 #include <vector>
 
 #include "Utilitites.h"
+#include "EventManager.h"
+#include "WeaponCatalog.h"
 
 namespace fs = std::filesystem;
 
@@ -252,5 +254,44 @@ TEST(Content, VisualStudioProjectListsEverySource) {
         std::replace(relative.begin(), relative.end(), '/', '\\');
         if (text.find("Include=\"" + relative + "\"") == std::string::npos) { missing += "\n  " + relative; }
     }
-    EXPECT_TRUE(missing.empty()) << "Not in GameLL.vcxproj (and GameLL.vcxproj.filters):" << missing;
+    EXPECT_TRUE(missing.empty()) << "Not in GameLL.vcxproj; run python3 tools/sync_vcxproj.py:" << missing;
+}
+
+// A typo in binding_config.cfg used to crash the game at start.
+TEST(Content, EveryBindingParses) {
+    std::ifstream file(Root() + "nav/binding_config.cfg");
+    ASSERT_TRUE(file);
+    std::string line, problems;
+    while (std::getline(file, line)) {
+        std::string error;
+        delete EventManager::ParseBinding(line, error);
+        if (!error.empty()) { problems += "\n  " + error; }
+    }
+    EXPECT_TRUE(problems.empty()) << problems;
+}
+
+TEST(Content, WeaponsUseRealItems) {
+    WeaponCatalog catalog;
+    ASSERT_TRUE(catalog.Load());
+    std::set<std::string> items;
+    for (const std::string &line: DataLines(Root() + "nav/Items.cfg")) {
+        const auto tokens = Tokens(line);
+        if (!tokens.empty()) { items.insert(tokens[0]); }
+    }
+    std::string problems;
+    for (const std::string &line: DataLines(Root() + "nav/Weapons.cfg")) {
+        const auto tokens = Tokens(line);
+        if (tokens.empty()) { continue; }
+        if (!items.count(tokens[0])) { problems += "\n  weapon " + tokens[0] + " is not in Items.cfg"; }
+        const WeaponDef *def = catalog.Find(tokens[0]);
+        if (def && !def->m_ammo.empty() && !items.count(def->m_ammo)) {
+            problems += "\n  ammunition " + def->m_ammo + " is not in Items.cfg";
+        }
+        for (const std::string *sound: {&def->m_fireSound, &def->m_reloadSound, &def->m_dryFireSound}) {
+            if (def && !sound->empty() && !Exists("Assets/SoundsFiles/" + *sound + ".sound")) {
+                problems += "\n  sound " + *sound + " (" + tokens[0] + ") has no .sound file";
+            }
+        }
+    }
+    EXPECT_TRUE(problems.empty()) << problems;
 }

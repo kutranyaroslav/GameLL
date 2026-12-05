@@ -184,6 +184,14 @@ bool InventoryManager::MoveItem(std::size_t i_from, std::size_t i_to) {
     return PlaceItem(i_to, moving.m_itemId, moving.m_amount);
 }
 
+int InventoryManager::CountItem(Items::ItemId i_item) const {
+    int total = 0;
+    for (const auto &slot: m_inventorySlots) {
+        if (!slot.m_isContinuation && slot.m_itemId == i_item) { total += slot.m_amount; }
+    }
+    return total;
+}
+
 bool InventoryManager::HasItem(const Items::ItemId &i_item) {
     for (auto &slot: m_inventorySlots) {
         if (slot.m_itemId == i_item) { return true; }
