@@ -78,6 +78,9 @@ private:
 
     void ClearItemAt(std::size_t i_index);
 
+    // Tells S_Weapon to equip i_itemId on the player. Does nothing without a game context.
+    void EquipWeapon(Items::ItemId i_itemId);
+
     ItemManager *m_itemManager = nullptr;
     CraftManager *m_craftManager = nullptr;
     std::vector<InventorySlot> m_inventorySlots;

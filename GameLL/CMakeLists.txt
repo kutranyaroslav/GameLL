@@ -14,32 +14,14 @@ file(GLOB_RECURSE GAMELL_SOURCES CONFIGURE_DEPENDS
 )
 list(FILTER GAMELL_SOURCES EXCLUDE REGEX "/\\._[^/]*$")
 
-add_executable(GameLL ${GAMELL_SOURCES}
-        src/CraftManager.cpp
-        src/CraftManager.h
-        src/C_Inventory.cpp
-        src/C_Inventory.h
-        src/C_Inventory.h
-        src/C_Type.cpp
-        src/C_Type.h
-        src/State_Examine.cpp
-        src/State_Examine.h
-        src/Anim_DirectionRows.cpp
-        src/Anim_DirectionRows.h
-        src/C_HP.cpp
-        src/C_HP.h
-        src/S_HP.cpp
-        src/S_HP.h
-        src/C_Weapon.cpp
-        src/C_Weapon.h
-        src/S_Weapon.cpp
-        src/S_Weapon.h
-        src/C_NPC.cpp
-        src/C_NPC.h
-        src/S_NPC.cpp
-        src/S_NPC.h)
+# Everything except main.cpp goes into one static library, so the game and the
+# unit tests link exactly the same engine code.
+set(GAMELL_MAIN "${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp")
+list(REMOVE_ITEM GAMELL_SOURCES "${GAMELL_MAIN}")
 
-target_include_directories(GameLL PRIVATE
+add_library(GameLLCore STATIC ${GAMELL_SOURCES})
+
+target_include_directories(GameLLCore PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dev"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/Materials"
@@ -47,23 +29,31 @@ target_include_directories(GameLL PRIVATE
 
 # Matches GameLL.vcxproj exactly: static SFML, same define, same extra
 # dependency libs the static SFML libs need pulled in directly.
-target_compile_definitions(GameLL PRIVATE SFML_STATIC)
-target_compile_options(GameLL PRIVATE /showIncludes)
+target_compile_definitions(GameLLCore PUBLIC SFML_STATIC)
+if(MSVC)
+    target_compile_options(GameLLCore PRIVATE /showIncludes)
+endif()
 
 set(SFML_MODULES graphics window system audio network)
 foreach(mod ${SFML_MODULES})
-    target_link_libraries(GameLL PRIVATE
+    target_link_libraries(GameLLCore PUBLIC
         debug sfml-${mod}-s-d
         optimized sfml-${mod}-s
     )
 endforeach()
 
 if(WIN32)
-    target_link_libraries(GameLL PRIVATE
+    target_link_libraries(GameLLCore PUBLIC
         opengl32 freetype winmm gdi32 openal32
         flac vorbisenc vorbisfile vorbis ogg
         ws2_32 shlwapi
     )
+endif()
+
+add_executable(GameLL "${GAMELL_MAIN}")
+target_link_libraries(GameLL PRIVATE GameLLCore)
+
+if(WIN32)
     # Matches the .vcxproj's Windows-subsystem-with-console-main trick.
     target_link_options(GameLL PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup)
 endif()
@@ -72,5 +62,45 @@ endif()
 # so Utils::GetWorkingDirectory() + relative paths (Assets/..., nav/..., src/Materials/...)
 # keep resolving the same way they did under VS.
 set_target_properties(GameLL PROPERTIES
-    VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+
+
+enable_testing()
+
+include(FetchContent)
+
+FetchContent_Declare(
+        googletest
+        GIT_REPOSITORY https://github.com/google/googletest.git
+        GIT_TAG v1.15.2
+)
+
+set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+
+FetchContent_MakeAvailable(googletest)
+
+file(GLOB_RECURSE UNIT_TEST_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/Unit/*.cpp"
+)
+
+# Display discovered test source files
+message(STATUS "Unit test sources: ${UNIT_TEST_SOURCES}")
+
+add_executable(GameLLUnitTests ${UNIT_TEST_SOURCES})
+
+target_link_libraries(GameLLUnitTests PRIVATE
+        GameLLCore
+        GTest::gtest_main
+)
+
+# Some tests read nav/*.cfg through Utils::GetWorkingDirectory(), which (like the
+# game) expects the executable one folder below GameLL/, e.g. GameLL/cmake-build-debug/.
+set_target_properties(GameLLUnitTests PROPERTIES
+    VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+
+include(GoogleTest)
+
+gtest_discover_tests(GameLLUnitTests
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        PROPERTIES LABELS "unit"
 )
