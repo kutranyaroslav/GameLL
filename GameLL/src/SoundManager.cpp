@@ -229,7 +229,7 @@ bool SoundManager::LoadProperties(const std::string &i_name) {
     SoundProps props;
     std::string line;
     while (std::getline(file, line)) {
-        if (line[0] == '|') { continue; }
+        if (line.empty() || line[0] == '|') { continue; }
         std::stringstream keystream(line);
         std::string key;
         keystream >> key;
@@ -241,6 +241,8 @@ bool SoundManager::LoadProperties(const std::string &i_name) {
             keystream >> props.m_volume;
         } else if (key == "Pitch") {
             keystream >> props.m_pitch;
+        } else if (key == "PitchVariance") {
+            keystream >> props.m_pitchVariance;
         } else if (key == "Attenuation") {
             keystream >> props.m_attenuation;
         } else if (key == "Distance") {
