@@ -2,6 +2,7 @@
 #include <SFML/Graphics/Rect.hpp>
 #include <SFML/System/Vector2.hpp>
 #include <functional>
+#include <vector>
 
 // Geometry for shots: where a bullet stops on the tile grid and on boxes.
 namespace Ballistics {
@@ -24,6 +25,17 @@ namespace Ballistics {
     // solid tile it touches. Tiles whose solid part is smaller than the tile are
     // only hit where that part is.
     Hit TraceTiles(sf::Vector2f i_start, sf::Vector2f i_end, float i_tileSize, const SolidTileQuery &i_query);
+
+    // The outline of what a light at i_centre can reach within i_radius, for
+    // i_arc radians around i_direction (2 pi for an all-round light). Rays go
+    // out evenly (i_rays over a full circle) and also just past every solid tile
+    // corner nearby, so shadow edges are sharp. Each point is where a ray stops,
+    // pushed i_penetration into the obstacle so wall faces catch some light.
+    // Points are in angle order from i_direction - i_arc / 2.
+    std::vector<sf::Vector2f> LightOutline(sf::Vector2f i_centre, float i_radius, float i_tileSize,
+                                           const SolidTileQuery &i_query, int i_rays = 96,
+                                           float i_direction = 0.f, float i_arc = 6.2831853f,
+                                           float i_penetration = 6.f);
 
     // Unit vector at i_angle radians (0 = right, positive = clockwise on screen).
     sf::Vector2f DirectionFromAngle(float i_angle);

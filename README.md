@@ -43,17 +43,83 @@ Add `-DGAMELL_SANITIZE=ON` to build with AddressSanitizer and UndefinedBehaviorS
 
 | Action | Keyboard and mouse | Controller |
 |---|---|---|
-| Move | W A S D | Left stick (analog) |
-| Attack | R | X |
-| Aim (toggle), then attack to shoot | T, aim with the mouse | RB |
+| Move | W A S D | Left stick (analog: tilt a little to walk slowly) |
+| Fire, or melee when not aiming | Left mouse or F (hold for automatic weapons) | X |
+| Aim | Hold right mouse, or T to toggle | RB (toggle) |
+| Reload | R | Y |
+| Switch weapon | Q, mouse wheel, or 1 / 2 / 3 | LB |
 | Crouch (toggle) | Left Ctrl | B |
 | Interact, pick up, open | E | A |
+| Flashlight (on by default) | L | Back |
+| Controls overlay | F1 | |
 | Pause | P | Start |
 | Main menu | Esc | B on the pause screen |
 | Fullscreen | F5 | |
 
 Menus work with the arrow keys and Enter, the mouse, or the controller's stick, A and B.
-Bindings are listed in `GameLL/nav/binding_config.cfg`.
+
+### Changing the controls
+
+Every control is one line in `GameLL/nav/binding_config.cfg`: a binding name, then
+`<event>:<input>`. Edit the input and restart the game; the F1 overlay shows the
+keys actually bound.
+
+```
+Game_Reload KeyDown:R          # press R
+Game_AimHold MouseDown:Right   # press the right mouse button
+Game_AimRelease MouseUp:Right  # ...and release it
+Pad_Reload PadDown:Y           # controller Y
+```
+
+- Events: `KeyDown`, `KeyUp`, `MouseDown`, `MouseUp`, `PadDown`, `PadUp`, `Wheel`,
+  and `Key` / `Mouse` for "every frame while held". SFML's event numbers (for
+  example `5:17`) still work.
+- Keys: `A`-`Z`, `Num0`-`Num9`, `F1`-`F15`, `Space`, `Enter`, `Escape`, `Tab`,
+  `Backspace`, `LCtrl`, `RCtrl`, `LShift`, `RShift`, `LAlt`, `RAlt`, `Up`, `Down`,
+  `Left`, `Right`, `Numpad0`-`Numpad9` and more (`GameLL/src/InputNames.cpp`).
+- Mouse buttons: `Left`, `Right`, `Middle`, `X1`, `X2`.
+- Controller buttons (Xbox layout as SFML reports it): `A`, `B`, `X`, `Y`, `LB`,
+  `RB`, `Back`, `Start`, `LS`, `RS`.
+
+A line the game cannot read is reported in the log and skipped; the game still starts.
+
+## Weapons
+
+Aim first, then fire: shots need the aiming stance (hold right mouse or press T),
+and attacking without aiming is a melee strike. While aiming, the reticle's gap
+shows the real spread at that distance: it widens while you move and tightens when
+you stand still. Shots stop at walls and closed doors, and the HUD in the bottom
+right shows rounds in the magazine / ammunition left, with a bar for the magazine
+or the reload.
+
+| Weapon | How it works | Ammunition |
+|---|---|---|
+| **Пистолет** (pistol) | Semi-automatic: one shot per click, as fast as you click (about 3.5 a second). Accurate; 12 rounds. | Unlimited reserve |
+| **Дробовик** (shotgun) | Seven pellets in a 16° cone. Devastating up close, weak past mid range. Slow pump action; 6 shells, 2.4 s reload. | Shotgun shells |
+| **ПП** (SMG) | Fully automatic: hold fire. About 12 rounds a second; spread grows a lot while moving, so stop to shoot. 30 rounds. | 9mm rounds |
+
+- An empty magazine reloads by itself when you have ammunition; R reloads early
+  (keeping the rounds you have). Without ammunition the gun clicks dry.
+- Picking up a weapon equips it. Each weapon keeps its own magazine.
+- Damage falls off with distance after part of the range (see `falloff_start`).
+
+### Adding or tuning a weapon
+
+1. Add the item to `GameLL/nav/Items.cfg` with the `Weapon` category (and an `Ammo`
+   item for its ammunition, if it needs one).
+2. Add a line to `GameLL/nav/Weapons.cfg` with the same id. Every field (damage,
+   range, falloff, fire rate, `fire=single` or `fire=auto`, pellets, spread, magazine,
+   reload time, ammunition, tracer colour, recoil, flash, sounds) is explained at
+   the top of that file.
+3. Give it sounds in `GameLL/Assets/SoundsFiles` (or reuse the existing ones).
+
+The content tests check that every weapon names real items and sound files.
+
+### Muzzle position
+
+Shots start where the gun is. Set it per entity in its `.entity` file on the weapon
+component: `Component 14 <forward> <side> <height>`, in world units for an entity
+aiming right (it turns with the aim). Without it the muzzle sits 16 units in front.
 
 ## Settings
 
@@ -64,8 +130,9 @@ settings page and saved to `settings.cfg`:
 - Linux: `~/.config/GameLL/settings.cfg` (or `$XDG_CONFIG_HOME/GameLL`)
 - macOS: `~/Library/Application Support/GameLL/settings.cfg`
 
-The same file also accepts `frame_limit <fps>` (used while vertical sync is off)
-and `screen_shake 0` to turn off camera shake. If the game stops on an error, the
+The same file also accepts `frame_limit <fps>` (used while vertical sync is off),
+`screen_shake 0` to turn off camera shake, `image_style 0` for the art's original
+colours (also in the settings menu) and `shadows 0` to stop walls blocking light. If the game stops on an error, the
 details are appended to `crash.log` in the same folder.
 
 ## Tests
@@ -74,8 +141,12 @@ details are appended to `crash.log` in the same folder.
 ctest --test-dir build --output-on-failure
 ```
 
-- `tests/Unit` covers items, inventory, crafting, weapons maths, settings,
-  screen feedback, gamepad input and tile batching.
+- `tests/Unit` covers items, inventory, crafting, ballistics and light shadows,
+  the weapon catalog, combat effects, binding parsing, settings, screen feedback,
+  gamepad input and tile batching.
+- `tests/Integration/WeaponFlowTests.cpp` covers firearms end to end: rounds, fire
+  rate, reloading from inventory ammunition, dry fire, automatic fire, switching
+  and hits.
 - `tests/Integration/EcsFlowTests.cpp` drives the real systems and message bus
   without a window (state changes, healing, death, equipping).
 - `tests/Integration/ContentTests.cpp` checks that every reference between data
@@ -88,9 +159,18 @@ ctest --test-dir build --output-on-failure
 
 `GameLL --smoke "<steps>"` plays a scripted session and exits, printing frame
 time statistics. Steps switch states (`game:300`), fire bindings
-(`press:Player_Moveright:60`), hurt the player (`hurt:30:20`) or save
-screenshots (`shot:menu.png:1`). The scripts in `GameLL/tests/smoke` run in CI
+(`press:Player_Moveright:60`), hurt the player (`hurt:30:20`), aim at a world
+position (`aim:400:700:10`), give items (`give:Shotgun:1:1`) or save screenshots
+(`shot:menu.png:1`). The scripts in `GameLL/tests/smoke` run in CI
 under Xvfb with the sanitizers on; see the README there.
+
+## Look
+
+The game world is graded toward the main menu's security-camera footage:
+desaturated and cool (Settings > Изображение switches to the original colours).
+Walls block light and cast shadows, the player carries a flashlight that follows
+the aim, characters have soft contact shadows, and gunfire lights up its
+surroundings.
 
 ## Missing assets
 
@@ -98,6 +178,13 @@ Most sprite and tileset art, the zombie, note and spanner entities, and the
 tileset configs are not in the repository yet (see `known_missing.txt`). The game
 still runs without them: any missing texture is drawn as a dim checkerboard
 placeholder and reported once in the log.
+
+## Tools
+
+- `python3 tools/sync_vcxproj.py` lists every source in `GameLL.vcxproj` after
+  adding or removing files (CMake needs nothing).
+- `python3 tools/generate_weapon_sounds.py` rebuilds the synthesised weapon and
+  impact sounds; replace any `.wav` with a recording of the same name to upgrade it.
 
 ## Continuous integration
 

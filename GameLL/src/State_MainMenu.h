@@ -42,7 +42,7 @@ private:
     void RefreshSettings();
 
     GUI_Interface *m_menu = nullptr;
-    std::array<GUI_MenuOption *, 9> m_options{};
+    std::array<GUI_MenuOption *, 10> m_options{};
     sf::Vector2i m_mouse;
     int m_selected = -1;
     int m_pending = -1;

@@ -12,6 +12,8 @@ uniform float scanlineStrength;   // 0 = выкл, ~0.1-0.25 заметно
 uniform vec3  lift;               // тени,   нейтраль (0,0,0)
 uniform vec3  gamma;              // полутона, нейтраль (1,1,1)
 uniform vec3  gain;               // света,  нейтраль (1,1,1)
+uniform float saturation;         // 1 = original colours, 0 = greyscale
+uniform vec3  tint;               // multiplied in after desaturation, neutral (1,1,1)
 
 float rand(vec2 co) {
     return fract(sin(dot(co, vec2(12.9898, 78.233))) * 43758.5453 + time);
@@ -27,6 +29,10 @@ void main() {
     float g = texture2D(texture, uv).g;
     float b = texture2D(texture, uv + offset).b;
     vec4 color = vec4(r, g, b, 1.0);
+
+    // desaturate and tint toward the security-camera look of the main menu
+    float luma = dot(color.rgb, vec3(0.299, 0.587, 0.114));
+    color.rgb = mix(vec3(luma), color.rgb, saturation) * tint;
 
     // цветокоррекция: тени -> полутона -> света
     color.rgb = color.rgb + lift * (1.0 - color.rgb);

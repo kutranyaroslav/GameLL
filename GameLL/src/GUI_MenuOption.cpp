@@ -10,7 +10,8 @@ void GUI_MenuOption::ReadIn(std::stringstream &input) {
 void GUI_MenuOption::SetSuffix(const std::string &suffix) {
     if (suffix == m_suffix) { return; }
     m_suffix = suffix;
-    m_visual.m_text.setString(m_caption + sf::String(suffix));
+    // UTF-8, like the captions read from the interface file.
+    m_visual.m_text.setString(m_caption + sf::String::fromUtf8(suffix.begin(), suffix.end()));
     SetRedraw(true);
 }
 

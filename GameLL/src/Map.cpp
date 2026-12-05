@@ -203,6 +203,17 @@ std::vector<EntityPlacement> *Map::GetEntityPlacements() {
     return &m_entityPlacements;
 }
 
+bool Map::SolidTileBounds(int i_x, int i_y, sf::FloatRect &o_bounds) {
+    if (i_x < 0 || i_y < 0) { return false; }
+    for (unsigned int layer = 0; layer < Sheet::Num_Layers; ++layer) {
+        Tile *tile = GetTile(static_cast<unsigned int>(i_x), static_cast<unsigned int>(i_y), layer);
+        if (!tile || !tile->m_properties || !tile->m_properties->m_solid) { continue; }
+        o_bounds = tile->m_properties->GetCollisionBounds();
+        return true;
+    }
+    return false;
+}
+
 //all coords given to the function must be divided by tile size
 Tile *Map::GetTile(unsigned int i_x, unsigned int i_y, unsigned int i_layer) {
     if (i_x < 0 || i_y < 0 || i_x >= m_maxMapSize.x

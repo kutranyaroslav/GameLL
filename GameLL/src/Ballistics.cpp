@@ -82,6 +82,63 @@ namespace Ballistics {
         return none;
     }
 
+    std::vector<sf::Vector2f> LightOutline(sf::Vector2f i_centre, float i_radius, float i_tileSize,
+                                           const SolidTileQuery &i_query, int i_rays, float i_direction, float i_arc,
+                                           float i_penetration) {
+        constexpr float tau = 6.2831853f;
+        std::vector<sf::Vector2f> outline;
+        if (i_radius <= 0.f || i_tileSize <= 0.f) { return outline; }
+        const bool fullCircle = i_arc >= tau - 1e-4f;
+        const float start = fullCircle ? 0.f : i_direction - i_arc * 0.5f;
+        // Angles relative to start, in [0, arc].
+        std::vector<float> angles;
+        const int even = std::max(8, static_cast<int>(static_cast<float>(i_rays) * i_arc / tau));
+        for (int i = 0; i <= even; ++i) {
+            if (fullCircle && i == even) { break; }
+            angles.push_back(i_arc * static_cast<float>(i) / static_cast<float>(even));
+        }
+        bool anySolid = false;
+        if (i_query) {
+            const int fromX = static_cast<int>(std::floor((i_centre.x - i_radius) / i_tileSize));
+            const int toX = static_cast<int>(std::floor((i_centre.x + i_radius) / i_tileSize));
+            const int fromY = static_cast<int>(std::floor((i_centre.y - i_radius) / i_tileSize));
+            const int toY = static_cast<int>(std::floor((i_centre.y + i_radius) / i_tileSize));
+            for (int y = fromY; y <= toY; ++y) {
+                for (int x = fromX; x <= toX; ++x) {
+                    sf::FloatRect local;
+                    if (!i_query(x, y, local)) { continue; }
+                    anySolid = true;
+                    const float left = x * i_tileSize + local.left, top = y * i_tileSize + local.top;
+                    const sf::Vector2f corners[4] = {{left, top}, {left + local.width, top},
+                                                     {left, top + local.height}, {left + local.width, top + local.height}};
+                    for (const sf::Vector2f &corner: corners) {
+                        const sf::Vector2f to = corner - i_centre;
+                        if (to.x * to.x + to.y * to.y > i_radius * i_radius) { continue; }
+                        for (float nudge: {-0.0015f, 0.0015f}) {
+                            float relative = std::atan2(to.y, to.x) + nudge - start;
+                            relative = std::fmod(relative, tau);
+                            if (relative < 0.f) { relative += tau; }
+                            if (relative <= i_arc) { angles.push_back(relative); }
+                        }
+                    }
+                }
+            }
+        }
+        std::sort(angles.begin(), angles.end());
+        outline.reserve(angles.size());
+        for (float relative: angles) {
+            const float angle = start + relative;
+            const sf::Vector2f direction(std::cos(angle), std::sin(angle));
+            float distance = i_radius;
+            if (anySolid) {
+                const Hit hit = TraceTiles(i_centre, i_centre + direction * i_radius, i_tileSize, i_query);
+                if (hit.m_hit) { distance = std::min(i_radius, hit.m_fraction * i_radius + i_penetration); }
+            }
+            outline.push_back(i_centre + direction * distance);
+        }
+        return outline;
+    }
+
     sf::Vector2f DirectionFromAngle(float i_angle) {
         return {std::cos(i_angle), std::sin(i_angle)};
     }

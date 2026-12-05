@@ -197,6 +197,11 @@ public:
 
     Tile *GetTile(unsigned int i_x, unsigned int i_y, unsigned int i_layer);
 
+    // True if tile (x, y) is solid on any layer, as movement collision treats it;
+    // o_bounds then holds its solid part in tile-local coordinates. Shots and
+    // light are stopped by the same tiles.
+    bool SolidTileBounds(int i_x, int i_y, sf::FloatRect &o_bounds);
+
     const std::unordered_map<std::string, TileSet> &GetTilesets();
 
     TileInfo *GetDefaultTile();

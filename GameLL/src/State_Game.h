@@ -54,6 +54,7 @@ public:
     void AimHold(EventDetails *i_details);       // hold-to-aim, as opposed to the T toggle
     void AimRelease(EventDetails *i_details);
     void ToggleControls(EventDetails *i_details);
+    void ToggleFlashlight(EventDetails *i_details);
 
     bool IsAiming();
 
@@ -76,6 +77,7 @@ private:
         {"Game_Weapon3", &State_Game::WeaponSlot},
         {"Game_AimHold", &State_Game::AimHold}, {"Game_AimRelease", &State_Game::AimRelease},
         {"Game_Controls", &State_Game::ToggleControls},
+        {"Game_Flashlight", &State_Game::ToggleFlashlight}, {"Pad_Flashlight", &State_Game::ToggleFlashlight},
     };
     bool m_showControls = false;
     float m_controlsHint = 6.f; // seconds the "F1: controls" hint stays up

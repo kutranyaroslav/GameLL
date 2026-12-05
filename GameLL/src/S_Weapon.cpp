@@ -280,14 +280,7 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
     SharedContext *context = m_systemMgr->GetSharedContext();
     Map *map = context && context->m_world ? context->m_world->GetCurrentMap() : nullptr;
     const auto solidTile = [map](int x, int y, sf::FloatRect &o_bounds) {
-        if (!map || x < 0 || y < 0) { return false; }
-        for (unsigned int layer = 0; layer < Sheet::Num_Layers; ++layer) {
-            Tile *tile = map->GetTile(static_cast<unsigned int>(x), static_cast<unsigned int>(y), layer);
-            if (!tile || !tile->m_properties || !tile->m_properties->m_solid) { continue; }
-            o_bounds = tile->m_properties->GetCollisionBounds();
-            return true;
-        }
-        return false;
+        return map && map->SolidTileBounds(x, y, o_bounds);
     };
     std::vector<sf::FloatRect> doors;
     if (auto *collision = m_systemMgr->GetSystem<S_Collision>(System::Collision)) {

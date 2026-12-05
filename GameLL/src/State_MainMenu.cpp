@@ -5,20 +5,21 @@
 #include "SoundManager.h"
 #include "Settings.h"
 #include "Gamepad.h"
+#include <cstring>
 #include <SFML/Audio/Listener.hpp>
 
 namespace {
     // The first mainRows rows belong to the main page, the rest to Settings.
-    enum Row { NewGame, Continue, SettingsPage, Quit, Fullscreen, Sound, VSync, Editor, Back, RowCount };
+    enum Row { NewGame, Continue, SettingsPage, Quit, Fullscreen, Sound, VSync, ImageStyle, Editor, Back, RowCount };
 
     constexpr int mainRows = 4;
     constexpr const char *elements[] = {
-        "Play", "Continue", "Settings", "Quit", "Fullscreen", "Sound", "VSync", "Developement", "Back"
+        "Play", "Continue", "Settings", "Quit", "Fullscreen", "Sound", "VSync", "ImageStyle", "Developement", "Back"
     };
     static_assert(sizeof(elements) / sizeof(elements[0]) == RowCount, "one element per row");
     constexpr const char *bindings[] = {
         "MainMenu_Play", "MainMenu_Continue", "MainMenu_Settings", "MainMenu_Quit",
-        "MainMenu_Fullscreen", "MainMenu_Sound", "MainMenu_VSync", "MainMenu_Dev", "MainMenu_Back",
+        "MainMenu_Fullscreen", "MainMenu_Sound", "MainMenu_VSync", "MainMenu_ImageStyle", "MainMenu_Dev", "MainMenu_Back",
         "Key_Up", "Key_Down", "MainMenu_Accept", "Key_Escape", "Pad_Accept", "Pad_Back"
     };
 
@@ -107,6 +108,12 @@ void State_MainMenu::RefreshSettings() {
     if (m_options[Sound]) {
         const auto volume = static_cast<int>(sf::Listener::getGlobalVolume() + .5f);
         m_options[Sound]->SetSuffix("   " + std::to_string(volume) + "%");
+    }
+    if (m_options[ImageStyle]) {
+        static const char realistic[] = u8"   [\u0420\u0435\u0430\u043B\u0438\u0437\u043C]", classic[] = u8"   [\u041A\u043B\u0430\u0441\u0441\u0438\u043A\u0430]";
+        const bool real = m_stateManager->GetSharedContext()->m_wind->GetImageStyle() == Window::ImageStyle::Realistic;
+        const char *label = real ? realistic : classic;
+        m_options[ImageStyle]->SetSuffix(label);
     }
     if (m_options[VSync]) {
         m_options[VSync]->SetSuffix(
@@ -215,6 +222,15 @@ void State_MainMenu::RunSelection(int index) {
             sf::Listener::setGlobalVolume(static_cast<float>(next));
             Settings &settings = Settings::Get();
             settings.m_volume = next;
+            settings.Save();
+            RefreshSettings();
+            break;
+        }
+        case ImageStyle: {
+            Settings &settings = Settings::Get();
+            const bool real = window->GetImageStyle() != Window::ImageStyle::Realistic;
+            window->SetImageStyle(real ? Window::ImageStyle::Realistic : Window::ImageStyle::Classic);
+            settings.m_imageStyle = real ? 1 : 0;
             settings.Save();
             RefreshSettings();
             break;

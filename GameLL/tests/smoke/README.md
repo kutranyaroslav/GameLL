@@ -7,6 +7,8 @@ each held for a number of frames.
 - `press:<binding>:<frames>` fires a binding from `nav/binding_config.cfg` once.
 - `hurt:<damage>:<frames>` damages the player, as an enemy hit would.
 - `shot:<file.png>:<frames>` saves a screenshot of the next frame.
+- `aim:<x>:<y>:<frames>` moves the mouse over a world position.
+- `give:<item>:<amount>:<frames>` adds Items.cfg items to the inventory.
 
 The run prints frame time statistics when it finishes.
 

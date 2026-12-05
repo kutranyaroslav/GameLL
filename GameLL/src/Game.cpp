@@ -1,6 +1,7 @@
 #include "Game.h"
 #include "S_Sound.h"
 #include "S_Interaction.h"
+#include "S_Lighting.h"
 #include "Settings.h"
 #include <SFML/Audio/Listener.hpp>
 #include <cmath>
@@ -54,6 +55,8 @@ void Game::ApplySettings() {
     if (settings.m_fullscreen != m_window.IsFullScreen()) { m_window.ToggleFullScreen(nullptr); }
     sf::Listener::setGlobalVolume(static_cast<float>(settings.m_volume));
     m_window.GetFeedback().SetShakeEnabled(settings.m_screenShake);
+    m_window.SetImageStyle(settings.m_imageStyle ? Window::ImageStyle::Realistic : Window::ImageStyle::Classic);
+    if (auto *lighting = m_systemManager.GetSystem<S_Lighting>(System::Lighting)) { lighting->SetShadows(settings.m_shadows); }
 }
 
 Game::~Game() {

@@ -14,6 +14,7 @@
 #include "C_Movable.h"
 #include "C_Weapon.h"
 #include "S_Weapon.h"
+#include "S_Lighting.h"
 #include "GUI_Manager.h"
 #include "C_Inventory.h"
 #include "World.h"
@@ -716,6 +717,12 @@ void State_Game::AimRelease(EventDetails *i_details) {
     }
 }
 
+void State_Game::ToggleFlashlight(EventDetails *) {
+    if (auto *lighting = m_stateManager->GetSharedContext()->m_systemManager->GetSystem<S_Lighting>(System::Lighting)) {
+        lighting->SetFlashlight(!lighting->IsFlashlightOn());
+    }
+}
+
 void State_Game::ToggleControls(EventDetails *) {
     m_showControls = !m_showControls;
     m_controlsHint = 0.f;
@@ -735,6 +742,7 @@ namespace {
         {u8"\u0421\u043C\u0435\u043D\u0438\u0442\u044C \u043E\u0440\u0443\u0436\u0438\u0435", "Game_NextWeapon|wheel|slots", "Pad_NextWeapon"},
         {u8"\u041F\u0440\u0438\u0441\u0435\u0441\u0442\u044C", "Key_LeftControl", "Pad_Crouch"},
         {u8"\u0412\u0437\u0430\u0438\u043C\u043E\u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435", "Key_E", "Pad_Interact"},
+        {u8"\u0424\u043E\u043D\u0430\u0440\u0438\u043A", "Game_Flashlight", "Pad_Flashlight"},
         {u8"\u041F\u0430\u0443\u0437\u0430", "Key_P", "Pad_Pause"},
         {u8"\u042D\u0442\u043E \u043C\u0435\u043D\u044E", "Game_Controls", ""}
     };

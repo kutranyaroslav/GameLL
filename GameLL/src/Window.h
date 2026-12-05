@@ -68,6 +68,14 @@ public:
         m_gain = i_gain;
     }
 
+    // Colour look of the game world: Realistic (desaturated and cool, like the
+    // main menu's camera footage) or Classic (the art's own colours).
+    enum class ImageStyle { Classic = 0, Realistic = 1 };
+
+    void SetImageStyle(ImageStyle i_style);
+
+    ImageStyle GetImageStyle() const { return m_imageStyle; }
+
     void SetBloomThreshold(float i_v) { m_bloomThreshold = i_v; }
     void SetBloomIntensity(float i_v) { m_bloomIntensity = i_v; }
 
@@ -143,6 +151,9 @@ private:
     sf::Glsl::Vec3 m_lift{0.f, 0.f, 0.f};
     sf::Glsl::Vec3 m_gamma{1.f, 1.f, 1.f};
     sf::Glsl::Vec3 m_gain{1.f, 1.f, 1.f};
+    float m_saturation = 1.f;
+    sf::Glsl::Vec3 m_tint{1.f, 1.f, 1.f};
+    ImageStyle m_imageStyle = ImageStyle::Classic;
 
     PostProcessor m_postProcessor;
     float m_bloomThreshold = 0.1f;

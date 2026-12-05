@@ -59,6 +59,23 @@ void Window::Create() {
     OnResize(m_window.getSize());
 }
 
+void Window::SetImageStyle(ImageStyle i_style) {
+    m_imageStyle = i_style;
+    if (i_style == ImageStyle::Realistic) {
+        m_saturation = 0.42f;
+        m_tint = {0.92f, 1.f, 1.05f};
+        m_lift = {0.012f, 0.016f, 0.02f};
+        m_gamma = {0.94f, 0.94f, 0.94f};
+        m_gain = {1.06f, 1.06f, 1.06f};
+    } else {
+        m_saturation = 1.f;
+        m_tint = {1.f, 1.f, 1.f};
+        m_lift = {0.f, 0.f, 0.f};
+        m_gamma = {1.f, 1.f, 1.f};
+        m_gain = {1.f, 1.f, 1.f};
+    }
+}
+
 void Window::SetFramePacing(bool i_verticalSync, unsigned int i_frameLimit) {
     m_verticalSync = i_verticalSync;
     m_frameLimit = i_frameLimit;
@@ -213,6 +230,8 @@ void Window::DisplayScene() {
         m_compositeShader->setUniform("lift", m_lift);
         m_compositeShader->setUniform("gamma", m_gamma);
         m_compositeShader->setUniform("gain", m_gain);
+        m_compositeShader->setUniform("saturation", m_saturation);
+        m_compositeShader->setUniform("tint", m_tint);
         m_window.draw(full, m_compositeShader);
     } else {
         m_window.draw(full);

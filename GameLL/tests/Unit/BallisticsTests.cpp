@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <set>
 #include <utility>
 
@@ -82,4 +83,59 @@ TEST(Ballistics, NegativeCoordinatesAreWalkedToo) {
     const auto hit = Ballistics::TraceTiles({16, 16}, {-200, 16}, 32.f, Walls({{-3, 0}}));
     ASSERT_TRUE(hit.m_hit);
     EXPECT_FLOAT_EQ(hit.m_point.x, -64.f);
+}
+
+namespace {
+    float Distance(sf::Vector2f a, sf::Vector2f b) { return std::hypot(a.x - b.x, a.y - b.y); }
+}
+
+TEST(LightOutline, OpenSpaceIsACircle) {
+    const auto outline = Ballistics::LightOutline({100, 100}, 50.f, 32.f, Walls({}), 64);
+    ASSERT_EQ(outline.size(), 64u);
+    for (const auto &point: outline) { EXPECT_NEAR(Distance(point, {100, 100}), 50.f, 1e-3f); }
+}
+
+TEST(LightOutline, AWallCastsAShadow) {
+    // Light at (16, 16); a wall column at tile x = 3 (96..128) from y = -1..1.
+    const auto outline = Ballistics::LightOutline({16, 16}, 200.f, 32.f, Walls({{3, -1}, {3, 0}, {3, 1}}), 128, 0.f,
+                                                  6.2831853f, 0.f);
+    bool blockedRight = false, openLeft = false;
+    for (const auto &point: outline) {
+        const sf::Vector2f to = point - sf::Vector2f(16, 16);
+        if (std::abs(to.y) < 4.f && to.x > 0.f) {
+            blockedRight = true;
+            EXPECT_NEAR(point.x, 96.f, 0.5f); // stops at the wall face
+        }
+        if (std::abs(to.y) < 4.f && to.x < 0.f) {
+            openLeft = true;
+            EXPECT_NEAR(Distance(point, {16, 16}), 200.f, 1e-2f);
+        }
+    }
+    EXPECT_TRUE(blockedRight);
+    EXPECT_TRUE(openLeft);
+}
+
+TEST(LightOutline, PenetrationLightsTheWallFace) {
+    const auto outline = Ballistics::LightOutline({16, 16}, 200.f, 32.f, Walls({{3, 0}}), 360, 0.f, 6.2831853f, 6.f);
+    for (const auto &point: outline) {
+        const sf::Vector2f to = point - sf::Vector2f(16, 16);
+        if (std::abs(to.y) < 1.f && to.x > 0.f) { EXPECT_NEAR(point.x, 102.f, 0.5f); }
+    }
+}
+
+TEST(LightOutline, CornersGetExtraRaysForSharpShadows) {
+    const auto plain = Ballistics::LightOutline({16, 16}, 200.f, 32.f, Walls({}), 64);
+    const auto walled = Ballistics::LightOutline({16, 16}, 200.f, 32.f, Walls({{3, 0}}), 64);
+    EXPECT_GT(walled.size(), plain.size());
+}
+
+TEST(LightOutline, ConesStayInsideTheirArc) {
+    const float direction = 1.5707963f, arc = 0.8f; // pointing down, about 46 degrees wide
+    const auto cone = Ballistics::LightOutline({0, 0}, 100.f, 32.f, Walls({{1, 2}}), 96, direction, arc);
+    ASSERT_FALSE(cone.empty());
+    for (const auto &point: cone) {
+        const float angle = std::atan2(point.y, point.x);
+        EXPECT_GE(angle, direction - arc / 2 - 1e-3f);
+        EXPECT_LE(angle, direction + arc / 2 + 1e-3f);
+    }
 }
