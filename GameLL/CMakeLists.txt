@@ -104,3 +104,17 @@ gtest_discover_tests(GameLLUnitTests
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         PROPERTIES LABELS "unit"
 )
+
+add_executable(GameLLIntegrationTests
+        tests/Integration/DeadStateTest.cpp
+)
+
+target_link_libraries(GameLLIntegrationTests PRIVATE
+        GameLLCore
+        GTest::gtest_main
+)
+
+gtest_discover_tests(GameLLIntegrationTests
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        PROPERTIES LABELS "integration"
+)

@@ -45,8 +45,22 @@ S_Interaction::S_Interaction(SystemManager *i_systemMgr) : S_Base(System::Intera
     // новый тип интеракции = новая строчка тут + один маленький Handle*, без нового класс
 }
 
-S_Interaction::~S_Interaction() {
-    m_systemMgr->GetSharedContext()->m_eventManager->RemoveCallback(StateType(0), "Key_E");
+S_Interaction::~S_Interaction()
+{
+    if (!m_systemMgr) {
+        return;
+    }
+
+    auto* context = m_systemMgr->GetSharedContext();
+
+    if (!context || !context->m_eventManager) {
+        return;
+    }
+
+    context->m_eventManager->RemoveCallback(
+        StateType(0),
+        "Key_E"
+    );
 }
 
 void S_Interaction::HandleEvent(const EntityId &i_entity, const EntityEvent &i_event) {
