@@ -39,14 +39,7 @@ bool InventoryManager::AddItem(Items::ItemId i_itemId, int i_amount) {
         int AmountToAdd = std::min(freeSpace, i_amount);
         slot.m_amount += AmountToAdd;
         i_amount -= AmountToAdd;
-        if (i_amount == 0) {
-            // just for the test delete after
-            Message m((MessageType) EntityMessage::Weapon_Equiped);
-            m.m_receiver = m_context->m_world->GetCurrentMap()->GetPlayerId();
-            m.m_sender = i_itemId;
-            m_context->m_systemManager->GetMessageHandler()->Dispatch(m);
-        }
-        return true;
+        if (i_amount == 0) { break; }
     }
 
     while (i_amount > 0) {
@@ -62,11 +55,21 @@ bool InventoryManager::AddItem(Items::ItemId i_itemId, int i_amount) {
         }
         i_amount -= amountToAdd;
     }
-    Message m((MessageType) EntityMessage::Weapon_Equiped);
-    m.m_receiver = m_context->m_world->GetCurrentMap()->GetPlayerId();
-    m.m_sender = i_itemId;
-    m_context->m_systemManager->GetMessageHandler()->Dispatch(m);
+    if (itemDef->m_category == Items::ItemCategory::Weapon) { EquipWeapon(i_itemId); }
     return true;
+}
+
+void InventoryManager::EquipWeapon(Items::ItemId i_itemId) {
+    if (!m_context || !m_context->m_world || !m_context->m_systemManager) { return; }
+    Map *map = m_context->m_world->GetCurrentMap();
+    if (!map) { return; }
+    const EntityId player = map->GetPlayerId();
+    if (player == InvalidEntityId) { return; }
+    Message m((MessageType) EntityMessage::Weapon_Equiped);
+    m.m_sender = player;
+    m.m_receiver = player;
+    m.m_int = static_cast<int>(i_itemId);
+    m_context->m_systemManager->GetMessageHandler()->Dispatch(m);
 }
 
 bool InventoryManager::Use(std::size_t &i_slot) {
@@ -76,7 +79,9 @@ bool InventoryManager::Use(std::size_t &i_slot) {
     if (!m_context->m_world->GetCurrentMap()) { return false; }
     EntityId player = m_context->m_world->GetCurrentMap()->GetPlayerId();
     if (player == InvalidEntityId) { return false; }
-    Items::ItemId itemId = GetSlot(i_slot)->m_itemId;
+    const InventorySlot *usedSlot = GetSlot(i_slot);
+    if (!usedSlot) { return false; }
+    Items::ItemId itemId = usedSlot->m_itemId;
     const Items::ItemDef *itemDef = m_itemManager->GetItemDef(itemId);
     if (!itemDef) { return false; }
     Items::ItemCategory item = itemDef->m_category;
@@ -90,12 +95,13 @@ bool InventoryManager::Use(std::size_t &i_slot) {
             break;
         }
         case Items::ItemCategory::Weapon: {
-            Message m((MessageType) EntityMessage::Weapon_Equiped);
-            m.m_receiver = player;
-            m.m_sender = itemId;
-            m_context->m_systemManager->GetMessageHandler()->Dispatch(m);
+            EquipWeapon(itemId);
+            break;
         }
+        default:
+            break;
     }
+    return true;
 }
 
 bool InventoryManager::RemoveItem(Items::ItemId i_itemId, int i_amount) {
@@ -117,7 +123,13 @@ bool InventoryManager::RemoveItem(Items::ItemId i_itemId, int i_amount) {
 
 bool InventoryManager::RemoveFromSlot(std::size_t i_slot, int i_amount) {
     if (i_slot >= m_inventorySlots.size() || i_amount <= 0 || !m_itemManager) { return false; }
+    // A continuation slot holds no item id of its own; read the item from the slot it extends.
+    if (m_inventorySlots[i_slot].m_isContinuation) {
+        i_slot = m_inventorySlots[i_slot].m_parentIndex;
+        if (i_slot >= m_inventorySlots.size()) { return false; }
+    }
     const Items::ItemDef *item = m_itemManager->GetItemDef(m_inventorySlots[i_slot].m_itemId);
+    if (!item) { return false; }
     if (item->m_category == Items::ItemCategory::Ammo ||
         item->m_category == Items::ItemCategory::Consumable ||
         item->m_category == Items::ItemCategory::AidKit) {
@@ -144,6 +156,7 @@ bool InventoryManager::RemoveFromSlot(std::size_t i_slot, int i_amount) {
             return true;
         }
     }
+    return false;
 }
 
 bool InventoryManager::MoveItem(std::size_t i_from, std::size_t i_to) {

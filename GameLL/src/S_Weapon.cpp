@@ -28,7 +28,18 @@ void S_Weapon::Update(float i_dT) {
 
 void S_Weapon::Notify(const Message &i_message) {
     EntityMessage m = (EntityMessage) i_message.m_type;
+    // Equipping is not an attack: handle it before the attack-in-progress check below.
+    // The item id travels in m_int; m_receiver is the entity that equips it.
+    if (m == EntityMessage::Weapon_Equiped) {
+        C_Weapon *weapon = m_systemMgr->GetEntityManager()->
+                GetComponent<C_Weapon>(i_message.m_receiver, Component::Weapon);
+        if (!weapon) { return; }
+        weapon->SetWeaponEquiped(true);
+        weapon->SetWeaponSelected(static_cast<Items::ItemId>(i_message.m_int));
+        return;
+    }
     C_State *state = m_systemMgr->GetEntityManager()->GetComponent<C_State>(i_message.m_sender, Component::State);
+    if (!state) { return; }
     if (state->GetState() == EntityState::Attack_Crouch || state->GetState() == EntityState::Attack_Gun
         || state->GetState() == EntityState::Attack_Melee) { return; }
     switch (m) {
@@ -44,14 +55,8 @@ void S_Weapon::Notify(const Message &i_message) {
             HandleMeleeAttack(i_message.m_sender);
             break;
         }
-        case EntityMessage::Weapon_Equiped: {
-            C_Weapon *weapon = m_systemMgr->GetEntityManager()->
-                    GetComponent<C_Weapon>(i_message.m_receiver, Component::Weapon);
-            if (!weapon) { break; }
-            weapon->SetWeaponEquiped(true);
-            weapon->SetWeaponSelected(i_message.m_sender);
+        default:
             break;
-        }
     }
 }
 
@@ -69,7 +74,8 @@ sf::Vector2f S_Weapon::GetAimDirection(const sf::Vector2f &i_entityPos, const sf
     sf::Vector2f difference = i_aimPos - origin;
     float length = std::sqrt((difference.x * difference.x)
                              + (difference.y * difference.y));
-    if (length < 0.001);
+    // Aiming at the entity's own position has no direction; callers check for a zero vector.
+    if (length < 0.001f) { return sf::Vector2f(0.f, 0.f); }
     sf::Vector2f direction = difference / length;
     return direction;
 }
@@ -81,15 +87,17 @@ void S_Weapon::HandleCrouchAttack(const EntityId &i_sender) {
     C_Position *senderPos = entityMgr->GetComponent<C_Position>(i_sender, Component::Position);
     if (!senderPos) { return; }
     C_Weapon *weapon = entityMgr->GetComponent<C_Weapon>(i_sender, Component::Weapon);
-    const auto receiver = m_systemMgr->GetSystem<S_NPC>(System::NPC)->FindTheClosestNpc(
-        senderPos->GetPosition(), weapon->GetAttackCrouchRange());
     if (!weapon) { return; }
+    auto *npcSystem = m_systemMgr->GetSystem<S_NPC>(System::NPC);
+    if (!npcSystem) { return; }
+    const auto receiver = npcSystem->FindTheClosestNpc(
+        senderPos->GetPosition(), weapon->GetAttackCrouchRange());
     Items::ItemId weaponSelected = weapon->GetSelectedItem();
     const auto *item = m_systemMgr->GetSharedContext()
             ->m_itemManager->GetItemDef(weaponSelected);
 
     if (!item) {
-        std::cerr << "Melee: invalid weapon ID "
+        std::cerr << "Crouch: invalid weapon ID "
                 << weaponSelected << '\n';
         return;
     }
@@ -130,13 +138,13 @@ void S_Weapon::HandleGunAttack(const EntityId &i_sender) {
     auto entityMgr = m_systemMgr->GetEntityManager();
     C_Weapon *senderWeapon = entityMgr->GetComponent<C_Weapon>(i_sender, Component::Weapon);
     if (!senderWeapon) { return; }
-    if (!senderWeapon->GetWeaponEquiped());
+    if (!senderWeapon->GetWeaponEquiped()) { return; }
     Items::ItemId weaponSelected = senderWeapon->GetSelectedItem();
     const auto *item = m_systemMgr->GetSharedContext()
             ->m_itemManager->GetItemDef(weaponSelected);
 
     if (!item) {
-        std::cerr << "Melee: invalid weapon ID "
+        std::cerr << "Gun: invalid weapon ID "
                 << weaponSelected << '\n';
         return;
     }
@@ -248,7 +256,7 @@ void S_Weapon::HandleMeleeAttack(const EntityId &i_sender) {
 
     if (!item) {
         std::cerr << "Melee: invalid weapon ID "
-                << weaponSelected << 'í\n';
+                << weaponSelected << '\n';
         return;
     }
 

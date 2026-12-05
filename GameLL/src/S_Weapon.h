@@ -22,10 +22,10 @@ public:
     void LoadMaterials() override;
 
     //From here we get normalized vector of direction
-    sf::Vector2f GetAimDirection(const sf::Vector2f &i_entityPos,
-                                 const sf::Vector2f &i_aimPos);
+    static sf::Vector2f GetAimDirection(const sf::Vector2f &i_entityPos,
+                                        const sf::Vector2f &i_aimPos);
 
-    bool SegmentIntersectsRect(
+    static bool SegmentIntersectsRect(
         const sf::Vector2f &start,
         const sf::Vector2f &end,
         const sf::FloatRect &rect,

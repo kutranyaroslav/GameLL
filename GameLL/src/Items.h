@@ -30,6 +30,7 @@ namespace Items {
         } else if (i_category == ItemCategory::AidKit) {
             return "AidKit";
         }
+        return "Unknown";
     }
 
     inline ItemCategory ItemCategoryFromString(const std::string &i_category) {
@@ -46,6 +47,8 @@ namespace Items {
         } else if (i_category == "AidKit") {
             return ItemCategory::AidKit;
         }
+        // Unknown names fall back to a plain item that reads no extra fields.
+        return ItemCategory::Consumable;
     }
 
     struct ItemDef {
