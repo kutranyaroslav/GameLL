@@ -60,6 +60,11 @@ public:
 
     bool IsTransparent() const { return m_transparent; }
 
+    // True for states that draw the world into the window's scene texture. When
+    // no visible state does, the frame skips the scene, light map, bloom and
+    // composite passes entirely.
+    virtual bool DrawsScene() const { return false; }
+
     void SetTranscendent(const bool &i_transcendent) {
         m_transcendent = i_transcendent;
     }
@@ -135,6 +140,9 @@ public:
     void DrawOverlay();
 
     StateContainer::iterator FirstVisibleState();
+
+    // Whether any state that will be drawn this frame draws the world scene.
+    bool VisibleStatesDrawScene();
 
     void ProcessRequests();
 

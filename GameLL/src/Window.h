@@ -20,7 +20,9 @@ public:
 
     bool IsFullScreen();
 
-    void BeginDraw();
+    // i_drawScene false skips clearing the scene and light map textures, for
+    // frames where no state draws the world.
+    void BeginDraw(bool i_drawScene = true);
 
     void EndDraw();
 

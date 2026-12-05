@@ -31,6 +31,7 @@ public :
     // each run for the given number of frames:
     //   <state>:<frames>            switch to menu, game, paused, developement or examine
     //   press:<binding>:<frames>    fire a binding from binding_config.cfg once
+    //   shot:<file.png>:<frames>    save a screenshot of the next frame
     // e.g. "game:120,press:Player_Moveright:60,press:Player_StopMoveright:10".
     // The window closes after the last step.
     // Returns false if the script cannot be parsed.
@@ -40,6 +41,7 @@ private:
     struct SmokeStep {
         StateType m_state;          // used when m_binding is empty
         std::string m_binding;      // "press:<binding>:<frames>" fires this binding once
+        std::string m_screenshot;   // "shot:<file.png>:<frames>" saves the next rendered frame
         unsigned int m_frames;
     };
 
@@ -47,7 +49,12 @@ private:
 
     void AdvanceSmokeScript();
 
+    void PrintSmokeFrameStats() const;
+
+    std::string m_pendingScreenshot;
+
     std::vector<SmokeStep> m_smokeSteps;
+    std::vector<float> m_smokeFrameMs;
     std::size_t m_smokeStep = 0;
     unsigned int m_smokeFrame = 0;
     bool m_smokeActive = false;
@@ -69,6 +76,7 @@ private:
     EntityManagerNew m_entityManager;
     World m_world;
     sf::Clock m_clock;
+    sf::Clock m_frameClock;
     sf::Time m_elapsed;
     unsigned int manualFrame;
 };

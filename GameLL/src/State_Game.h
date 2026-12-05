@@ -20,6 +20,8 @@ public:
 
     void Draw() override;
 
+    bool DrawsScene() const override { return true; }
+
     void Update(const sf::Time &i_time) override;
 
     void MainMenu(EventDetails *i_details);

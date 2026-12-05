@@ -4,6 +4,7 @@
 #include <iostream>
 #include <sstream>
 #include <unordered_map>
+#include <algorithm>
 
 Game::Game() : m_window(),
                m_stateManager(&m_context),
@@ -66,14 +67,28 @@ Window *Game::getWindow() {
 }
 
 void Game::Render() {
-    m_window.BeginDraw();;
+    // Menus and the editor draw only GUI: skip the scene, light map, bloom and
+    // composite passes when no visible state draws the world.
+    const bool drawScene = m_stateManager.VisibleStatesDrawScene();
+    m_window.BeginDraw(drawScene);
     m_stateManager.Draw();
-    m_window.DisplayScene();
+    if (drawScene) { m_window.DisplayScene(); }
     // After the scene is finished, before the GUI: neither is post processed.
     m_stateManager.DrawOverlay();
     m_window.GetRenderWindow()->setView(*m_window.GetUIView());
     m_context.m_guiManager->Draw(m_window.GetRenderWindow());
 
+    if (!m_pendingScreenshot.empty()) {
+        sf::RenderWindow *window = m_window.GetRenderWindow();
+        sf::Texture capture;
+        if (capture.create(window->getSize().x, window->getSize().y)) {
+            capture.update(*window);
+            if (capture.copyToImage().saveToFile(m_pendingScreenshot)) {
+                std::cout << "Saved screenshot " << m_pendingScreenshot << std::endl;
+            }
+        }
+        m_pendingScreenshot.clear();
+    }
     m_window.EndDraw();
 }
 
@@ -97,10 +112,13 @@ bool Game::SetSmokeScript(const std::string &i_script) {
         std::stringstream fields(step);
         std::string field;
         while (std::getline(fields, field, ':')) { parts.push_back(field); }
-        SmokeStep parsed{StateType::MainMenu, "", 0};
+        SmokeStep parsed{StateType::MainMenu, "", "", 0};
         try {
             if (parts.size() == 3 && parts[0] == "press") {
                 parsed.m_binding = parts[1];
+                parsed.m_frames = static_cast<unsigned int>(std::stoul(parts[2]));
+            } else if (parts.size() == 3 && parts[0] == "shot") {
+                parsed.m_screenshot = parts[1];
                 parsed.m_frames = static_cast<unsigned int>(std::stoul(parts[2]));
             } else if (parts.size() == 2) {
                 const auto state = states.find(parts[0]);
@@ -124,9 +142,26 @@ bool Game::SetSmokeScript(const std::string &i_script) {
     return true;
 }
 
+void Game::PrintSmokeFrameStats() const {
+    if (m_smokeFrameMs.size() < 2) { return; }
+    // The first frame includes start-up; leave it out.
+    std::vector<float> frames(m_smokeFrameMs.begin() + 1, m_smokeFrameMs.end());
+    std::sort(frames.begin(), frames.end());
+    double total = 0.0;
+    for (float ms: frames) { total += ms; }
+    auto at = [&frames](double i_fraction) {
+        return frames[std::min(frames.size() - 1, static_cast<std::size_t>(i_fraction * frames.size()))];
+    };
+    std::cout << "Frame times over " << frames.size() << " frames: avg " << total / frames.size()
+            << " ms, p50 " << at(0.50) << " ms, p95 " << at(0.95) << " ms, p99 " << at(0.99)
+            << " ms, max " << frames.back() << " ms" << std::endl;
+}
+
 void Game::StartSmokeStep() {
     const SmokeStep &step = m_smokeSteps[m_smokeStep];
-    if (step.m_binding.empty()) {
+    if (!step.m_screenshot.empty()) {
+        m_pendingScreenshot = step.m_screenshot;
+    } else if (step.m_binding.empty()) {
         m_stateManager.SwitchTo(step.m_state);
     } else if (!m_window.GetEventManager()->Trigger(step.m_binding)) {
         std::cout << "Smoke: nothing is bound to " << step.m_binding << " in this state" << std::endl;
@@ -135,10 +170,12 @@ void Game::StartSmokeStep() {
 
 void Game::AdvanceSmokeScript() {
     if (!m_smokeActive) { return; }
+    m_smokeFrameMs.push_back(m_frameClock.restart().asSeconds() * 1000.f);
     if (++m_smokeFrame < m_smokeSteps[m_smokeStep].m_frames) { return; }
     m_smokeFrame = 0;
     if (++m_smokeStep >= m_smokeSteps.size()) {
         m_smokeActive = false;
+        PrintSmokeFrameStats();
         std::cout << "Smoke script finished" << std::endl;
         m_window.Close();
         return;

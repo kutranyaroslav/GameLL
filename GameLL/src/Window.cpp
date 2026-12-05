@@ -77,8 +77,9 @@ void Window::OnResize(const sf::Vector2u &i_size) {
             // the art is pixel art: never interpolate when the scene is blitted
             m_sceneTexture.setSmooth(false);
         }
-        // The light map is smoothed: it is a soft gradient, not art.
-        if (m_lightmapTexture.create(i_size.x, i_size.y)) {
+        // The light map is a soft gradient, not art: render it at half resolution
+        // (a quarter of the pixels to fill) and let smoothing upscale it.
+        if (m_lightmapTexture.create(std::max(1u, i_size.x / 2), std::max(1u, i_size.y / 2))) {
             m_lightmapTexture.setSmooth(true);
         }
     }
@@ -128,8 +129,9 @@ void Window::ToggleFullScreen(EventDetails *i_details) {
     Create();
 }
 
-void Window::BeginDraw() {
+void Window::BeginDraw(bool i_drawScene) {
     m_window.clear(sf::Color::Black);
+    if (!i_drawScene) { return; }
     m_sceneTexture.clear(sf::Color::Black);
     // White, not the ambient colour: a state that never builds a light map
     // leaves the scene at full brightness instead of pitch black.
@@ -142,10 +144,14 @@ void Window::EndDraw() { m_window.display(); }
 // did not reach, and it still works on a driver with no GLSL at all.
 void Window::ApplyLightmap() {
     if (!m_lightingEnabled) { return; }
-    if (m_lightmapTexture.getSize() != m_sceneTexture.getSize()) { return; }
+    const sf::Vector2u lightSize = m_lightmapTexture.getSize();
+    const sf::Vector2u sceneSize = m_sceneTexture.getSize();
+    if (lightSize.x == 0 || lightSize.y == 0 || sceneSize.x == 0 || sceneSize.y == 0) { return; }
     m_lightmapTexture.display();
     m_sceneTexture.setView(m_sceneTexture.getDefaultView());
-    m_sceneTexture.draw(sf::Sprite(m_lightmapTexture.getTexture()), sf::BlendMultiply);
+    sf::Sprite lightmap(m_lightmapTexture.getTexture());
+    lightmap.setScale(static_cast<float>(sceneSize.x) / lightSize.x, static_cast<float>(sceneSize.y) / lightSize.y);
+    m_sceneTexture.draw(lightmap, sf::BlendMultiply);
     m_sceneTexture.display();
 }
 

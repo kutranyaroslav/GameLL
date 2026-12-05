@@ -242,7 +242,8 @@ void Map::Draw(sf::RenderTarget &i_target, const sf::View &i_view, unsigned int 
     sf::Vector2i tileBegin(floor(viewSpace.left / Sheet::Tile_Size), floor(viewSpace.top / Sheet::Tile_Size));
     sf::Vector2i tileEnd(ceil((viewSpace.left + viewSpace.width) / Sheet::Tile_Size),
                          ceil((viewSpace.top + viewSpace.height) / Sheet::Tile_Size));
-    unsigned int count = 0;
+    // Tiles are Tile_Size squares on a grid and never overlap, so batching them by
+    // texture draws the same picture with one draw call per tileset texture.
     for (int x = tileBegin.x; x <= tileEnd.x; ++x) {
         for (int y = tileBegin.y; y <= tileEnd.y; ++y) {
             if (x < 0 || y < 0) { continue; }
@@ -257,10 +258,10 @@ void Map::Draw(sf::RenderTarget &i_target, const sf::View &i_view, unsigned int 
 
             sf::Sprite &sprite = tile->m_properties->m_sprite;
             sprite.setPosition(x * Sheet::Tile_Size, y * Sheet::Tile_Size);
-            i_target.draw(sprite);
-            ++count;
+            m_tileBatch.Add(sprite);
         }
     }
+    m_tileBatch.Draw(i_target);
 }
 
 bool Map::PlaceEditorEntity(const std::string &name, sf::Vector2f position, unsigned layer, int *placedId) {
