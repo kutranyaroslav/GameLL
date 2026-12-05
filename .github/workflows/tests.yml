@@ -1,0 +1,75 @@
+name: GameLL Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Build and test on Windows
+    runs-on: windows-2022
+    timeout-minutes: 30
+
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: 1. Download project
+        uses: actions/checkout@v7
+
+      - name: 2. Install SFML 2.6.1
+        run: |
+          $archive = "$env:RUNNER_TEMP\sfml.zip"
+          $destination = "$env:RUNNER_TEMP\dependencies"
+
+          Invoke-WebRequest `
+            -Uri "https://www.sfml-dev.org/files/SFML-2.6.1-windows-vc17-64-bit.zip" `
+            -OutFile $archive
+
+          Expand-Archive -Path $archive -DestinationPath $destination
+
+          $sfml = "$destination\SFML-2.6.1"
+
+          if (!(Test-Path "$sfml\include\SFML\Config.hpp")) {
+            throw "SFML installation was not found"
+          }
+
+          "SFML_ROOT=$sfml" >> $env:GITHUB_ENV
+          "$sfml\bin" >> $env:GITHUB_PATH
+
+      - name: 3. Configure CMake
+        run: |
+          cmake -S GameLL -B GameLL/build `
+            -G "Visual Studio 17 2022" -A x64 `
+            "-DSFML_ROOT=$env:SFML_ROOT" `
+            "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_DEBUG=$env:GITHUB_WORKSPACE/GameLL/build"
+
+      - name: 4. Build tests
+        run: |
+          cmake --build GameLL/build `
+            --config Debug `
+            --target GameLLUnitTests GameLLIntegrationTests `
+            --parallel 2
+
+      - name: 5. Run unit tests
+        run: |
+          ctest --test-dir GameLL/build `
+            -C Debug `
+            -L "^unit$" `
+            --output-on-failure `
+            --no-tests=error `
+            --timeout 60
+
+      - name: 6. Run integration tests
+        run: |
+          ctest --test-dir GameLL/build `
+            -C Debug `
+            -L "^integration$" `
+            --output-on-failure `
+            --no-tests=error `
+            --timeout 60
