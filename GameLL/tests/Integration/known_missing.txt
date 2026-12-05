@@ -1,0 +1,138 @@
+# Known gaps checked by ContentTests.cpp. Each line is one broken reference.
+# These files are not in the repository (art, or configs that were never committed).
+# Remove a line once the file is added; the test fails until you do.
+entity: Note (MAP1.map)
+entity: Spanner (MAP1.map)
+entity: Zombie1 (MAP1.map)
+entity: Zombie3 (MAP1.map)
+entity: Zombie4 (MAP1.map)
+entity: Zombie5 (MAP1.map)
+file in audios.cfg: Assets/Sounds/Interaction/Doors/DoorBunker1_Close.mp3
+file in audios.cfg: Assets/Sounds/Interaction/Doors/doorbunkertest.mp3
+file in audios.cfg: Assets/Sounds/Interaction/Weapon/MeleeAttackDefault/MeleeAttack.mp3
+file in audios.cfg: Assets/Sounds/Interaction/Weapon/WeaponDefault/SignleShotWeaponDefault.mp3
+file in audios.cfg: Assets/Sounds/NPC/Zombies/Die/ZombieDie.mp3
+file in audios.cfg: Assets/Sounds/NPC/Zombies/Hurt/ZombieHurt.mp3
+file in textures.cfg: /Assets/Hud/Icons/AidKit.png
+file in textures.cfg: /Assets/Sprites/DoorSprite1.png
+file in textures.cfg: /Assets/Sprites/Note.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 1/Attack1.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 1/Attack2.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 1/Attack3.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 1/Attack4.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 1/Attack5.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 1/CrouchRun.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 1/Die.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 1/Die2.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 1/Idle.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 1/Idle2.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 1/Run.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 1/TakeDamage.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 1/Taunt.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 1/WakeUp.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 1/Walk.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 2/Attack1.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 2/Attack2.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 2/Attack3.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 2/Attack4.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 2/Attack5.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 2/CrouchRun.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 2/Die.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 2/Die2.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 2/Idle.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 2/Idle2.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 2/Run.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 2/TakeDamage.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 2/Taunt.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 2/WakeUp.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 2/Walk.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 3/Attack1.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 3/Attack2.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 3/Attack3.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 3/Attack4.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 3/Attack5.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 3/CrouchRun.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 3/Die.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 3/Die2.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 3/Idle.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 3/Idle2.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 3/Run.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 3/TakeDamage.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 3/Taunt.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 3/WakeUp.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 3/Walk.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 4/Attack1.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 4/Attack2.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 4/Attack3.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 4/Attack4.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 4/Attack5.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 4/CrouchRun.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 4/Die.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 4/Die2.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 4/Idle.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 4/Idle2.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 4/Run.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 4/TakeDamage.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 4/Taunt.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 4/WakeUp.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 4/Walk.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 5/Attack1.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 5/Attack2.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 5/Attack3.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 5/Attack4.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 5/Attack5.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 5/CrouchRun.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 5/Die.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 5/Die2.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 5/Idle.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 5/Idle2.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 5/Run.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 5/TakeDamage.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 5/Taunt.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 5/WakeUp.png
+file in textures.cfg: /Assets/Sprites/RuralZombie 5/Walk.png
+file in textures.cfg: /Assets/Sprites/Screwdriver.png
+file in textures.cfg: /Assets/Sprites/Spanner.png
+file in textures.cfg: /Assets/Sprites/Survivor 2/Attack1.png
+file in textures.cfg: /Assets/Sprites/Survivor 2/Attack3.png
+file in textures.cfg: /Assets/Sprites/Survivor 2/Attack4.png
+file in textures.cfg: /Assets/Sprites/Survivor 2/CrouchIdle.png
+file in textures.cfg: /Assets/Sprites/Survivor 2/CrouchRun.png
+file in textures.cfg: /Assets/Sprites/Survivor 2/Die.png
+file in textures.cfg: /Assets/Sprites/Survivor 2/Idle.png
+file in textures.cfg: /Assets/Sprites/Survivor 2/Idle2.png
+file in textures.cfg: /Assets/Sprites/Survivor 2/Reload.png
+file in textures.cfg: /Assets/Sprites/Survivor 2/Run.png
+file in textures.cfg: /Assets/Sprites/Survivor 2/RunBackwards.png
+file in textures.cfg: /Assets/Sprites/Survivor 2/StrafeLeft.png
+file in textures.cfg: /Assets/Sprites/Survivor 2/StrafeRight.png
+file in textures.cfg: /Assets/Sprites/Survivor 2/TakeDamage.png
+file in textures.cfg: /Assets/Sprites/WeaponDefault.png
+file in textures.cfg: /Assets/Tilemaps/BunkerObjects1.png
+file in textures.cfg: /Assets/Tilemaps/BunkerObjects2.png
+file in textures.cfg: /Assets/Tilemaps/BunkerObjects3Weapon.png
+file in textures.cfg: /Assets/Tilemaps/BunkerObjects4Flora.png
+file in textures.cfg: /Assets/Tilemaps/BunkerObjects4Flora2.png
+file in textures.cfg: /Assets/Tilemaps/BunkerTileset1.png
+file in textures.cfg: /Assets/Tilemaps/BunkerTileset2.png
+file in textures.cfg: /Assets/Tilemaps/BunkerTileset3.png
+file in textures.cfg: /Assets/Tilemaps/SpaceTilesetFloor.png
+file in textures.cfg: /Assets/Tilemaps/SpaceTilesetWalls.png
+file in textures.cfg: /Assets/Tilemaps/SpaceTilesetWalls2.png
+file in textures.cfg: /Assets/Tilemaps/Tile_A2-2.png
+file in textures.cfg: /Assets/Tilemaps/Tile_A2-3.png
+file in textures.cfg: /Assets/Tilemaps/Tilemap1_Test.jpg
+file in textures.cfg: /Assets/Tilemaps/scifi_objects.png
+file in textures.cfg: /Assets/Tilemaps/scifi_objects2.png
+file in textures.cfg: /Assets/Tilemaps/scifi_tileset_01.png
+file in textures.cfg: /Assets/Tilemaps/scifi_tileset_02.png
+file in textures.cfg: /Assets/Tilemaps/tile-B-01.png
+file in textures.cfg: /Assets/Tilemaps/tile-B-02.png
+file in textures.cfg: /Assets/Tilemaps/tile-B-03.png
+file in textures.cfg: /Assets/Tilemaps/tile-B-04.png
+file in textures.cfg: /Assets/Tilemaps/tile-B-05.png
+file in textures.cfg: /Assets/Tilemaps/tileTest2.png
+item icon: AidKitBoost (AidKidBoost)
+sheet: AidKit (AidKit.entity)
+sound: MeleeAttack (PLAYER.entity)
+sound: WeaponDefaultSingleShot (PLAYER.entity)

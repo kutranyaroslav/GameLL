@@ -27,10 +27,14 @@ void S_HP::Notify(const Message &i_message) {
             break;
         }
         case EntityMessage::Attack_Finished: {
-            HandleDamage(i_message.m_int, i_message.m_receiver);
             C_HP *hp = m_systemMgr->GetEntityManager()
                     ->GetComponent<C_HP>(i_message.m_receiver, Component::HP);
-            if (hp->GetHealth() <= 0) {
+            if (!hp) { break; }
+            const bool wasAlive = hp->GetHealth() > 0;
+            HandleDamage(i_message.m_int, i_message.m_receiver);
+            // Only the hit that ends a life kills: hitting a corpse again must not
+            // restart the dying state or send Dead twice.
+            if (wasAlive && hp->GetHealth() <= 0) {
                 Message m((MessageType) EntityMessage::Switch_State);
                 m.m_receiver = i_message.m_receiver;
                 m.m_int = (int) EntityState::Dying;

@@ -95,6 +95,7 @@ FetchContent_MakeAvailable(googletest)
 
 file(GLOB_RECURSE UNIT_TEST_SOURCES CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/Unit/*.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/Integration/*.cpp"
 )
 
 # Display discovered test source files
