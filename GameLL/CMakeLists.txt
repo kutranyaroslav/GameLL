@@ -72,5 +72,59 @@ endif()
 # so Utils::GetWorkingDirectory() + relative paths (Assets/..., nav/..., src/Materials/...)
 # keep resolving the same way they did under VS.
 set_target_properties(GameLL PROPERTIES
-    VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+
+
+enable_testing()
+
+include(FetchContent)
+
+FetchContent_Declare(
+        googletest
+        GIT_REPOSITORY https://github.com/google/googletest.git
+        GIT_TAG v1.15.2
+)
+
+set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+
+FetchContent_MakeAvailable(googletest)
+
+file(GLOB_RECURSE UNIT_TEST_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/Unit/*.cpp"
+)
+
+# Display discovered test source files
+message(STATUS "Unit test sources: ${UNIT_TEST_SOURCES}")
+
+add_executable(GameLLUnitTests
+        ${UNIT_TEST_SOURCES}
+        src/C_SoundEmitter.cpp
+        src/C_HP.cpp
+)
+
+target_include_directories(GameLLUnitTests PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/src"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/dev"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Materials"
+)
+
+target_compile_definitions(
+        GameLLUnitTests PRIVATE SFML_STATIC
+)
+
+get_target_property(
+        GAMELL_TEST_LIBRARIES
+        GameLL
+        LINK_LIBRARIES
+)
+
+target_link_libraries(GameLLUnitTests PRIVATE
+        GTest::gtest_main
+        ${GAMELL_TEST_LIBRARIES}
+)
+
+include(GoogleTest)
+
+gtest_discover_tests(GameLLUnitTests
+        PROPERTIES LABELS "unit"
 )
