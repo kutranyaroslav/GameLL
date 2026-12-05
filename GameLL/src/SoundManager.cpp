@@ -203,7 +203,7 @@ bool SoundManager::SetPosition(const SoundId &i_sound, const sf::Vector3f &i_pos
 bool SoundManager::IsPlaying(const SoundId &i_sound) {
     auto &container = m_audio[m_currentState];
     auto sound = container.find(i_sound);
-    return sound == container.end() ? false : sound->second.second->getStatus();
+    return sound != container.end() && sound->second.second->getStatus() == sf::SoundSource::Playing;
 }
 
 SoundProps *SoundManager::GetSoundProperties(const std::string &i_soundName) {

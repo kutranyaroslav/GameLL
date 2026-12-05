@@ -226,6 +226,7 @@ void S_SheetAnimation::HandleEvent(const EntityId &i_entity, const EntityEvent &
                             ? sprite->GetSpriteSheet()->
                             SetStateAnimation(state->GetState(), "Door_Opened", true, true)
                             : sprite->GetSpriteSheet()->SetStateAnimation(state->GetState(), "Door_Closed", true, true);
+                        break;
                     }
                     case EntityType::Item: {
                         EntityState entityState = state->GetState();

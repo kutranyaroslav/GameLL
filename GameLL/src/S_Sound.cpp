@@ -177,6 +177,7 @@ void S_Sound::Notify(const Message &i_message) {
                 }*/
 
             EmitSound(i_message.m_receiver, sound, true, isListener, i_message.m_int);
+            break;
         }
         case EntityMessage::Direction_Changed: {
             if (!isListener) { return; }
