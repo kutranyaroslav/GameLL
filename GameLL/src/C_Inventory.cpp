@@ -86,9 +86,11 @@ Items::ItemId C_Inventory::GetIdByStringId(const std::string &i_stringId) const 
 }
 
 const std::string &C_Inventory::GetIcon(const Items::ItemId i_itemId) const {
+    static const std::string empty;
     if (m_inventoryManager) {
         return m_inventoryManager->GetIcon(i_itemId);
-    } else { return ""; }
+    }
+    return empty;
 }
 
 void C_Inventory::setQuestItemWasUsed(const std::size_t &i_slot, const bool &i_used) {

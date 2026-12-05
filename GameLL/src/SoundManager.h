@@ -38,7 +38,7 @@ public:
     SoundProps *GetSoundProperties(const std::string &i_soundName);
 
     //getters
-    const SoundId &GetSoundId(const std::string &i_soundName);
+    SoundId GetSoundId(const std::string &i_soundName);
 
     static const int Max_Sounds = 150;
     static const int Sound_Cache = 75;

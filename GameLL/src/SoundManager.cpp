@@ -215,7 +215,7 @@ SoundProps *SoundManager::GetSoundProperties(const std::string &i_soundName) {
     return &soundprops->second;
 }
 
-const SoundId &SoundManager::GetSoundId(const std::string &i_soundName) {
+SoundId SoundManager::GetSoundId(const std::string &i_soundName) {
     for (auto &itr: m_audio[m_currentState]) {
         if (itr.second.first.m_name == i_soundName) { return itr.first; }
     }
