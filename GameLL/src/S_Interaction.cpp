@@ -46,7 +46,10 @@ S_Interaction::S_Interaction(SystemManager *i_systemMgr) : S_Base(System::Intera
 }
 
 S_Interaction::~S_Interaction() {
-    m_systemMgr->GetSharedContext()->m_eventManager->RemoveCallback(StateType(0), "Key_E");
+    SharedContext *context = m_systemMgr->GetSharedContext();
+    if (context && context->m_eventManager) {
+        context->m_eventManager->RemoveCallback(StateType(0), "Key_E");
+    }
 }
 
 void S_Interaction::HandleEvent(const EntityId &i_entity, const EntityEvent &i_event) {
@@ -311,7 +314,7 @@ ItemManager *S_Interaction::GetItemManager() const {
 }
 
 void S_Interaction::LoadMaterials() {
-    std::string path = Utils::GetWorkingDirectory() + "src//Materials/";
+    std::string path = Utils::GetWorkingDirectory() + "src/Materials/";
     for (const auto &entry: std::filesystem::directory_iterator(path)) {
         if (entry.path().extension() == ".material") {
             LoadMaterial(entry.path().stem().string());
@@ -343,7 +346,7 @@ void S_Interaction::InjectCallback() {
 
 
 void S_Interaction::LoadMaterial(const std::string &i_materialName) {
-    std::string path = Utils::GetWorkingDirectory() + "//src//Materials//" + i_materialName + ".material";
+    std::string path = Utils::GetWorkingDirectory() + "src/Materials/" + i_materialName + ".material";
     std::ifstream file(path);
     if (!file.is_open()) { return; }
     std::string line;

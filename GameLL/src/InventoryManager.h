@@ -3,11 +3,6 @@
 #include "Items.h"
 #include "EventManager.h"
 #include <vector>
-#ifdef min
-#pragma message("================================")
-#pragma message("MIN IS DEFINED HERE")
-#pragma message("================================")
-#endif
 #define SLOTS_AMOUNT_START 12
 inline constexpr std::size_t INVENTORY_GRID_COLUMNS = 4;
 

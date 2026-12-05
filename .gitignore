@@ -369,3 +369,7 @@ FodyWeavers.xsd
 /cmake-build-debug
 /cmake-build-debug-ninja
 /cmake-build-debug-visual-studio    
+# CMake build folders
+build/
+build-*/
+cmake-build-*/

@@ -4,10 +4,17 @@ project(GameLL LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-set(SFML_ROOT "C:/SFML-2.6.1" CACHE PATH "Path to extracted SFML")
+option(GAMELL_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer (GCC/Clang)" OFF)
 
-include_directories("${SFML_ROOT}/include")
-link_directories("${SFML_ROOT}/lib")
+if(WIN32)
+    # Windows: the prebuilt static SFML 2.6.1 from sfml-dev.org, as in GameLL.vcxproj.
+    set(SFML_ROOT "C:/SFML-2.6.1" CACHE PATH "Path to extracted SFML")
+    include_directories("${SFML_ROOT}/include")
+    link_directories("${SFML_ROOT}/lib")
+else()
+    # Linux/macOS: the system SFML (e.g. apt install libsfml-dev, brew install sfml@2).
+    find_package(SFML 2.5 COMPONENTS graphics window system audio network REQUIRED)
+endif()
 
 file(GLOB_RECURSE GAMELL_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
@@ -29,25 +36,32 @@ target_include_directories(GameLLCore PUBLIC
 
 # Matches GameLL.vcxproj exactly: static SFML, same define, same extra
 # dependency libs the static SFML libs need pulled in directly.
-target_compile_definitions(GameLLCore PUBLIC SFML_STATIC)
+if(WIN32)
+    target_compile_definitions(GameLLCore PUBLIC SFML_STATIC)
+    set(SFML_MODULES graphics window system audio network)
+    foreach(mod ${SFML_MODULES})
+        target_link_libraries(GameLLCore PUBLIC
+            debug sfml-${mod}-s-d
+            optimized sfml-${mod}-s
+        )
+    endforeach()
+    target_link_libraries(GameLLCore PUBLIC
+        opengl32 freetype winmm gdi32 openal32
+        flac vorbisenc vorbisfile vorbis ogg
+        ws2_32
+    )
+else()
+    target_link_libraries(GameLLCore PUBLIC
+        sfml-graphics sfml-window sfml-system sfml-audio sfml-network)
+endif()
+
 if(MSVC)
     target_compile_options(GameLLCore PRIVATE /showIncludes)
 endif()
 
-set(SFML_MODULES graphics window system audio network)
-foreach(mod ${SFML_MODULES})
-    target_link_libraries(GameLLCore PUBLIC
-        debug sfml-${mod}-s-d
-        optimized sfml-${mod}-s
-    )
-endforeach()
-
-if(WIN32)
-    target_link_libraries(GameLLCore PUBLIC
-        opengl32 freetype winmm gdi32 openal32
-        flac vorbisenc vorbisfile vorbis ogg
-        ws2_32 shlwapi
-    )
+if(GAMELL_SANITIZE AND NOT MSVC)
+    target_compile_options(GameLLCore PUBLIC -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(GameLLCore PUBLIC -fsanitize=address,undefined)
 endif()
 
 add_executable(GameLL "${GAMELL_MAIN}")

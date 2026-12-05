@@ -117,7 +117,7 @@ bool Map::SaveTilesetHitbox(const std::string &i_name, const TileInfo *i_tile) {
     if (!i_tile) { return false; }
     auto source = m_tilesetPaths.find(i_name);
     if (source == m_tilesetPaths.end()) { return false; }
-    const std::string fileName = Utils::GetWorkingDirectory() + "nav//" + source->second;
+    const std::string fileName = Utils::GetWorkingDirectory() + "nav/" + source->second;
     std::ifstream input(fileName);
     if (!input.is_open()) { return false; }
 
@@ -543,7 +543,7 @@ void Map::PurgeTileSet() {
 bool Map::LoadTiles(const std::string &i_name, const std::string &i_path, const std::string &i_texture,
                     TileSet &i_outTiles) {
     std::ifstream file;
-    file.open(Utils::GetWorkingDirectory() + "nav//" + i_path);
+    file.open(Utils::GetWorkingDirectory() + "nav/" + i_path);
     if (file.is_open()) {
         std::string line;
         while (std::getline(file, line)) {
@@ -619,8 +619,8 @@ bool Map::LoadTiles(const std::string &i_name, const std::string &i_path, const 
 void Map::LoadMap(const std::string &i_path) {
     if (m_tilesets.empty()) { return; }
     std::ifstream file;
-    file.open(Utils::GetWorkingDirectory() + "Assets//Maps//" + i_path);
-    m_mapFileName = Utils::GetWorkingDirectory() + "Assets//Maps//" + i_path;
+    file.open(Utils::GetWorkingDirectory() + "Assets/maps/" + i_path);
+    m_mapFileName = Utils::GetWorkingDirectory() + "Assets/maps/" + i_path;
     if (file.is_open()) {
         std::string line;
         while (std::getline(file, line)) {

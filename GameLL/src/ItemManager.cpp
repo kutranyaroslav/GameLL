@@ -11,7 +11,7 @@ ItemManager::ItemManager() {
 
 // row format: id "Name" icon maxStack category keyItem(0/1) useAmount ["Description"] [slotWidth]
 void ItemManager::LoadItems(const std::string &i_file) {
-    std::string path = Utils::GetWorkingDirectory() + "nav//" + i_file;
+    std::string path = Utils::GetWorkingDirectory() + "nav/" + i_file;
     std::ifstream in(path);
     if (!in.is_open()) {
         std::cerr << "! ItemManager: can not open " << path << "\n";

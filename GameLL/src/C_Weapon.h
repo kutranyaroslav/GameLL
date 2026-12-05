@@ -6,7 +6,7 @@
 #define GAMELL_C_WEAPON_H
 #include "C_Base.h"
 #include "C_State.h"
-#include "SFML\Graphics.hpp"
+#include <SFML/Graphics.hpp>
 #include "EntityManagerNew.h"
 #include "Items.h"
 #include "Directions.h"

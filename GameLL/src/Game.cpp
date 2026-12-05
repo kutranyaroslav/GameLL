@@ -30,7 +30,7 @@ Game::Game() : m_window(),
     m_systemManager.GetSystem<S_Interaction>(System::Interaction)->LoadMaterials();
     //TO DO Erase after developement done
     m_systemManager.SetSharedContext(&m_context);
-    m_context.m_errorLogManager->GetInstance()->createFile(Utils::GetWorkingDirectory() + "src//dev//devlog.txt");
+    m_context.m_errorLogManager->GetInstance()->createFile(Utils::GetWorkingDirectory() + "src/dev/devlog.txt");
     m_systemManager.GetSystem<S_Sound>(System::Sound)->SetUp(&m_audioManager, &m_soundManager);
     m_systemManager.GetSystem<S_Interaction>(System::Interaction)->InjectCallback();
     m_stateManager.SwitchTo(StateType::MainMenu);

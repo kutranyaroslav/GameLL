@@ -6,7 +6,6 @@
 #include <algorithm>
 
 #include "StateManager.h"
-#undef min
 InventoryManager::InventoryManager(
     ItemManager *i_itemManager,
     CraftManager *i_craftManager

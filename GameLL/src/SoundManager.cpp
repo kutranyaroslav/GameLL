@@ -224,7 +224,7 @@ SoundId SoundManager::GetSoundId(const std::string &i_soundName) {
 
 bool SoundManager::LoadProperties(const std::string &i_name) {
     std::ifstream file;
-    file.open(Utils::GetWorkingDirectory() + "Assets//SoundsFiles//" + i_name + ".sound");
+    file.open(Utils::GetWorkingDirectory() + "Assets/SoundsFiles/" + i_name + ".sound");
     if (!file.is_open()) { return false; }
     SoundProps props;
     std::string line;
