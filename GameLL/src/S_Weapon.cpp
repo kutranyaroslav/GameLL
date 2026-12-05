@@ -11,6 +11,7 @@
 #include "S_NPC.h"
 #include "S_Collision.h"
 #include "Ballistics.h"
+#include "S_HP.h"
 #include "C_HP.h"
 #include "C_Type.h"
 #include "C_Interactable.h"
@@ -39,11 +40,13 @@ S_Weapon::S_Weapon(SystemManager *i_systemManager) : S_Base(System::Weapon, i_sy
 
 void S_Weapon::Update(float i_dT) {
     m_effects.Update(i_dT);
+    UpdateGrenades(i_dT);
     auto *entities = m_systemMgr->GetEntityManager();
     for (EntityId entity: m_entities) {
         C_Weapon *weapon = entities->GetComponent<C_Weapon>(entity, Component::Weapon);
         if (!weapon) { continue; }
         weapon->m_cooldown = std::max(0.f, weapon->m_cooldown - i_dT);
+        weapon->m_throwCooldown = std::max(0.f, weapon->m_throwCooldown - i_dT);
         if (weapon->m_reloadLeft > 0.f) {
             weapon->m_reloadLeft -= i_dT;
             if (weapon->m_reloadLeft <= 0.f) {
@@ -502,7 +505,158 @@ S_Weapon::HudInfo S_Weapon::GetHudInfo(const EntityId &i_entity) {
 void S_Weapon::RenderEffects(Window *i_wind) {
     if (!i_wind) { return; }
     m_effects.Render(*i_wind->GetSceneTexture());
+    DrawGrenades(*i_wind->GetSceneTexture());
 }
+
+const WeaponDef *S_Weapon::NextThrowable(Items::ItemId *o_item) {
+    SharedContext *context = m_systemMgr->GetSharedContext();
+    if (!context || !context->m_inventoryManager || !context->m_itemManager) { return nullptr; }
+    InventoryManager *inventory = context->m_inventoryManager;
+    for (std::size_t i = 0; i < inventory->GetSlotCount(); ++i) {
+        const InventorySlot *slot = inventory->GetSlot(i);
+        if (!slot || slot->m_isContinuation || slot->m_amount <= 0) { continue; }
+        const Items::ItemDef *item = context->m_itemManager->GetItemDef(slot->m_itemId);
+        if (!item || item->m_category != Items::ItemCategory::Throwable) { continue; }
+        const WeaponDef *def = m_catalog.Find(item->m_stringID);
+        if (!def || !def->m_thrown) { continue; }
+        if (o_item) { *o_item = slot->m_itemId; }
+        return def;
+    }
+    return nullptr;
+}
+
+int S_Weapon::GrenadeCount(std::string *o_name) {
+    Items::ItemId item = Items::INVALID_ITEM_ID;
+    const WeaponDef *def = NextThrowable(&item);
+    if (!def) { return 0; }
+    if (o_name) { *o_name = def->m_name; }
+    return m_systemMgr->GetSharedContext()->m_inventoryManager->CountItem(item);
+}
+
+bool S_Weapon::ThrowGrenade(const EntityId &i_entity) {
+    auto *entities = m_systemMgr->GetEntityManager();
+    auto *weapon = entities->GetComponent<C_Weapon>(i_entity, Component::Weapon);
+    auto *position = entities->GetComponent<C_Position>(i_entity, Component::Position);
+    auto *movable = entities->GetComponent<C_Movable>(i_entity, Component::Movable);
+    auto *state = entities->GetComponent<C_State>(i_entity, Component::State);
+    if (!weapon || !position || !movable || weapon->m_throwCooldown > 0.f) { return false; }
+    if (state && state->GetState() == EntityState::Dying) { return false; }
+    Items::ItemId item = Items::INVALID_ITEM_ID;
+    const WeaponDef *def = NextThrowable(&item);
+    if (!def) { return false; }
+
+    const sf::Vector2f body = position->GetPosition();
+    const bool aiming = state && (state->GetState() == EntityState::Targeting ||
+                                  state->GetState() == EntityState::Targeting_Run ||
+                                  state->GetState() == EntityState::Attack_Gun);
+    sf::Vector2f target;
+    if (aiming) {
+        const sf::RectangleShape *aim = weapon->GetAim();
+        target = aim->getTransform().transformPoint(aim->getSize() * 0.5f);
+    } else {
+        const float angle = static_cast<float>(static_cast<int>(movable->GetDirection())) * 0.78539816f;
+        target = body + sf::Vector2f(std::cos(angle), std::sin(angle)) * def->m_throwRange * 0.6f;
+    }
+    if (!m_systemMgr->GetSharedContext()->m_inventoryManager->RemoveItem(item, 1)) { return false; }
+    m_grenades.push_back({Throwables::Launch(body, target, def->m_throwRange), def->m_fuse,
+                          position->getElevation(), def});
+    weapon->m_throwCooldown = 0.9f;
+    PlaySound(def->m_reloadSound, body, position->getElevation());
+    return true;
+}
+
+void S_Weapon::UpdateGrenades(float i_dT) {
+    SharedContext *context = m_systemMgr->GetSharedContext();
+    Map *map = context && context->m_world ? context->m_world->GetCurrentMap() : nullptr;
+    const auto solid = [map](int x, int y, sf::FloatRect &o_bounds) { return map && map->SolidTileBounds(x, y, o_bounds); };
+    for (std::size_t i = 0; i < m_grenades.size();) {
+        LiveGrenade &grenade = m_grenades[i];
+        if (Throwables::Step(grenade.m_projectile, i_dT, static_cast<float>(Sheet::Tile_Size), solid)) {
+            PlaySound(grenade.m_def->m_bounceSound, grenade.m_projectile.m_position, grenade.m_elevation);
+        }
+        grenade.m_fuse -= i_dT;
+        if (grenade.m_fuse <= 0.f) {
+            const LiveGrenade blast = grenade;
+            m_grenades.erase(m_grenades.begin() + static_cast<long>(i));
+            Explode(blast);
+            continue;
+        }
+        // The LED blinks faster as the fuse runs down.
+        const float period = 0.08f + 0.42f * std::clamp(grenade.m_fuse / std::max(0.01f, grenade.m_def->m_fuse), 0.f, 1.f);
+        if (std::fmod(grenade.m_fuse, period) < period * 0.45f) {
+            m_effects.AddLight(grenade.m_projectile.m_position - sf::Vector2f(0.f, grenade.m_projectile.m_height), 30.f,
+                               sf::Color(255, 40, 30, 210));
+        }
+        ++i;
+    }
+}
+
+void S_Weapon::Explode(const LiveGrenade &i_grenade) {
+    const sf::Vector2f centre = i_grenade.m_projectile.m_position;
+    const WeaponDef &def = *i_grenade.m_def;
+    m_effects.AddExplosion(centre, def.m_blastRadius);
+    PlaySound(def.m_fireSound, centre, i_grenade.m_elevation);
+    SharedContext *context = m_systemMgr->GetSharedContext();
+    Map *map = context && context->m_world ? context->m_world->GetCurrentMap() : nullptr;
+    const auto solid = [map](int x, int y, sf::FloatRect &o_bounds) { return map && map->SolidTileBounds(x, y, o_bounds); };
+    auto *entities = m_systemMgr->GetEntityManager();
+    auto *health = m_systemMgr->GetSystem<S_HP>(System::Health);
+    if (!health) { return; }
+    // Copy: hits can change the system's entity list (deaths).
+    const EntityList targets = health->GetEntities();
+    for (EntityId target: targets) {
+        auto *where = entities->GetComponent<C_Position>(target, Component::Position);
+        auto *hp = entities->GetComponent<C_HP>(target, Component::HP);
+        if (!where || !hp || hp->GetHealth() <= 0) { continue; }
+        if (where->getElevation() != i_grenade.m_elevation) { continue; }
+        const sf::Vector2f to = where->GetPosition() - centre;
+        const float distance = std::sqrt(to.x * to.x + to.y * to.y);
+        const int damage = Throwables::BlastDamage(def.m_damage, def.m_blastRadius, distance);
+        if (damage <= 0) { continue; }
+        // Walls between the blast and the target give cover.
+        if (Ballistics::TraceTiles(centre, where->GetPosition(), static_cast<float>(Sheet::Tile_Size), solid).m_hit) {
+            continue;
+        }
+        ApplyHit(target, damage, centre);
+    }
+    // The camera shakes with how close the blast was to the player.
+    if (context && context->m_wind) {
+        for (EntityId target: targets) {
+            auto *type = entities->GetComponent<C_Type>(target, Component::Type);
+            auto *where = entities->GetComponent<C_Position>(target, Component::Position);
+            if (!type || !where || type->GetType() != EntityType::Player) { continue; }
+            const sf::Vector2f to = where->GetPosition() - centre;
+            const float distance = std::sqrt(to.x * to.x + to.y * to.y);
+            context->m_wind->GetFeedback().AddTrauma(def.m_recoil * std::clamp(1.f - distance / (def.m_blastRadius * 4.f), 0.f, 1.f));
+        }
+    }
+}
+
+void S_Weapon::DrawGrenades(sf::RenderTarget &i_target) {
+    if (m_grenades.empty()) { return; }
+    m_grenadeShapes.clear();
+    const auto disc = [this](sf::Vector2f i_centre, float i_rx, float i_ry, sf::Color i_inner, sf::Color i_outer) {
+        constexpr int segments = 10;
+        for (int k = 0; k < segments; ++k) {
+            const float a0 = 6.2831853f * k / segments, a1 = 6.2831853f * (k + 1) / segments;
+            m_grenadeShapes.append(sf::Vertex(i_centre, i_inner));
+            m_grenadeShapes.append(sf::Vertex(i_centre + sf::Vector2f(std::cos(a0) * i_rx, std::sin(a0) * i_ry), i_outer));
+            m_grenadeShapes.append(sf::Vertex(i_centre + sf::Vector2f(std::cos(a1) * i_rx, std::sin(a1) * i_ry), i_outer));
+        }
+    };
+    for (const LiveGrenade &grenade: m_grenades) {
+        const sf::Vector2f ground = grenade.m_projectile.m_position;
+        const float height = grenade.m_projectile.m_height;
+        // Shadow on the floor, fainter while the grenade is high in the air.
+        const sf::Uint8 shade = static_cast<sf::Uint8>(130.f * std::clamp(1.f - height / 60.f, 0.3f, 1.f));
+        disc(ground, 3.4f, 1.6f, sf::Color(0, 0, 0, shade), sf::Color(0, 0, 0, 0));
+        const sf::Vector2f body = ground - sf::Vector2f(0.f, height + 2.f);
+        disc(body, 2.6f, 2.6f, sf::Color(92, 96, 74), sf::Color(48, 52, 40));
+        disc(body + sf::Vector2f(-0.8f, -0.9f), 0.9f, 0.9f, sf::Color(170, 172, 150), sf::Color(110, 112, 96));
+    }
+    i_target.draw(m_grenadeShapes, sf::BlendAlpha);
+}
+
 
 void S_Weapon::HandleMeleeAttack(const EntityId &i_sender) {
     auto entityMgr = m_systemMgr->GetEntityManager();

@@ -644,9 +644,24 @@ void State_Game::DrawWeaponHud(sf::RenderWindow &i_window, Window &i_wind) {
     m_hudText.setPosition(corner.x, roundsTop - 14.f * scale);
     i_window.draw(m_hudText);
 
+    // Grenades carried, above the weapon block.
+    std::string grenadeName;
+    const int grenades = weapons->GrenadeCount(&grenadeName);
+    float blockTop = roundsTop - 14.f * scale - bounds.height;
+    if (grenades > 0) {
+        m_hudText.setString(sf::String::fromUtf8(grenadeName.begin(), grenadeName.end()) + "  x" + std::to_string(grenades));
+        m_hudText.setCharacterSize(static_cast<unsigned int>(20 * scale));
+        m_hudText.setFillColor(dim);
+        const sf::FloatRect line = m_hudText.getLocalBounds();
+        m_hudText.setOrigin(line.left + line.width, line.top + line.height);
+        m_hudText.setPosition(corner.x, blockTop - 24.f * scale);
+        i_window.draw(m_hudText);
+        blockTop -= line.height + 18.f * scale;
+    }
+
     // Accent bar like the main menu's selection; doubles as the reload progress.
     m_hudShapes.clear();
-    const float barTop = roundsTop - 14.f * scale - bounds.height - 12.f * scale;
+    const float barTop = blockTop - 12.f * scale;
     const float barWidth = 180.f * scale;
     Quad(m_hudShapes, {corner.x - barWidth, barTop, barWidth, 3.f * scale}, sf::Color(255, 255, 255, 40));
     Quad(m_hudShapes, {corner.x - barWidth, barTop,
@@ -717,6 +732,12 @@ void State_Game::AimRelease(EventDetails *i_details) {
     }
 }
 
+void State_Game::ThrowGrenade(EventDetails *) {
+    if (auto *weapons = m_stateManager->GetSharedContext()->m_systemManager->GetSystem<S_Weapon>(System::Weapon)) {
+        weapons->ThrowGrenade(m_player);
+    }
+}
+
 void State_Game::ToggleFlashlight(EventDetails *) {
     if (auto *lighting = m_stateManager->GetSharedContext()->m_systemManager->GetSystem<S_Lighting>(System::Lighting)) {
         lighting->SetFlashlight(!lighting->IsFlashlightOn());
@@ -739,6 +760,7 @@ namespace {
         {u8"\u041E\u0433\u043E\u043D\u044C / \u0443\u0434\u0430\u0440 (\u0443\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0442\u044C \u2014 \u043E\u0447\u0435\u0440\u0435\u0434\u044C)", "Game_Fire|Game_FireKey", "Pad_Attack"},
         {u8"\u041F\u0440\u0438\u0446\u0435\u043B\u0438\u0442\u044C\u0441\u044F (\u0443\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0442\u044C / \u043F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0438\u0442\u044C)", "Game_AimHold|Key_T", "Pad_Aim"},
         {u8"\u041F\u0435\u0440\u0435\u0437\u0430\u0440\u044F\u0434\u043A\u0430", "Game_Reload", "Pad_Reload"},
+        {u8"\u0411\u0440\u043E\u0441\u0438\u0442\u044C \u0433\u0440\u0430\u043D\u0430\u0442\u0443", "Game_Throw", "Pad_Throw"},
         {u8"\u0421\u043C\u0435\u043D\u0438\u0442\u044C \u043E\u0440\u0443\u0436\u0438\u0435", "Game_NextWeapon|wheel|slots", "Pad_NextWeapon"},
         {u8"\u041F\u0440\u0438\u0441\u0435\u0441\u0442\u044C", "Key_LeftControl", "Pad_Crouch"},
         {u8"\u0412\u0437\u0430\u0438\u043C\u043E\u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435", "Key_E", "Pad_Interact"},

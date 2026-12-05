@@ -64,7 +64,15 @@ std::size_t WeaponCatalog::LoadFrom(std::istream &i_stream) {
             const std::string key = field.substr(0, equals), value = field.substr(equals + 1);
             bool ok = true;
             if (key == "name") { def.m_name = value; std::replace(def.m_name.begin(), def.m_name.end(), '_', ' '); }
-            else if (key == "fire") { def.m_automatic = value == "auto"; ok = value == "auto" || value == "single"; }
+            else if (key == "fire") {
+                def.m_automatic = value == "auto";
+                def.m_thrown = value == "throw";
+                ok = value == "auto" || value == "single" || value == "throw";
+            }
+            else if (key == "fuse") { ok = ParseNumber(value, def.m_fuse); }
+            else if (key == "blast_radius") { ok = ParseNumber(value, def.m_blastRadius); }
+            else if (key == "throw_range") { ok = ParseNumber(value, def.m_throwRange); }
+            else if (key == "bounce_sound") { def.m_bounceSound = value; }
             else if (key == "damage") { ok = ParseNumber(value, def.m_damage); }
             else if (key == "range") { ok = ParseNumber(value, def.m_range); }
             else if (key == "falloff_start") { ok = ParseNumber(value, def.m_falloffStart); }

@@ -228,3 +228,69 @@ TEST_F(WeaponFlowTest, ShotsHitTheNearestEnemyInLine) {
     EXPECT_EQ(m_entities.GetComponent<C_HP>(far, Component::HP)->GetHealth(), 100);
     EXPECT_EQ(m_entities.GetComponent<C_HP>(aside, Component::HP)->GetHealth(), 100);
 }
+
+namespace {
+    EntityId SpawnZombie(EntityManagerNew &i_entities, sf::Vector2f i_at) {
+        Bitmask mask;
+        for (Component c: {Component::Position, Component::State, Component::Collidable, Component::Type, Component::HP,
+                           Component::NPC}) {
+            mask.turnOnBit((unsigned int) c);
+        }
+        const auto zombie = static_cast<EntityId>(i_entities.AddEntity(mask));
+        i_entities.GetComponent<C_Type>(zombie, Component::Type)->SetType(EntityType::NPC);
+        auto *collider = i_entities.GetComponent<C_Collidable>(zombie, Component::Collidable);
+        std::stringstream box("20 40 0 0 1");
+        collider->ReadIn(box);
+        i_entities.GetComponent<C_Position>(zombie, Component::Position)->SetPosition(i_at);
+        collider->SetPosition(i_at);
+        return zombie;
+    }
+}
+
+TEST_F(WeaponFlowTest, NoGrenadeNoThrow) {
+    Equip("WeaponDefault");
+    EXPECT_EQ(m_weapons->GrenadeCount(), 0);
+    EXPECT_FALSE(m_weapons->ThrowGrenade(m_player));
+}
+
+TEST_F(WeaponFlowTest, ThrowingUsesAGrenadeAndRespectsTheCooldown) {
+    Equip("WeaponDefault");
+    Give("Grenade", 3);
+    std::string name;
+    EXPECT_EQ(m_weapons->GrenadeCount(&name), 3);
+    EXPECT_FALSE(name.empty());
+    ASSERT_TRUE(m_weapons->ThrowGrenade(m_player));
+    EXPECT_EQ(m_weapons->GrenadeCount(), 2);
+    EXPECT_EQ(m_weapons->LiveGrenades(), 1u);
+    EXPECT_FALSE(m_weapons->ThrowGrenade(m_player)); // cooldown
+    Run(1.f);
+    EXPECT_TRUE(m_weapons->ThrowGrenade(m_player));
+    EXPECT_EQ(m_weapons->GrenadeCount(), 1);
+}
+
+// The player stands at 0, 0; aiming puts the grenade on the reticle (here 80 units to the right).
+TEST_F(WeaponFlowTest, TheBlastHurtsWhatIsInsideItsRadiusAfterTheFuse) {
+    Equip("WeaponDefault");
+    Give("Grenade", 1);
+    Bitmask hp;
+    hp.turnOnBit((unsigned int) Component::HP);
+    m_entities.AddComponent(m_player, Component::HP);
+    m_systems.EntityModified(m_player, Bitmask(0xFFFF));
+    Message aim((MessageType) EntityMessage::Switch_State);
+    aim.m_receiver = static_cast<int>(m_player);
+    aim.m_int = static_cast<int>(EntityState::Targeting);
+    m_systems.GetMessageHandler()->Dispatch(aim);
+    Aim({80.f, 0.f});
+    const EntityId close = SpawnZombie(m_entities, {130.f, 0.f});
+    const EntityId far = SpawnZombie(m_entities, {500.f, 0.f});
+    ASSERT_TRUE(m_weapons->ThrowGrenade(m_player));
+    Run(1.f);
+    EXPECT_EQ(m_entities.GetComponent<C_HP>(close, Component::HP)->GetHealth(), 100); // still ticking
+    Run(2.f);
+    EXPECT_EQ(m_weapons->LiveGrenades(), 0u);
+    EXPECT_LT(m_entities.GetComponent<C_HP>(close, Component::HP)->GetHealth(), 100);
+    EXPECT_EQ(m_entities.GetComponent<C_HP>(far, Component::HP)->GetHealth(), 100);
+    // Thrown short, so the thrower is inside the blast as well.
+    EXPECT_LT(m_entities.GetComponent<C_HP>(m_player, Component::HP)->GetHealth(), 100);
+    EXPECT_GT(m_weapons->GetEffects().SmokeCount(), 0u); // the flash is over, the smoke lingers
+}

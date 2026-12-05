@@ -7,6 +7,7 @@
 #include "S_Base.h"
 #include "CombatEffects.h"
 #include "WeaponCatalog.h"
+#include "Throwables.h"
 #include "Items.h"
 #include <algorithm>
 #include <random>
@@ -66,6 +67,15 @@ public:
     // Firearms in the inventory, in Items.cfg order.
     std::vector<Items::ItemId> OwnedWeapons();
 
+    // Throws a grenade (one Throwable item from the inventory) toward the reticle
+    // while aiming, otherwise ahead. Returns true if one was thrown.
+    bool ThrowGrenade(const EntityId &i_entity);
+
+    // Throwable items the entity carries, and the first one's HUD name.
+    int GrenadeCount(std::string *o_name = nullptr);
+
+    std::size_t LiveGrenades() const { return m_grenades.size(); }
+
     struct HudInfo {
         bool m_valid = false;
         std::string m_name;
@@ -111,6 +121,25 @@ private:
     CombatEffects m_effects;
     std::mt19937 m_rng;
     WeaponDef m_fallback;  // for weapon items without a Weapons.cfg line
+
+    struct LiveGrenade {
+        Throwables::Projectile m_projectile;
+        float m_fuse;
+        unsigned int m_elevation;
+        const WeaponDef *m_def;
+    };
+
+    // The Throwable item to throw next and its rules, or nullptr if none is carried.
+    const WeaponDef *NextThrowable(Items::ItemId *o_item);
+
+    void UpdateGrenades(float i_dT);
+
+    void Explode(const LiveGrenade &i_grenade);
+
+    void DrawGrenades(sf::RenderTarget &i_target);
+
+    std::vector<LiveGrenade> m_grenades;
+    sf::VertexArray m_grenadeShapes{sf::Triangles};
 };
 
 #endif //GAMELL_S_WEAPON_H

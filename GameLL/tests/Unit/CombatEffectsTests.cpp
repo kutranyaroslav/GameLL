@@ -48,3 +48,33 @@ TEST(CombatEffects, PoolsAreCapped) {
     EXPECT_LE(effects.SparkCount(), CombatEffects::MaxSparks);
     EXPECT_LE(effects.DecalCount(), CombatEffects::MaxDecals);
 }
+
+TEST(CombatEffects, ExplosionsFlashSmokeAndScorch) {
+    CombatEffects effects;
+    effects.AddExplosion({0, 0}, 100.f);
+    EXPECT_EQ(effects.BlastCount(), 1u);
+    EXPECT_GT(effects.SmokeCount(), 0u);
+    EXPECT_GT(effects.SparkCount(), 0u);
+    EXPECT_EQ(effects.DecalCount(), 1u);
+    std::vector<CombatEffects::Light> lights;
+    effects.CollectLights(lights);
+    ASSERT_EQ(lights.size(), 1u);
+    EXPECT_GT(lights[0].m_radius, 100.f);
+    effects.Update(1.f);
+    EXPECT_EQ(effects.BlastCount(), 0u);
+    EXPECT_GT(effects.SmokeCount(), 0u); // smoke lingers
+    effects.Update(3.f);
+    EXPECT_EQ(effects.SmokeCount(), 0u);
+}
+
+TEST(CombatEffects, FrameLightsLastOneUpdate) {
+    CombatEffects effects;
+    effects.AddLight({5, 5}, 20.f, sf::Color::Red);
+    std::vector<CombatEffects::Light> lights;
+    effects.CollectLights(lights);
+    EXPECT_EQ(lights.size(), 1u);
+    effects.Update(0.016f);
+    lights.clear();
+    effects.CollectLights(lights);
+    EXPECT_TRUE(lights.empty());
+}

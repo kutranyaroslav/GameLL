@@ -55,6 +55,7 @@ public:
     void AimRelease(EventDetails *i_details);
     void ToggleControls(EventDetails *i_details);
     void ToggleFlashlight(EventDetails *i_details);
+    void ThrowGrenade(EventDetails *i_details);
 
     bool IsAiming();
 
@@ -78,6 +79,7 @@ private:
         {"Game_AimHold", &State_Game::AimHold}, {"Game_AimRelease", &State_Game::AimRelease},
         {"Game_Controls", &State_Game::ToggleControls},
         {"Game_Flashlight", &State_Game::ToggleFlashlight}, {"Pad_Flashlight", &State_Game::ToggleFlashlight},
+        {"Game_Throw", &State_Game::ThrowGrenade}, {"Pad_Throw", &State_Game::ThrowGrenade},
     };
     bool m_showControls = false;
     float m_controlsHint = 6.f; // seconds the "F1: controls" hint stays up

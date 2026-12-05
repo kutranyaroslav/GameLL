@@ -90,6 +90,7 @@ public:
     float m_reloadLeft = 0.f;     // seconds of reload remaining; 0 when not reloading
     float m_reloadTotal = 0.f;
     bool m_triggerHeld = false;   // automatic weapons fire while true
+    float m_throwCooldown = 0.f;  // seconds until the next grenade can be thrown
 
     // Where shots leave the gun, relative to the entity position, for an entity
     // aiming to the right; rotated with the aim. From the entity file:

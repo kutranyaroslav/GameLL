@@ -28,6 +28,13 @@ struct WeaponDef {
     std::string m_reloadSound;
     std::string m_dryFireSound;
 
+    // Thrown weapons (fire=throw): thrown from the inventory, one item per throw.
+    bool m_thrown = false;
+    float m_fuse = 2.2f;             // seconds from the throw to the blast
+    float m_blastRadius = 110.f;     // world units; damage falls to nothing at the edge
+    float m_throwRange = 260.f;      // furthest landing point
+    std::string m_bounceSound;
+
     // Damage of one pellet that travelled i_distance.
     int DamageAt(float i_distance) const;
 };

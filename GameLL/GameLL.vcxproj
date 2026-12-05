@@ -179,6 +179,7 @@
     <ClCompile Include="src\SystemManager.cpp" />
     <ClCompile Include="src\Textbox.cpp" />
     <ClCompile Include="src\TextureManager.cpp" />
+    <ClCompile Include="src\Throwables.cpp" />
     <ClCompile Include="src\TileBatch.cpp" />
     <ClCompile Include="src\Utilitites.cpp" />
     <ClCompile Include="src\WeaponCatalog.cpp" />
@@ -285,6 +286,7 @@
     <ClInclude Include="src\SystemManager.h" />
     <ClInclude Include="src\Textbox.h" />
     <ClInclude Include="src\TextureManager.h" />
+    <ClInclude Include="src\Throwables.h" />
     <ClInclude Include="src\TileBatch.h" />
     <ClInclude Include="src\Utilitites.h" />
     <ClInclude Include="src\WeaponCatalog.h" />

@@ -287,7 +287,8 @@ TEST(Content, WeaponsUseRealItems) {
         if (def && !def->m_ammo.empty() && !items.count(def->m_ammo)) {
             problems += "\n  ammunition " + def->m_ammo + " is not in Items.cfg";
         }
-        for (const std::string *sound: {&def->m_fireSound, &def->m_reloadSound, &def->m_dryFireSound}) {
+        for (const std::string *sound: {&def->m_fireSound, &def->m_reloadSound, &def->m_dryFireSound,
+                                        &def->m_bounceSound}) {
             if (def && !sound->empty() && !Exists("Assets/SoundsFiles/" + *sound + ".sound")) {
                 problems += "\n  sound " + *sound + " (" + tokens[0] + ") has no .sound file";
             }

@@ -83,8 +83,53 @@ void CombatEffects::AddImpact(sf::Vector2f i_point, sf::Vector2f i_normal, Impac
     }
 }
 
+void CombatEffects::AddExplosion(sf::Vector2f i_point, float i_radius) {
+    if (m_blasts.size() >= 8) { m_blasts.erase(m_blasts.begin()); }
+    m_blasts.push_back({i_point, i_radius});
+    for (int i = 0; i < 46 && m_sparks.size() < MaxSparks; ++i) {
+        Spark spark;
+        const float angle = Random(0.f, 2.f * Pi);
+        const bool glows = i < 30;
+        const float speed = glows ? Random(120.f, 340.f) : Random(40.f, 160.f);
+        spark.m_position = i_point;
+        spark.m_velocity = sf::Vector2f(std::cos(angle), std::sin(angle)) * speed;
+        spark.m_glows = glows;
+        spark.m_color = glows ? sf::Color(255, static_cast<sf::Uint8>(Random(120.f, 210.f)), 60) : sf::Color(40, 36, 32);
+        spark.m_life = glows ? Random(0.2f, 0.55f) : Random(0.4f, 0.9f);
+        spark.m_size = glows ? Random(1.f, 2.f) : Random(1.2f, 2.6f);
+        m_sparks.push_back(spark);
+    }
+    for (int i = 0; i < 16 && m_smoke.size() < MaxSmoke; ++i) {
+        const float angle = Random(0.f, 2.f * Pi);
+        Smoke smoke;
+        smoke.m_position = i_point + sf::Vector2f(std::cos(angle), std::sin(angle)) * Random(0.f, i_radius * 0.25f);
+        smoke.m_velocity = sf::Vector2f(std::cos(angle), std::sin(angle)) * Random(8.f, 30.f) + sf::Vector2f(0.f, -10.f);
+        smoke.m_life = Random(1.4f, 2.6f);
+        smoke.m_startSize = Random(6.f, 12.f);
+        smoke.m_endSize = Random(22.f, 40.f);
+        m_smoke.push_back(smoke);
+    }
+    if (m_decals.size() >= MaxDecals) { m_decals.erase(m_decals.begin()); }
+    m_decals.push_back({i_point, sf::Color(14, 11, 9), 0.f, 40.f, i_radius * 0.28f});
+}
+
+void CombatEffects::AddLight(sf::Vector2f i_position, float i_radius, sf::Color i_color) {
+    m_frameLights.push_back({i_position, i_radius, i_color});
+}
+
 void CombatEffects::Update(float i_dT) {
+    m_frameLights.clear();
     if (i_dT <= 0.f) { return; }
+    for (auto &blast: m_blasts) { blast.m_age += i_dT; }
+    for (auto &smoke: m_smoke) {
+        smoke.m_age += i_dT;
+        smoke.m_position += smoke.m_velocity * i_dT;
+        smoke.m_velocity *= std::pow(0.3f, i_dT);
+    }
+    m_blasts.erase(std::remove_if(m_blasts.begin(), m_blasts.end(),
+                                  [](const Blast &b) { return b.m_age >= BlastLife; }), m_blasts.end());
+    m_smoke.erase(std::remove_if(m_smoke.begin(), m_smoke.end(),
+                                 [](const Smoke &s) { return s.m_age >= s.m_life; }), m_smoke.end());
     for (auto &tracer: m_tracers) { tracer.m_age += i_dT; }
     for (auto &flash: m_flashes) { flash.m_age += i_dT; }
     for (auto &decal: m_decals) { decal.m_age += i_dT; }
@@ -134,6 +179,12 @@ void CombatEffects::BuildGlow(sf::VertexArray &o_vertices) const {
         }
         Disc(o_vertices, flash.m_position, 3.f * flash.m_strength, core, edge);
     }
+    for (const auto &blast: m_blasts) {
+        const float t = blast.m_age / BlastLife;
+        const float fade = (1.f - t) * (1.f - t);
+        Disc(o_vertices, blast.m_position, blast.m_radius * (0.25f + 0.45f * t),
+             WithAlpha(sf::Color(255, 236, 190), fade), WithAlpha(sf::Color(255, 120, 40), 0.f), 16);
+    }
     for (const auto &spark: m_sparks) {
         if (!spark.m_glows) { continue; }
         const float fade = 1.f - spark.m_age / spark.m_life;
@@ -155,6 +206,12 @@ void CombatEffects::Render(sf::RenderTarget &i_target) {
         Disc(m_solid, spark.m_position, spark.m_size, WithAlpha(spark.m_color, 0.9f * fade),
              WithAlpha(spark.m_color, 0.f), 6);
     }
+    for (const auto &smoke: m_smoke) {
+        const float t = smoke.m_age / smoke.m_life;
+        const float alpha = 0.5f * (1.f - t) * std::min(1.f, smoke.m_age * 6.f);
+        Disc(m_solid, smoke.m_position, smoke.m_startSize + (smoke.m_endSize - smoke.m_startSize) * t,
+             WithAlpha(sf::Color(70, 68, 64), alpha), WithAlpha(sf::Color(70, 68, 64), 0.f), 12);
+    }
     if (m_solid.getVertexCount()) { i_target.draw(m_solid, sf::BlendAlpha); }
     BuildGlow(m_glow);
     if (m_glow.getVertexCount()) { i_target.draw(m_glow, sf::BlendAdd); }
@@ -166,6 +223,12 @@ void CombatEffects::RenderEmissive(sf::RenderTarget &i_lightmap) {
 }
 
 void CombatEffects::CollectLights(std::vector<Light> &o_lights) const {
+    for (const auto &blast: m_blasts) {
+        const float fade = 1.f - blast.m_age / BlastLife;
+        o_lights.push_back({blast.m_position, blast.m_radius * 2.6f,
+                            sf::Color(255, 190, 110, static_cast<sf::Uint8>(255.f * fade))});
+    }
+    o_lights.insert(o_lights.end(), m_frameLights.begin(), m_frameLights.end());
     for (const auto &flash: m_flashes) {
         const float fade = 1.f - flash.m_age / FlashLife;
         o_lights.push_back({flash.m_position, 110.f * flash.m_strength,

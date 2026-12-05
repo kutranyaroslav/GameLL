@@ -140,6 +140,15 @@ def main():
         names.append(write('ImpactWood%d' % (i + 1), impact(rng, 0.25, 1800, 0.025, None, 0, 210 + 20 * i, 0.5), peak=0.6))
         names.append(write('ImpactMetal%d' % (i + 1), impact(rng, 0.45, 6000, 0.012, 1700 + 250 * i, 0.5), peak=0.55))
         names.append(write('ImpactFlesh%d' % (i + 1), impact(rng, 0.25, 900, 0.03, None, 0, 85 + 10 * i, 0.8), peak=0.6))
+    for i in range(2):
+        boom = gunshot(rng, 2.2, 0.008, 0.22 + 0.04 * i, 46 + 6 * i, 0.32, 0.9, 1400, 0.6)
+        rumble = lowpass(noise(2.2, rng), 220) * envelope(len(boom), 0.05, 0.7) * 2.5
+        names.append(write('GrenadeExplosion%d' % (i + 1), boom + rumble, peak=0.95))
+        names.append(write('GrenadeBounce%d' % (i + 1), click(rng, 0.18, 2100 + 260 * i, 0.03, 0.6), peak=0.5))
+    pin = np.zeros(int(0.45 * RATE))
+    place(pin, click(rng, 0.06, 3000, 0.006), 0.02)            # pin pulled
+    place(pin, click(rng, 0.3, 4300, 0.06, 0.4), 0.16)         # spoon flies off with a ping
+    names.append(write('GrenadePin1', pin, peak=0.5))
     print('wrote %d sounds to %s' % (len(names), os.path.normpath(OUT)))
 
 

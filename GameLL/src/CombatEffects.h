@@ -20,6 +20,16 @@ public:
     // A shot from i_muzzle to i_end (where it stopped, or its full range).
     void AddShot(sf::Vector2f i_muzzle, sf::Vector2f i_end, sf::Color i_tracer, float i_flashStrength);
 
+    // A grenade blast: an expanding flash that lights the area, sparks, debris,
+    // smoke and a scorch mark.
+    void AddExplosion(sf::Vector2f i_point, float i_radius);
+
+    // A light for this frame only (a grenade's blinking LED); cleared by Update.
+    void AddLight(sf::Vector2f i_position, float i_radius, sf::Color i_color);
+
+    std::size_t SmokeCount() const { return m_smoke.size(); }
+    std::size_t BlastCount() const { return m_blasts.size(); }
+
     // Debris where a shot stopped; i_normal points out of the surface.
     void AddImpact(sf::Vector2f i_point, sf::Vector2f i_normal, Impact i_kind);
 
@@ -43,12 +53,19 @@ public:
     static constexpr std::size_t MaxTracers = 64;
     static constexpr std::size_t MaxSparks = 600;
     static constexpr std::size_t MaxDecals = 96;
+    static constexpr std::size_t MaxSmoke = 160;
 
 private:
     struct Tracer { sf::Vector2f m_start, m_end; sf::Color m_color; float m_age = 0.f; };
     struct Flash { sf::Vector2f m_position; float m_angle, m_strength, m_age = 0.f; };
     struct Spark { sf::Vector2f m_position, m_velocity; sf::Color m_color; float m_age = 0.f, m_life, m_size; bool m_glows; };
     struct Decal { sf::Vector2f m_position; sf::Color m_color; float m_age = 0.f, m_life, m_size; };
+    struct Smoke { sf::Vector2f m_position, m_velocity; float m_age = 0.f, m_life, m_startSize, m_endSize; };
+    struct Blast { sf::Vector2f m_position; float m_radius, m_age = 0.f; };
+    static constexpr float BlastLife = 0.35f;
+    std::vector<Smoke> m_smoke;
+    std::vector<Blast> m_blasts;
+    std::vector<Light> m_frameLights;
 
     void BuildGlow(sf::VertexArray &o_vertices) const;
 

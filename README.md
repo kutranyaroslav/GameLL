@@ -47,6 +47,7 @@ Add `-DGAMELL_SANITIZE=ON` to build with AddressSanitizer and UndefinedBehaviorS
 | Fire, or melee when not aiming | Left mouse or F (hold for automatic weapons) | X |
 | Aim | Hold right mouse, or T to toggle | RB (toggle) |
 | Reload | R | Y |
+| Throw a grenade | G (toward the reticle while aiming, ahead otherwise) | RS (click the right stick) |
 | Switch weapon | Q, mouse wheel, or 1 / 2 / 3 | LB |
 | Crouch (toggle) | Left Ctrl | B |
 | Interact, pick up, open | E | A |
@@ -97,17 +98,20 @@ or the reload.
 | **Пистолет** (pistol) | Semi-automatic: one shot per click, as fast as you click (about 3.5 a second). Accurate; 12 rounds. | Unlimited reserve |
 | **Дробовик** (shotgun) | Seven pellets in a 16° cone. Devastating up close, weak past mid range. Slow pump action; 6 shells, 2.4 s reload. | Shotgun shells |
 | **ПП** (SMG) | Fully automatic: hold fire. About 12 rounds a second; spread grows a lot while moving, so stop to shoot. 30 rounds. | 9mm rounds |
+| **Граната** (frag grenade) | Thrown with G, not equipped: lands on the reticle (up to 260 units away), hops and stops, and explodes 2.2 s after the throw (its red light blinks faster as the fuse runs out). The blast reaches 110 units, strongest at the centre; walls give cover, and it hurts you too. | Each throw uses one grenade from the inventory (they stack to 6) |
 
 - An empty magazine reloads by itself when you have ammunition; R reloads early
   (keeping the rounds you have). Without ammunition the gun clicks dry.
 - Picking up a weapon equips it. Each weapon keeps its own magazine.
 - Damage falls off with distance after part of the range (see `falloff_start`).
+- The HUD shows how many grenades you carry above the weapon.
 
 ### Adding or tuning a weapon
 
 1. Add the item to `GameLL/nav/Items.cfg` with the `Weapon` category (and an `Ammo`
    item for its ammunition, if it needs one).
-2. Add a line to `GameLL/nav/Weapons.cfg` with the same id. Every field (damage,
+2. Add a line to `GameLL/nav/Weapons.cfg` with the same id (`fire=throw` and the
+   `Throwable` item category for grenade-like weapons). Every field (damage,
    range, falloff, fire rate, `fire=single` or `fire=auto`, pellets, spread, magazine,
    reload time, ammunition, tracer colour, recoil, flash, sounds) is explained at
    the top of that file.
