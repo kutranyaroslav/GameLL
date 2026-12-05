@@ -56,6 +56,9 @@ else()
 endif()
 
 if(MSVC)
+    # Sources are UTF-8 (Russian comments and text): without /utf-8 MSVC reads
+    # them in the system code page.
+    target_compile_options(GameLLCore PUBLIC /utf-8)
     target_compile_options(GameLLCore PRIVATE /showIncludes)
 endif()
 

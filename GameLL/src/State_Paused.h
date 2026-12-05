@@ -22,7 +22,15 @@ public:
 
     void Unpause(EventDetails *i_details);
 
+    void ToMainMenu(EventDetails *i_details);
+
+    void OnResize(const sf::Vector2u &i_size) override;
+
 private:
+    void Layout(const sf::Vector2u &i_size);
+
     sf::Text m_text;
+    sf::Text m_hint;
     sf::RectangleShape m_rect;
+    sf::RectangleShape m_accent;
 };
