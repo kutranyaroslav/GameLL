@@ -32,6 +32,11 @@ private:
 
     void Select(int index);
 
+    // Moves the selection by step rows within the current page, skipping unavailable rows.
+    void Navigate(int step);
+
+    void NavigateWithStick(float seconds);
+
     void RunSelection(int index);
 
     void RefreshSettings();
@@ -42,4 +47,6 @@ private:
     int m_selected = -1;
     int m_pending = -1;
     bool m_settings = false;
+    int m_stickDirection = 0;
+    float m_stickRepeat = 0.f;
 };

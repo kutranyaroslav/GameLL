@@ -19,6 +19,8 @@ enum class EventType {
     KeyUp = sf::Event::KeyReleased,
     MButtonDown = sf::Event::MouseButtonPressed,
     MButtonUp = sf::Event::MouseButtonReleased,
+    JButtonDown = sf::Event::JoystickButtonPressed,
+    JButtonUp = sf::Event::JoystickButtonReleased,
     MouseWheel = sf::Event::MouseWheelMoved,
     WindowResize = sf::Event::Resized,
     GainedFocus = sf::Event::GainedFocus,
@@ -145,6 +147,7 @@ public:
         EventDetails details(i_binding);
         bool called = false;
         for (StateType state: {m_currentState, StateType(0)}) {
+            if (state == StateType(0) && m_currentState == StateType(0) && called) { break; }
             auto stateCallbacks = m_callbacks.find(state);
             if (stateCallbacks == m_callbacks.end()) { continue; }
             auto callback = stateCallbacks->second.find(i_binding);

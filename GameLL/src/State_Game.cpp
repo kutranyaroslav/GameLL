@@ -1,4 +1,6 @@
 #include "State_Game.h"
+#include "Gamepad.h"
+#include <algorithm>
 #include "S_Movement.h"
 #include "S_NPC.h"
 #include "S_HP.h"
@@ -49,6 +51,11 @@ void State_Game::onCreate() {
     evMgr->AddCallback(StateType::Game, "Key_R", &State_Game::TempAttack, this);
     evMgr->AddCallback(StateType::Game, "Key_LeftControl", &State_Game::TempCrouch, this);
     evMgr->AddCallback(StateType::Game, "Key_T", &State_Game::TempTargeting, this);
+    // Game controller: the left stick moves (UpdateMovementInput), buttons as in binding_config.cfg.
+    evMgr->AddCallback(StateType::Game, "Pad_Attack", &State_Game::TempAttack, this);
+    evMgr->AddCallback(StateType::Game, "Pad_Crouch", &State_Game::TempCrouch, this);
+    evMgr->AddCallback(StateType::Game, "Pad_Aim", &State_Game::TempTargeting, this);
+    evMgr->AddCallback(StateType::Game, "Pad_Pause", &State_Game::Pause, this);
     // Map/tileset setup, m_player and the system wiring used to live here, but onCreate()
     // only ever runs once per state instance (StateManager keeps states alive and reuses
     // them - see Activate() for why that matters). Moved to Activate() so it re-runs every
@@ -64,6 +71,9 @@ void State_Game::onDestroy() {
     evMgr->RemoveCallback(StateType::Game, "Key_R");
     evMgr->RemoveCallback(StateType::Game, "Mouse_Left");
     evMgr->RemoveCallback(StateType::Game, "Key_T");
+    for (const char *pad: {"Pad_Attack", "Pad_Crouch", "Pad_Aim", "Pad_Pause"}) {
+        evMgr->RemoveCallback(StateType::Game, pad);
+    }
     for (const std::string &callback: m_dynamicCallbacks) {
         evMgr->RemoveCallback(StateType::Game, callback);
         evMgr->RemoveBinding(callback);
@@ -238,6 +248,12 @@ void State_Game::UpdateMovementInput() {
     float x = (m_moveRight ? 1.f : 0.f) - (m_moveLeft ? 1.f : 0.f);
     float y = (m_moveDown ? 1.f : 0.f) - (m_moveUp ? 1.f : 0.f);
     auto *ctx = m_stateManager->GetSharedContext();
+    if (ctx->m_wind && ctx->m_wind->IsFocused()) {
+        // A half-tilted stick walks at half speed.
+        const sf::Vector2f stick = Gamepad::ReadMovement();
+        x = std::clamp(x + stick.x, -1.f, 1.f);
+        y = std::clamp(y + stick.y, -1.f, 1.f);
+    }
     auto *state = ctx->m_entityManager->GetComponent<C_State>(
         m_player, Component::State);
 

@@ -49,6 +49,7 @@ S_Interaction::~S_Interaction() {
     SharedContext *context = m_systemMgr->GetSharedContext();
     if (context && context->m_eventManager) {
         context->m_eventManager->RemoveCallback(StateType(0), "Key_E");
+        context->m_eventManager->RemoveCallback(StateType(0), "Pad_Interact");
     }
 }
 
@@ -342,6 +343,8 @@ int S_Interaction::SpawnForTile(Materials::MaterialType i_material, const sf::Ve
 
 void S_Interaction::InjectCallback() {
     m_systemMgr->GetSharedContext()->m_eventManager->AddCallback(StateType(0), "Key_E",
+                                                                 &S_Interaction::Interact, this);
+    m_systemMgr->GetSharedContext()->m_eventManager->AddCallback(StateType(0), "Pad_Interact",
                                                                  &S_Interaction::Interact, this);
 }
 

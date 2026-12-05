@@ -4,6 +4,7 @@
 #include "GUI_CameraFeed.h"
 #include "SoundManager.h"
 #include "Settings.h"
+#include "Gamepad.h"
 #include <SFML/Audio/Listener.hpp>
 
 namespace {
@@ -18,7 +19,7 @@ namespace {
     constexpr const char *bindings[] = {
         "MainMenu_Play", "MainMenu_Continue", "MainMenu_Settings", "MainMenu_Quit",
         "MainMenu_Fullscreen", "MainMenu_Sound", "MainMenu_VSync", "MainMenu_Dev", "MainMenu_Back",
-        "Key_Up", "Key_Down", "MainMenu_Accept", "Key_Escape"
+        "Key_Up", "Key_Down", "MainMenu_Accept", "Key_Escape", "Pad_Accept", "Pad_Back"
     };
 
     int PageStart(bool i_settings) { return i_settings ? mainRows : 0; }
@@ -117,19 +118,10 @@ void State_MainMenu::React(EventDetails *event) {
     if (!m_menu || m_pending >= 0) { return; }
     const auto &name = event->m_name;
     if (name == "Key_Up" || name == "Key_Down") {
-        const int start = PageStart(m_settings);
-        const int rows = PageRows(m_settings);
-        const int step = name == "Key_Up" ? -1 : 1;
-        for (int hop = 1; hop <= rows; ++hop) {
-            const int index = start + (m_selected - start + hop * step + 2 * rows) % rows;
-            if (m_options[index] && m_options[index]->IsAvailable()) {
-                Select(index);
-                break;
-            }
-        }
-    } else if (name == "MainMenu_Accept") {
+        Navigate(name == "Key_Up" ? -1 : 1);
+    } else if (name == "MainMenu_Accept" || name == "Pad_Accept") {
         m_pending = m_selected;
-    } else if (name == "Key_Escape") {
+    } else if (name == "Key_Escape" || name == "Pad_Back") {
         if (m_settings) { m_pending = Back; }
     } else {
         for (int i = 0; i < static_cast<int>(m_options.size()); ++i) {
@@ -143,7 +135,37 @@ void State_MainMenu::React(EventDetails *event) {
     }
 }
 
-void State_MainMenu::Update(const sf::Time &) {
+void State_MainMenu::Navigate(int step) {
+    const int start = PageStart(m_settings);
+    const int rows = PageRows(m_settings);
+    for (int hop = 1; hop <= rows; ++hop) {
+        const int index = start + (m_selected - start + hop * step + 2 * rows) % rows;
+        if (m_options[index] && m_options[index]->IsAvailable()) {
+            Select(index);
+            break;
+        }
+    }
+}
+
+void State_MainMenu::NavigateWithStick(float seconds) {
+    auto *window = m_stateManager->GetSharedContext()->m_wind;
+    if (!window->IsFocused()) { return; }
+    const float y = Gamepad::ReadMovement(0.5f).y;
+    const int direction = y < 0.f ? -1 : (y > 0.f ? 1 : 0);
+    if (direction == 0) {
+        m_stickDirection = 0;
+        return;
+    }
+    // One step when the stick is pushed, then repeats while it is held.
+    m_stickRepeat -= seconds;
+    if (direction != m_stickDirection || m_stickRepeat <= 0.f) {
+        m_stickRepeat = direction != m_stickDirection ? 0.4f : 0.15f;
+        m_stickDirection = direction;
+        Navigate(direction);
+    }
+}
+
+void State_MainMenu::Update(const sf::Time &elapsed) {
     if (!m_menu) { return; }
     if (m_pending >= 0) {
         const int action = m_pending;
@@ -151,6 +173,7 @@ void State_MainMenu::Update(const sf::Time &) {
         RunSelection(action);
         return;
     }
+    NavigateWithStick(elapsed.asSeconds());
     if (m_settings) { RefreshSettings(); }
     auto *window = m_stateManager->GetSharedContext()->m_wind;
     const auto pixel = sf::Mouse::getPosition(*window->GetRenderWindow());

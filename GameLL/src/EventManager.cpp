@@ -68,6 +68,12 @@ void EventManager::HandleEvent(sf::Event &i_event) {
                     ++(bind->c);
                     break;
                 }
+            } else if (sfmlEvent == EventType::JButtonDown || sfmlEvent == EventType::JButtonUp) {
+                // Match the button: the generic branch below would fire on every button.
+                if (e_itr.second.m_code == static_cast<int>(i_event.joystickButton.button)) {
+                    ++(bind->c);
+                    break;
+                }
             } else if (sfmlEvent == EventType::MButtonDown || sfmlEvent == EventType::MButtonUp) {
                 if (e_itr.second.m_code == i_event.mouseButton.button) {
                     bind->m_details.m_mouse.x = i_event.mouseButton.x;
@@ -147,7 +153,10 @@ void EventManager::Update() {
             }
         }
         if (bind->m_events.size() == bind->c) {
-            auto stateCallbacks = m_callbacks.find(m_currentState);
+            // StateType(0) holds the global callbacks: do not run them twice when no
+            // state is current yet.
+            auto stateCallbacks = m_currentState == StateType(0) ? m_callbacks.end()
+                                                                  : m_callbacks.find(m_currentState);
             auto otherCallbacks = m_callbacks.find(StateType(0));
 
             if (stateCallbacks != m_callbacks.end()) {

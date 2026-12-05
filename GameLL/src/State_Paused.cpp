@@ -28,6 +28,7 @@ void State_Paused::onCreate() {
     m_rect.setFillColor(sf::Color(0, 0, 0, 150));
     EventManager *evMgr = m_stateManager->GetSharedContext()->m_eventManager;
     evMgr->AddCallback(StateType::Paused, "Key_P", &State_Paused::Unpause, this);
+    evMgr->AddCallback(StateType::Paused, "Pad_Pause", &State_Paused::Unpause, this);
     try {
         m_stateManager->GetCurrentState();
     } catch (const cException &e) {
@@ -40,6 +41,7 @@ void State_Paused::onCreate() {
 void State_Paused::onDestroy() {
     EventManager *evMgr = m_stateManager->GetSharedContext()->m_eventManager;
     evMgr->RemoveCallback(StateType::Paused, "Key_P");
+    evMgr->RemoveCallback(StateType::Paused, "Pad_Pause");
     FontManager *fonts = m_stateManager->GetSharedContext()->m_fontManager;
     if (fonts) { fonts->ReleaseResource("Main"); }
 }
