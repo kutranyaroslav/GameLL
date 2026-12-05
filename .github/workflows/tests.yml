@@ -27,11 +27,30 @@ jobs:
           $archive = "$env:RUNNER_TEMP\sfml.zip"
           $destination = "$env:RUNNER_TEMP\dependencies"
 
-          Invoke-WebRequest `
-            -Uri "https://www.sfml-dev.org/files/SFML-2.6.1-windows-vc17-64-bit.zip" `
-            -OutFile $archive
+          $release = Invoke-RestMethod `
+            -Uri "https://api.github.com/repos/SFML/SFML/releases/tags/2.6.1"
 
-          Expand-Archive -Path $archive -DestinationPath $destination
+          $asset = $release.assets |
+            Where-Object { $_.name -eq "SFML-2.6.1-windows-vc17-64-bit.zip" }
+
+          if (!$asset) {
+            throw "SFML archive was not found in the GitHub release"
+          }
+
+          curl.exe --fail --location `
+            --retry 3 --retry-all-errors `
+            --connect-timeout 30 --max-time 180 `
+            --output $archive `
+            $asset.browser_download_url
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "SFML download failed"
+          }
+
+          Expand-Archive `
+            -Path $archive `
+            -DestinationPath $destination `
+            -Force
 
           $sfml = "$destination\SFML-2.6.1"
 
@@ -72,4 +91,4 @@ jobs:
             -L "^integration$" `
             --output-on-failure `
             --no-tests=error `
-            --timeout 60
+            --timeout 60 --timeout 60
