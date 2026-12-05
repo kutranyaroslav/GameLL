@@ -1,6 +1,6 @@
 #include "S_Collision.h"
 #include "C_Interactable.h"
-#include "C_Type.h "
+#include "C_Type.h"
 #include "C_SpriteSheet.h"
 
 S_Collision::S_Collision(SystemManager *i_systemMgr) : S_Base(System::Collision, i_systemMgr), m_world(nullptr) {

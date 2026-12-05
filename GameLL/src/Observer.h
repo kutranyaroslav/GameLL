@@ -1,5 +1,6 @@
 #pragma once
 #include <vector>
+#include <algorithm>
 #include <queue>
 #include <unordered_map>
 #include "EntityMessages.h"
