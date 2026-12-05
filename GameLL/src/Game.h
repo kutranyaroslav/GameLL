@@ -27,7 +27,31 @@ public :
 
     Window *getWindow();
 
+    // Scripted run for automated smoke tests: a comma-separated list of steps,
+    // each run for the given number of frames:
+    //   <state>:<frames>            switch to menu, game, paused, developement or examine
+    //   press:<binding>:<frames>    fire a binding from binding_config.cfg once
+    // e.g. "game:120,press:Player_Moveright:60,press:Player_StopMoveright:10".
+    // The window closes after the last step.
+    // Returns false if the script cannot be parsed.
+    bool SetSmokeScript(const std::string &i_script);
+
 private:
+    struct SmokeStep {
+        StateType m_state;          // used when m_binding is empty
+        std::string m_binding;      // "press:<binding>:<frames>" fires this binding once
+        unsigned int m_frames;
+    };
+
+    void StartSmokeStep();
+
+    void AdvanceSmokeScript();
+
+    std::vector<SmokeStep> m_smokeSteps;
+    std::size_t m_smokeStep = 0;
+    unsigned int m_smokeFrame = 0;
+    bool m_smokeActive = false;
+
     Window m_window;
     StateManager m_stateManager;
     TextureManager m_textureManager;

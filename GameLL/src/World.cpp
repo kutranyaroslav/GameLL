@@ -45,7 +45,8 @@ namespace {
 
 World::World(SharedContext *i_context) : m_context(i_context), m_currentMap(nullptr) {
     std::string path = Utils::GetWorkingDirectory() + "Assets/maps/";
-    for (const auto &entry: std::filesystem::directory_iterator(path)) {
+    std::error_code listError;
+    for (const auto &entry: std::filesystem::directory_iterator(path, listError)) {
         if (entry.path().extension() == ".map") {
             AddMap(entry.path().stem().string());
         }

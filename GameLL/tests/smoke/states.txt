@@ -1,0 +1,1 @@
+menu:30,game:200,paused:30,game:60,developement:120,game:120,menu:30

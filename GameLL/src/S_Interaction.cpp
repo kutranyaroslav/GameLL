@@ -315,7 +315,8 @@ ItemManager *S_Interaction::GetItemManager() const {
 
 void S_Interaction::LoadMaterials() {
     std::string path = Utils::GetWorkingDirectory() + "src/Materials/";
-    for (const auto &entry: std::filesystem::directory_iterator(path)) {
+    std::error_code listError;
+    for (const auto &entry: std::filesystem::directory_iterator(path, listError)) {
         if (entry.path().extension() == ".material") {
             LoadMaterial(entry.path().stem().string());
         }

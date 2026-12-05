@@ -44,7 +44,8 @@ void S_Sound::LoadMaterial(const std::string &i_materialName) {
 
 void S_Sound::LoadMaterials() {
     std::string path = Utils::GetWorkingDirectory() + "src/Materials/";
-    for (const auto &entry: std::filesystem::directory_iterator(path)) {
+    std::error_code listError;
+    for (const auto &entry: std::filesystem::directory_iterator(path, listError)) {
         if (entry.path().extension() == ".material") {
             LoadMaterial(entry.path().stem().string());
         }

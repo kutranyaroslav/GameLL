@@ -1,6 +1,9 @@
 #include "Game.h"
 #include "S_Sound.h"
 #include "S_Interaction.h"
+#include <iostream>
+#include <sstream>
+#include <unordered_map>
 
 Game::Game() : m_window(),
                m_stateManager(&m_context),
@@ -76,7 +79,71 @@ void Game::Render() {
 
 void Game::LateUpdate() {
     m_stateManager.ProcessRequests();
+    AdvanceSmokeScript();
     RestartClock();
+}
+
+bool Game::SetSmokeScript(const std::string &i_script) {
+    static const std::unordered_map<std::string, StateType> states = {
+        {"menu", StateType::MainMenu}, {"game", StateType::Game}, {"paused", StateType::Paused},
+        {"developement", StateType::Developement}, {"editor", StateType::Developement},
+        {"examine", StateType::Examine},
+    };
+    std::vector<SmokeStep> steps;
+    std::stringstream script(i_script);
+    std::string step;
+    while (std::getline(script, step, ',')) {
+        std::vector<std::string> parts;
+        std::stringstream fields(step);
+        std::string field;
+        while (std::getline(fields, field, ':')) { parts.push_back(field); }
+        SmokeStep parsed{StateType::MainMenu, "", 0};
+        try {
+            if (parts.size() == 3 && parts[0] == "press") {
+                parsed.m_binding = parts[1];
+                parsed.m_frames = static_cast<unsigned int>(std::stoul(parts[2]));
+            } else if (parts.size() == 2) {
+                const auto state = states.find(parts[0]);
+                if (state == states.end()) { return false; }
+                parsed.m_state = state->second;
+                parsed.m_frames = static_cast<unsigned int>(std::stoul(parts[1]));
+            } else {
+                return false;
+            }
+        } catch (const std::exception &) {
+            return false;
+        }
+        steps.push_back(parsed);
+    }
+    if (steps.empty()) { return false; }
+    m_smokeSteps = std::move(steps);
+    m_smokeStep = 0;
+    m_smokeFrame = 0;
+    m_smokeActive = true;
+    StartSmokeStep();
+    return true;
+}
+
+void Game::StartSmokeStep() {
+    const SmokeStep &step = m_smokeSteps[m_smokeStep];
+    if (step.m_binding.empty()) {
+        m_stateManager.SwitchTo(step.m_state);
+    } else if (!m_window.GetEventManager()->Trigger(step.m_binding)) {
+        std::cout << "Smoke: nothing is bound to " << step.m_binding << " in this state" << std::endl;
+    }
+}
+
+void Game::AdvanceSmokeScript() {
+    if (!m_smokeActive) { return; }
+    if (++m_smokeFrame < m_smokeSteps[m_smokeStep].m_frames) { return; }
+    m_smokeFrame = 0;
+    if (++m_smokeStep >= m_smokeSteps.size()) {
+        m_smokeActive = false;
+        std::cout << "Smoke script finished" << std::endl;
+        m_window.Close();
+        return;
+    }
+    StartSmokeStep();
 }
 
 void Game::RestartClock() {

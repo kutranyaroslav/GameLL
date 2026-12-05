@@ -138,6 +138,23 @@ public:
 
     void HandleEvent(GUI_Event &i_event);
 
+    // Runs the callbacks bound to i_binding as if its input had fired: those of the
+    // current state, then the global ones. Used by scripted runs and tests.
+    // Returns false if no callback is bound to that name.
+    bool Trigger(const std::string &i_binding) {
+        EventDetails details(i_binding);
+        bool called = false;
+        for (StateType state: {m_currentState, StateType(0)}) {
+            auto stateCallbacks = m_callbacks.find(state);
+            if (stateCallbacks == m_callbacks.end()) { continue; }
+            auto callback = stateCallbacks->second.find(i_binding);
+            if (callback == stateCallbacks->second.end()) { continue; }
+            callback->second(&details);
+            called = true;
+        }
+        return called;
+    }
+
     void Update();
 
     sf::Vector2i GetMousePos(sf::RenderWindow *i_wind = nullptr) {

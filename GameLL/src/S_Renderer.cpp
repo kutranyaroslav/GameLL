@@ -154,7 +154,8 @@ void S_Renderer::Render(
             && layer == position->getElevation() &&
             weapon->GetWeaponEquiped()) {
             SharedContext *ctx = m_systemMgr->GetSharedContext();
-            sf::Vector2i mousePxPos = ctx->m_eventMgr->GetMousePos(ctx->m_wind->GetRenderWindow());
+            if (!ctx || !ctx->m_eventManager || !ctx->m_wind) { continue; }
+            sf::Vector2i mousePxPos = ctx->m_eventManager->GetMousePos(ctx->m_wind->GetRenderWindow());
             sf::Vector2f mousePos = ctx->m_wind->GetRenderWindow()->mapPixelToCoords(
                 mousePxPos, *ctx->m_wind->GetGameView());
             mousePos.x -= weapon->GetAimSize() / 2;

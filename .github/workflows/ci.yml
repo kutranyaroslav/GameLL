@@ -13,8 +13,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install SFML 2.6
-        run: sudo apt-get update && sudo apt-get install -y libsfml-dev
+      - name: Install SFML 2.6 and a virtual display
+        run: sudo apt-get update && sudo apt-get install -y libsfml-dev xvfb
 
       - name: Configure
         run: cmake -S GameLL -B build -DCMAKE_BUILD_TYPE=Debug -DGAMELL_SANITIZE=ON
@@ -24,6 +24,16 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+      - name: Smoke-run the game
+        env:
+          ALSOFT_DRIVERS: "null"
+        run: |
+          for script in GameLL/tests/smoke/*.txt; do
+            echo "::group::$script"
+            xvfb-run -a -s "-screen 0 1920x1080x24" ./build/GameLL --smoke "$(cat "$script")"
+            echo "::endgroup::"
+          done
 
   windows:
     name: Windows (MSVC, static SFML 2.6.1)
