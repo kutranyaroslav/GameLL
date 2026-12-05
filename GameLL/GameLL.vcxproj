@@ -55,8 +55,9 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>SFML_STATIC;_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <AdditionalIncludeDirectories>$(ProjectDir)src;C:\SFML-2.6.1\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)src\dev;$(ProjectDir)src\Materials;C:\SFML-2.6.1\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp17</LanguageStandard>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -74,8 +75,9 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>SFML_STATIC;NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <AdditionalIncludeDirectories>$(ProjectDir)src;C:\SFML-2.6.1\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)src\dev;$(ProjectDir)src\Materials;C:\SFML-2.6.1\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp17</LanguageStandard>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -90,20 +92,29 @@
   <ItemGroup>
     <ClCompile Include="src\Anim_Base.cpp" />
     <ClCompile Include="src\Anim_Directional.cpp" />
+    <ClCompile Include="src\Anim_DirectionRows.cpp" />
     <ClCompile Include="src\AudioManager.cpp" />
     <ClCompile Include="src\Bitmask.cpp" />
-    <ClCompile Include="src\Character.cpp" />
     <ClCompile Include="src\C_Base.cpp" />
     <ClCompile Include="src\C_Collidable.cpp" />
     <ClCompile Include="src\C_Controller.cpp" />
     <ClCompile Include="src\C_Drawable.cpp" />
+    <ClCompile Include="src\C_HP.cpp" />
     <ClCompile Include="src\C_Interactable.cpp" />
+    <ClCompile Include="src\C_Inventory.cpp" />
     <ClCompile Include="src\C_Movable.cpp" />
+    <ClCompile Include="src\C_NPC.cpp" />
     <ClCompile Include="src\C_Position.cpp" />
     <ClCompile Include="src\C_SoundEmitter.cpp" />
     <ClCompile Include="src\C_SoundListener.cpp" />
     <ClCompile Include="src\C_SpriteSheet.cpp" />
     <ClCompile Include="src\C_State.cpp" />
+    <ClCompile Include="src\C_Type.cpp" />
+    <ClCompile Include="src\C_Weapon.cpp" />
+    <ClCompile Include="src\Character.cpp" />
+    <ClCompile Include="src\CraftManager.cpp" />
+    <ClCompile Include="src\dev\CrouchBoxEditor.cpp" />
+    <ClCompile Include="src\dev\EntityQuickPicker.cpp" />
     <ClCompile Include="src\dev\ErrorLogManager.cpp" />
     <ClCompile Include="src\dev\GUI_Tileset.cpp" />
     <ClCompile Include="src\dev\State_Developement.cpp" />
@@ -114,15 +125,19 @@
     <ClCompile Include="src\EventQueue.cpp" />
     <ClCompile Include="src\FontManager.cpp" />
     <ClCompile Include="src\Game.cpp" />
+    <ClCompile Include="src\Gamepad.cpp" />
+    <ClCompile Include="src\GUI_CameraFeed.cpp" />
+    <ClCompile Include="src\GUI_Droplist.cpp" />
     <ClCompile Include="src\GUI_Element.cpp" />
     <ClCompile Include="src\GUI_Interface.cpp" />
+    <ClCompile Include="src\GUI_ItemPreview.cpp" />
     <ClCompile Include="src\GUI_Label.cpp" />
-    <ClCompile Include="src\GUI_CameraFeed.cpp" />
-    <ClCompile Include="src\GUI_MenuOption.cpp" />
     <ClCompile Include="src\GUI_Manager.cpp" />
+    <ClCompile Include="src\GUI_MenuOption.cpp" />
     <ClCompile Include="src\GUI_Scrollbar.cpp" />
     <ClCompile Include="src\GUI_Textfield.cpp" />
     <ClCompile Include="src\GUI_Viewport.cpp" />
+    <ClCompile Include="src\InventoryManager.cpp" />
     <ClCompile Include="src\ItemManager.cpp" />
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\MainMenu.cpp" />
@@ -132,51 +147,69 @@
     <ClCompile Include="src\Player.cpp" />
     <ClCompile Include="src\PostProcessor.cpp" />
     <ClCompile Include="src\ResourceManager.cpp" />
-    <ClCompile Include="src\ShaderManager.cpp" />
-    <ClCompile Include="src\SoundManager.cpp" />
-    <ClCompile Include="src\SpriteSheet.cpp" />
-    <ClCompile Include="src\StateManager.cpp" />
-    <ClCompile Include="src\State_Game.cpp" />
-    <ClCompile Include="src\State_intro.cpp" />
-    <ClCompile Include="src\State_MainMenu.cpp" />
-    <ClCompile Include="src\State_Paused.cpp" />
-    <ClCompile Include="src\SystemManager.cpp" />
     <ClCompile Include="src\S_Base.cpp" />
     <ClCompile Include="src\S_Collision.cpp" />
     <ClCompile Include="src\S_Control.cpp" />
+    <ClCompile Include="src\S_HP.cpp" />
     <ClCompile Include="src\S_Interaction.cpp" />
     <ClCompile Include="src\S_Lighting.cpp" />
-    <ClCompile Include="src\S_Particles.cpp" />
     <ClCompile Include="src\S_Movement.cpp" />
+    <ClCompile Include="src\S_NPC.cpp" />
+    <ClCompile Include="src\S_Particles.cpp" />
     <ClCompile Include="src\S_Renderer.cpp" />
     <ClCompile Include="src\S_SheetAnimation.cpp" />
     <ClCompile Include="src\S_Sound.cpp" />
     <ClCompile Include="src\S_State.cpp" />
+    <ClCompile Include="src\S_Weapon.cpp" />
+    <ClCompile Include="src\ScreenFeedback.cpp" />
+    <ClCompile Include="src\Settings.cpp" />
+    <ClCompile Include="src\ShaderManager.cpp" />
+    <ClCompile Include="src\SoundManager.cpp" />
+    <ClCompile Include="src\SpriteSheet.cpp" />
+    <ClCompile Include="src\State_Examine.cpp" />
+    <ClCompile Include="src\State_FieldTerminal.cpp" />
+    <ClCompile Include="src\State_Game.cpp" />
+    <ClCompile Include="src\State_intro.cpp" />
+    <ClCompile Include="src\State_MainMenu.cpp" />
+    <ClCompile Include="src\State_Paused.cpp" />
+    <ClCompile Include="src\StateManager.cpp" />
+    <ClCompile Include="src\SystemManager.cpp" />
     <ClCompile Include="src\Textbox.cpp" />
     <ClCompile Include="src\TextureManager.cpp" />
+    <ClCompile Include="src\TileBatch.cpp" />
     <ClCompile Include="src\Utilitites.cpp" />
     <ClCompile Include="src\Window.cpp" />
     <ClCompile Include="src\World.cpp" />
     <ClCompile Include="src\WorldManager.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="ShaderManager.h" />
     <ClInclude Include="src\Anim_Base.h" />
     <ClInclude Include="src\Anim_Directional.h" />
+    <ClInclude Include="src\Anim_DirectionRows.h" />
     <ClInclude Include="src\AudioManager.h" />
     <ClInclude Include="src\Bitmask.h" />
-    <ClInclude Include="src\Character.h" />
     <ClInclude Include="src\C_Base.h" />
     <ClInclude Include="src\C_Collidable.h" />
     <ClInclude Include="src\C_Controller.h" />
     <ClInclude Include="src\C_Drawable.h" />
+    <ClInclude Include="src\C_HP.h" />
     <ClInclude Include="src\C_Interactable.h" />
+    <ClInclude Include="src\C_Inventory.h" />
+    <ClInclude Include="src\C_LightSource.h" />
     <ClInclude Include="src\C_Movable.h" />
+    <ClInclude Include="src\C_NPC.h" />
+    <ClInclude Include="src\C_Particles.h" />
     <ClInclude Include="src\C_Position.h" />
     <ClInclude Include="src\C_SoundEmitter.h" />
     <ClInclude Include="src\C_SoundListener.h" />
     <ClInclude Include="src\C_SpriteSheet.h" />
     <ClInclude Include="src\C_State.h" />
+    <ClInclude Include="src\C_Type.h" />
+    <ClInclude Include="src\C_Weapon.h" />
+    <ClInclude Include="src\Character.h" />
+    <ClInclude Include="src\CraftManager.h" />
+    <ClInclude Include="src\dev\CrouchBoxEditor.h" />
+    <ClInclude Include="src\dev\EntityQuickPicker.h" />
     <ClInclude Include="src\dev\ErrorLogManager.h" />
     <ClInclude Include="src\dev\GUI_Tileset.h" />
     <ClInclude Include="src\dev\State_Developement.h" />
@@ -189,19 +222,25 @@
     <ClInclude Include="src\EntityMessages.h" />
     <ClInclude Include="src\EventManager.h" />
     <ClInclude Include="src\EventQueue.h" />
+    <ClInclude Include="src\ExamineText.h" />
     <ClInclude Include="src\FontManager.h" />
     <ClInclude Include="src\Game.h" />
+    <ClInclude Include="src\Gamepad.h" />
+    <ClInclude Include="src\GUI_CameraFeed.h" />
+    <ClInclude Include="src\GUI_Droplist.h" />
     <ClInclude Include="src\GUI_Element.h" />
     <ClInclude Include="src\GUI_Events.h" />
     <ClInclude Include="src\GUI_Interface.h" />
+    <ClInclude Include="src\GUI_ItemPreview.h" />
     <ClInclude Include="src\GUI_Label.h" />
-    <ClInclude Include="src\GUI_CameraFeed.h" />
-    <ClInclude Include="src\GUI_MenuOption.h" />
     <ClInclude Include="src\GUI_Manager.h" />
+    <ClInclude Include="src\GUI_MenuOption.h" />
     <ClInclude Include="src\GUI_Scrollbar.h" />
     <ClInclude Include="src\GUI_Textfield.h" />
     <ClInclude Include="src\GUI_Viewport.h" />
+    <ClInclude Include="src\InventoryManager.h" />
     <ClInclude Include="src\ItemManager.h" />
+    <ClInclude Include="src\Items.h" />
     <ClInclude Include="src\MainMenu.h" />
     <ClInclude Include="src\Map.h" />
     <ClInclude Include="src\Materials\Materials.h" />
@@ -209,31 +248,37 @@
     <ClInclude Include="src\Player.h" />
     <ClInclude Include="src\PostProcessor.h" />
     <ClInclude Include="src\ResourceManager.h" />
-    <ClInclude Include="src\ShaderManager.h" />
-    <ClInclude Include="src\SoundManager.h" />
-    <ClInclude Include="src\SoundProps.h" />
-    <ClInclude Include="src\SpriteSheet.h" />
-    <ClInclude Include="src\StateManager.h" />
-    <ClInclude Include="src\State_Game.h" />
-    <ClInclude Include="src\State_intro.h" />
-    <ClInclude Include="src\State_MainMenu.h" />
-    <ClInclude Include="src\State_Paused.h" />
-    <ClInclude Include="src\SystemManager.h" />
     <ClInclude Include="src\S_Base.h" />
     <ClInclude Include="src\S_Collision.h" />
     <ClInclude Include="src\S_Control.h" />
+    <ClInclude Include="src\S_HP.h" />
     <ClInclude Include="src\S_Interaction.h" />
-    <ClInclude Include="src\S_Movement.h" />
-    <ClInclude Include="src\C_LightSource.h" />
-    <ClInclude Include="src\C_Particles.h" />
     <ClInclude Include="src\S_Lighting.h" />
+    <ClInclude Include="src\S_Movement.h" />
+    <ClInclude Include="src\S_NPC.h" />
     <ClInclude Include="src\S_Particles.h" />
     <ClInclude Include="src\S_Renderer.h" />
     <ClInclude Include="src\S_SheetAnimation.h" />
     <ClInclude Include="src\S_Sound.h" />
     <ClInclude Include="src\S_State.h" />
+    <ClInclude Include="src\S_Weapon.h" />
+    <ClInclude Include="src\ScreenFeedback.h" />
+    <ClInclude Include="src\Settings.h" />
+    <ClInclude Include="src\ShaderManager.h" />
+    <ClInclude Include="src\SoundManager.h" />
+    <ClInclude Include="src\SoundProps.h" />
+    <ClInclude Include="src\SpriteSheet.h" />
+    <ClInclude Include="src\State_Examine.h" />
+    <ClInclude Include="src\State_FieldTerminal.h" />
+    <ClInclude Include="src\State_Game.h" />
+    <ClInclude Include="src\State_intro.h" />
+    <ClInclude Include="src\State_MainMenu.h" />
+    <ClInclude Include="src\State_Paused.h" />
+    <ClInclude Include="src\StateManager.h" />
+    <ClInclude Include="src\SystemManager.h" />
     <ClInclude Include="src\Textbox.h" />
     <ClInclude Include="src\TextureManager.h" />
+    <ClInclude Include="src\TileBatch.h" />
     <ClInclude Include="src\Utilitites.h" />
     <ClInclude Include="src\Window.h" />
     <ClInclude Include="src\World.h" />
