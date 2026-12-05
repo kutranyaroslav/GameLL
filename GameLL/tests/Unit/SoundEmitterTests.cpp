@@ -1,6 +1,6 @@
 #include <iostream>
 #include <sstream>
-
+#include <gtest/gtest.h>
 #include "C_SoundEmitter.h"
 
 TEST (SoundEmitter, SingleFrame)
@@ -20,6 +20,6 @@ TEST (SoundEmitter, SingleFrame)
     EXPECT_EQ(soundName, "WeaponDefaultSingleShot");
     EXPECT_TRUE(emitter.IsSoundFrame(EntitySound::Attack_Gun, 2));
     // Кадр 1 не указан: он не должен срабатывать.
-    EXPECT_FALSE(emitter.IsSoundFrame(EntitySound::Attack_Gun), 1);
+    EXPECT_FALSE(emitter.IsSoundFrame(EntitySound::Attack_Gun,1 ));
 
 }
