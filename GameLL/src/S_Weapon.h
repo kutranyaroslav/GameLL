@@ -62,7 +62,9 @@ public:
     bool SelectWeapon(const EntityId &i_entity, Items::ItemId i_item);
 
     // Selects the i_slot-th firearm carried (0-based, in Items.cfg order).
-    bool SelectWeaponSlot(const EntityId &i_entity, std::size_t i_slot);
+    // Slot n is the n-th firearm of Weapons.cfg (1 pistol, 2 shotgun, 3 SMG). False if
+    // the player does not carry it; o_name then gets its name, for a message.
+    bool SelectWeaponSlot(const EntityId &i_entity, std::size_t i_slot, std::string *o_name = nullptr);
 
     // Firearms in the inventory, in Items.cfg order.
     std::vector<Items::ItemId> OwnedWeapons();

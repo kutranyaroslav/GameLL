@@ -40,6 +40,9 @@ public :
     // Returns false if the script cannot be parsed.
     bool SetSmokeScript(const std::string &i_script);
 
+    // Starts new games on Assets/maps/<name>.map. False if there is no such file.
+    bool SetStartMap(const std::string &i_name);
+
     // True while a smoke script still has steps left.
     bool IsSmokeRunning() const { return m_smokeActive; }
 

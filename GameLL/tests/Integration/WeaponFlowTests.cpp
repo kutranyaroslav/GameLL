@@ -204,6 +204,18 @@ TEST_F(WeaponFlowTest, CannotSelectAWeaponThatIsNotCarried) {
     EXPECT_FALSE(m_weapons->SelectWeaponSlot(m_player, 5));
 }
 
+TEST_F(WeaponFlowTest, NumberKeysSelectWeaponsInCatalogOrder) {
+    Equip("WeaponDefault");
+    std::string name;
+    EXPECT_FALSE(m_weapons->SelectWeaponSlot(m_player, 1, &name));   // key 2: shotgun, not carried
+    EXPECT_FALSE(name.empty());
+    Give("SMG", 1);
+    ASSERT_TRUE(m_weapons->SelectWeaponSlot(m_player, 2));            // key 3: SMG, even without the shotgun
+    EXPECT_EQ(Weapon()->GetSelectedItem(), Id("SMG"));
+    ASSERT_TRUE(m_weapons->SelectWeaponSlot(m_player, 0));            // key 1: pistol
+    EXPECT_EQ(Weapon()->GetSelectedItem(), Id("WeaponDefault"));
+}
+
 TEST_F(WeaponFlowTest, ShotsHitTheNearestEnemyInLine) {
     Equip("WeaponDefault");
     Bitmask mask;

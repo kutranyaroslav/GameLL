@@ -98,6 +98,7 @@ std::size_t WeaponCatalog::LoadFrom(std::istream &i_stream) {
         def.m_interval = std::max(0.02f, def.m_interval);
         def.m_falloffStart = std::clamp(def.m_falloffStart, 0.f, 1.f);
         def.m_falloffMin = std::clamp(def.m_falloffMin, 0.f, 1.f);
+        if (!m_weapons.count(def.m_item)) { m_order.push_back(def.m_item); }
         m_weapons[def.m_item] = def;
         ++read;
     }
@@ -107,4 +108,13 @@ std::size_t WeaponCatalog::LoadFrom(std::istream &i_stream) {
 const WeaponDef *WeaponCatalog::Find(const std::string &i_item) const {
     const auto found = m_weapons.find(i_item);
     return found == m_weapons.end() ? nullptr : &found->second;
+}
+
+std::vector<const WeaponDef *> WeaponCatalog::Firearms() const {
+    std::vector<const WeaponDef *> firearms;
+    for (const std::string &item: m_order) {
+        const WeaponDef *def = Find(item);
+        if (def && !def->m_thrown) { firearms.push_back(def); }
+    }
+    return firearms;
 }

@@ -1,4 +1,5 @@
 #include "Game.h"
+#include <filesystem>
 #include "S_Sound.h"
 #include "S_Interaction.h"
 #include "S_Lighting.h"
@@ -284,4 +285,11 @@ void Game::AdvanceSmokeScript() {
 
 void Game::RestartClock() {
     m_elapsed = m_clock.restart();
+}
+
+bool Game::SetStartMap(const std::string &i_name) {
+    if (i_name.empty() || i_name.find_first_of("/\\.") != std::string::npos) { return false; }
+    if (!std::filesystem::exists(Utils::GetWorkingDirectory() + "Assets/maps/" + i_name + ".map")) { return false; }
+    m_world.SetStartMap(i_name);
+    return true;
 }
