@@ -1,6 +1,0 @@
-Name FacilityLampRed
-|A light with no body: Position and LightSource only.|
-Attributes 257
-Component 0 0 0 3
-|LightSource|radius|r|g|b|intensity|
-Component 8 150 220 40 36 0.9

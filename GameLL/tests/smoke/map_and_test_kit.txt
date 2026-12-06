@@ -1,1 +1,0 @@
-menu:20,press:Key_Down:2,press:MainMenu_Accept:10,press:MainMenu_Accept:10,press:Key_Up:2,press:MainMenu_Accept:30,game:60,press:Game_TestKit:10,press:Game_Weapon2:20,press:Game_Weapon3:20,press:Game_Weapon1:20,press:Game_AimHold:10,press:Game_Weapon4:150,press:Game_AimRelease:10,press:Game_Controls:20,press:Game_Controls:5,game:10

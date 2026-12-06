@@ -38,7 +38,10 @@ void Anim_DirectionRows::CropSprite() {
         case Direction::RightUp: row = 7;
             break;
     }
-    row = (row + m_spriteSheet->GetRowShift(GetName())) % 8;
+    //temp solution for open source to delete this
+    if (GetName() == "Targeting_Run") {
+        row = (row + 2) % 8;
+    }
     const auto size = m_spriteSheet->GetSpriteSize();
     m_spriteSheet->CropSprite(sf::IntRect(
         static_cast<int>(m_currentFrame) * size.x,

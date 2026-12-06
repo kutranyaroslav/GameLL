@@ -1,1 +1,0 @@
-game:60,press:Key_P:20,press:Key_Escape:30,press:MainMenu_Accept:30,game:60,press:Pad_Pause:20,press:Pad_Back:30,press:Pad_Accept:30,game:60

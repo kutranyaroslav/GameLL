@@ -203,7 +203,7 @@ bool SoundManager::SetPosition(const SoundId &i_sound, const sf::Vector3f &i_pos
 bool SoundManager::IsPlaying(const SoundId &i_sound) {
     auto &container = m_audio[m_currentState];
     auto sound = container.find(i_sound);
-    return sound != container.end() && sound->second.second->getStatus() == sf::SoundSource::Playing;
+    return sound == container.end() ? false : sound->second.second->getStatus();
 }
 
 SoundProps *SoundManager::GetSoundProperties(const std::string &i_soundName) {
@@ -224,12 +224,12 @@ SoundId SoundManager::GetSoundId(const std::string &i_soundName) {
 
 bool SoundManager::LoadProperties(const std::string &i_name) {
     std::ifstream file;
-    file.open(Utils::GetWorkingDirectory() + "Assets/SoundsFiles/" + i_name + ".sound");
+    file.open(Utils::GetWorkingDirectory() + "Assets//SoundsFiles//" + i_name + ".sound");
     if (!file.is_open()) { return false; }
     SoundProps props;
     std::string line;
     while (std::getline(file, line)) {
-        if (line.empty() || line[0] == '|') { continue; }
+        if (line[0] == '|') { continue; }
         std::stringstream keystream(line);
         std::string key;
         keystream >> key;
@@ -241,8 +241,6 @@ bool SoundManager::LoadProperties(const std::string &i_name) {
             keystream >> props.m_volume;
         } else if (key == "Pitch") {
             keystream >> props.m_pitch;
-        } else if (key == "PitchVariance") {
-            keystream >> props.m_pitchVariance;
         } else if (key == "Attenuation") {
             keystream >> props.m_attenuation;
         } else if (key == "Distance") {

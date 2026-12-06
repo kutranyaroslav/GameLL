@@ -1,9 +1,5 @@
 #include "EventManager.h"
 #include "StateManager.h"
-#include "InputNames.h"
-#include "Settings.h"
-#include <filesystem>
-#include <memory>
 
 EventManager::EventManager() {
     m_hasFocus = true;
@@ -55,15 +51,6 @@ bool EventManager::AddDynamicBinding(const std::string &i_name, EventType i_type
 
 //handling of main events 
 void EventManager::HandleEvent(sf::Event &i_event) {
-    if (m_capture && (i_event.type == sf::Event::KeyPressed || i_event.type == sf::Event::MouseButtonPressed ||
-                      i_event.type == sf::Event::JoystickButtonPressed)) {
-        auto capture = std::move(m_capture);
-        m_capture = nullptr;
-        // Not done yet (an input it does not take): keep waiting, unless it started
-        // another capture itself.
-        if (!capture(i_event) && !m_capture) { m_capture = std::move(capture); }
-        return;
-    }
     for (auto &b_itr: m_bindings) {
         Binding *bind = b_itr.second;
         for (auto &e_itr: bind->m_events) {
@@ -78,12 +65,6 @@ void EventManager::HandleEvent(sf::Event &i_event) {
                     if (bind->m_details.m_keyCode != -1) {
                         bind->m_details.m_keyCode = e_itr.second.m_code;
                     }
-                    ++(bind->c);
-                    break;
-                }
-            } else if (sfmlEvent == EventType::JButtonDown || sfmlEvent == EventType::JButtonUp) {
-                // Match the button: the generic branch below would fire on every button.
-                if (e_itr.second.m_code == static_cast<int>(i_event.joystickButton.button)) {
                     ++(bind->c);
                     break;
                 }
@@ -166,10 +147,7 @@ void EventManager::Update() {
             }
         }
         if (bind->m_events.size() == bind->c) {
-            // StateType(0) holds the global callbacks: do not run them twice when no
-            // state is current yet.
-            auto stateCallbacks = m_currentState == StateType(0) ? m_callbacks.end()
-                                                                  : m_callbacks.find(m_currentState);
+            auto stateCallbacks = m_callbacks.find(m_currentState);
             auto otherCallbacks = m_callbacks.find(StateType(0));
 
             if (stateCallbacks != m_callbacks.end()) {
@@ -190,121 +168,76 @@ void EventManager::Update() {
     }
 }
 
-Binding *EventManager::ParseBinding(const std::string &i_line, std::string &o_error) {
-    o_error.clear();
-    std::string line = i_line;
-    if (!line.empty() && line.back() == '\r') { line.pop_back(); }
-    std::stringstream fields(line);
-    std::string name;
-    if (!(fields >> name) || name[0] == '|' || name[0] == '#') { return nullptr; }
-    auto binding = std::make_unique<Binding>(name);
-    std::string token;
-    while (fields >> token) {
-        const auto colon = token.find(':');
-        if (colon == std::string::npos) {
-            o_error = name + ": expected <event>:<code>, got " + token;
-            return nullptr;
-        }
-        const int eventNumber = InputNames::EventFromName(token.substr(0, colon));
-        if (eventNumber < 0) {
-            o_error = name + ": unknown event " + token.substr(0, colon);
-            return nullptr;
-        }
-        const EventType type = static_cast<EventType>(eventNumber);
-        EventInfo info;
-        const std::string rest = token.substr(colon + 1);
-        if (type == EventType::GUI_Click || type == EventType::GUI_Release ||
-            type == EventType::GUI_Hover || type == EventType::GUI_Leave) {
-            const auto second = rest.find(':');
-            info.m_guiEvent.m_interface = rest.substr(0, second);
-            if (second != std::string::npos) { info.m_guiEvent.m_element = rest.substr(second + 1); }
-        } else {
-            const int code = InputNames::CodeFromName(InputNames::DeviceOfEvent(eventNumber), rest);
-            if (code < 0) {
-                o_error = name + ": unknown input " + rest;
-                return nullptr;
-            }
-            info.m_code = code;
-        }
-        binding->BindEvent(type, info);
-    }
-    if (binding->m_events.empty()) {
-        o_error = name + ": no events";
-        return nullptr;
-    }
-    return binding.release();
-}
-
 void EventManager::LoadBindings() {
-    std::ifstream bindings(Utils::GetWorkingDirectory() + "nav/binding_config.cfg");
+    //TO DO Fix the problem of bindings GUI_EVENTS not being binded probebly cause code initialized only in else
+    std::string delimiter = ":";
+    std::ifstream bindings;
+    bindings.open(Utils::GetWorkingDirectory() + "nav//" + "binding_config.cfg");
     if (!bindings.is_open()) {
-        std::cerr << "! Can not open nav/binding_config.cfg: no controls are bound" << std::endl;
+        std::cout << "Something went wrong " << std::endl;
         return;
     }
     std::string line;
     while (std::getline(bindings, line)) {
-        std::string error;
-        Binding *binding = ParseBinding(line, error);
-        if (!error.empty()) { std::cerr << "! binding_config.cfg: " << error << std::endl; }
-        if (binding && !AddBinding(binding)) { delete binding; }
-    }
-    LoadUserBindings();
-}
+        std::stringstream keystream(line);
+        std::string callbackName;
+        keystream >> callbackName;
+        Binding *bind = new Binding(callbackName);
+        while (!keystream.eof()) {
+            std::string keyval;
+            keystream >> keyval;
+            int start = 0;
+            int end = keyval.find(delimiter);
+            if (end == std::string::npos) {
+                std::cout << "delimiter not found " << std::endl;
+                delete bind;
+                bind = nullptr;
+                break;
+            }
+            EventType event = EventType(stoi(keyval.substr(start, end)));
+            EventInfo eventInfo;
+            if (event == EventType::GUI_Click || event == EventType::GUI_Release ||
+                event == EventType::GUI_Hover || event == EventType::GUI_Leave) {
+                start = end + delimiter.length();
+                end = keyval.find(delimiter, start);
+                std::string window = keyval.substr(start, end - start);
+                std::string element;
+                if (end != std::string::npos) {
+                    start = end + delimiter.length();
+                    end = keyval.length();
+                    element = keyval.substr(start, end);
+                }
+                eventInfo.m_guiEvent.m_interface = window;
+                eventInfo.m_guiEvent.m_element = element;
+            } else {
+                int code = stoi(keyval.substr(end + delimiter.length(),
+                                              keyval.find(delimiter, end + delimiter.length())));
 
-std::string EventManager::UserBindingsPath() {
-    return (std::filesystem::path(Settings::FilePath()).parent_path() / "bindings.cfg").string();
-}
+                eventInfo.m_code = code;
+            }
 
-void EventManager::LoadUserBindings() {
-    std::ifstream file(UserBindingsPath());
-    std::string line;
-    while (std::getline(file, line)) {
-        std::string error;
-        std::unique_ptr<Binding> parsed(ParseBinding(line, error));
-        if (!parsed) { continue; }
-        SetBindingEvents(parsed->m_name, parsed->m_events);
-    }
-}
-
-bool EventManager::SetBindingEvents(const std::string &i_name, const Events &i_events) {
-    const auto found = m_bindings.find(i_name);
-    if (found == m_bindings.end()) { return false; }
-    found->second->m_events = i_events;
-    found->second->c = 0;
-    return true;
-}
-
-bool EventManager::SaveUserBindings(const std::vector<std::string> &i_names) const {
-    if (!Settings::Get().IsSavingEnabled()) { return false; }
-    std::error_code error;
-    std::filesystem::create_directories(std::filesystem::path(UserBindingsPath()).parent_path(), error);
-    std::ofstream file(UserBindingsPath(), std::ios::trunc);
-    if (!file) { return false; }
-    file << "|Controls changed in Settings > Controls. Delete this file to go back to the defaults.\n";
-    for (const std::string &name: i_names) {
-        const Binding *binding = FindBinding(name);
-        if (!binding || binding->m_events.empty()) { continue; }
-        file << name;
-        for (const auto &event: binding->m_events) {
-            file << ' ' << static_cast<int>(event.first) << ':' << event.second.m_code;
+            try {
+                EventType type = static_cast<EventType>(std::stoi(keyval.substr(0, end)));
+                if (event != EventType::GUI_Click && event != EventType::GUI_Release &&
+                    event != EventType::GUI_Hover && event != EventType::GUI_Leave) {
+                    int code = std::stoi(keyval.substr(end + delimiter.length()));
+                    eventInfo.m_code = code;
+                }
+                bind->BindEvent(type, eventInfo);
+            } catch (const cException &e) {
+                THROW_EXCEPTION(100048, "Bind failed: - " + bind->m_name);
+                if (m_context) {
+                    m_context->m_errorLogManager->GetInstance()->LogException(e);
+                }
+                delete bind;
+                bind = nullptr;
+                break;
+            }
         }
-        file << '\n';
+        if (bind) { if (!AddBinding(bind)) { delete bind; } }
+        bind = nullptr;
     }
-    return static_cast<bool>(file);
-}
-
-void EventManager::ResetBindings(const std::vector<std::string> &i_names) {
-    std::ifstream defaults(Utils::GetWorkingDirectory() + "nav/binding_config.cfg");
-    std::string line;
-    while (std::getline(defaults, line)) {
-        std::string error;
-        std::unique_ptr<Binding> parsed(ParseBinding(line, error));
-        if (!parsed || std::find(i_names.begin(), i_names.end(), parsed->m_name) == i_names.end()) { continue; }
-        SetBindingEvents(parsed->m_name, parsed->m_events);
-    }
-    if (!Settings::Get().IsSavingEnabled()) { return; }
-    std::error_code error;
-    std::filesystem::remove(UserBindingsPath(), error);
+    bindings.close();
 }
 
 void EventManager::setFocus(bool i_focus) {

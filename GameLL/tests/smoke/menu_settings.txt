@@ -1,1 +1,0 @@
-menu:30,press:Key_Down:2,press:Key_Down:5,press:MainMenu_Accept:20,press:Key_Down:5,press:MainMenu_Accept:10,press:MainMenu_Accept:10,press:Key_Down:5,press:MainMenu_Accept:10,press:MainMenu_Accept:10,press:Key_Escape:20,menu:30

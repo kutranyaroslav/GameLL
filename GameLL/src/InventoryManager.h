@@ -3,6 +3,11 @@
 #include "Items.h"
 #include "EventManager.h"
 #include <vector>
+#ifdef min
+#pragma message("================================")
+#pragma message("MIN IS DEFINED HERE")
+#pragma message("================================")
+#endif
 #define SLOTS_AMOUNT_START 12
 inline constexpr std::size_t INVENTORY_GRID_COLUMNS = 4;
 
@@ -41,9 +46,6 @@ public:
     bool MoveItem(std::size_t i_from, std::size_t i_to);
 
     bool HasItem(const Items::ItemId &i_item);
-
-    // Total amount of i_item across all slots.
-    int CountItem(Items::ItemId i_item) const;
 
     bool Craft(Items::ItemId i_first, Items::ItemId i_second);
 

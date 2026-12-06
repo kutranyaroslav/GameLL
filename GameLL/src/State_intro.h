@@ -19,8 +19,6 @@ public:
 
     void Draw() override;
 
-    bool DrawsScene() const override { return true; }
-
 private:
     sf::Sprite m_introSprite;
     sf::Text m_text;

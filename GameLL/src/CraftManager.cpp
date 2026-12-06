@@ -14,7 +14,7 @@ CraftManager::~CraftManager() {
 
 
 void CraftManager::LoadRecepies(const std::string &i_path) {
-    std::string path = Utils::GetWorkingDirectory() + "nav/" + i_path;
+    std::string path = Utils::GetWorkingDirectory() + "nav//" + i_path;
     std::fstream file;
     file.open(path);
     if (!file.is_open()) { return; }

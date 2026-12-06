@@ -37,15 +37,7 @@ public:
 
     bool &GetShowHealthBar();
 
-    // Soft shadows under characters and items (on by default).
-    void SetContactShadows(bool i_on) { m_contactShadows = i_on; }
-
 private:
-    void DrawContactShadow(sf::RenderTarget &i_target, sf::Vector2f i_feet, float i_radiusX);
-
-    bool m_contactShadows = true;
-    sf::VertexArray m_shadow;
-
     void SetSheetDirection(const EntityId &i_entity, const Direction &i_dir);
 
     //For dev mode
