@@ -380,3 +380,4 @@ build-debug/
 build-tests/
 # Map backups written when a map is saved
 *.map.saving
+*.map.bak
