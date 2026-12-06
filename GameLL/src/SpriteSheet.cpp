@@ -18,8 +18,6 @@ bool SpriteSheet::LoadSheet(const std::string &i_file, const EntityState *previe
         ReleaseSheet();
         m_sourceFile = i_file;
         m_localDoorPosts = {};
-        m_rowShifts.clear();
-        m_declaresRowShifts = false;
         static std::unordered_map<std::string, std::weak_ptr<CrouchBoxes> > profiles;
         auto &cached = profiles[i_file];
         m_boxes = cached.lock();
@@ -39,15 +37,6 @@ bool SpriteSheet::LoadSheet(const std::string &i_file, const EntityState *previe
                 if (keystream >> dir >> rect.left >> rect.top >> rect.width >> rect.height &&
                     dir >= 0 && dir < 8 && rect.left >= 0 && rect.top >= 0 && rect.width > 0 && rect.height > 0) {
                     loaded[dir] = rect;
-                }
-                continue;
-            }
-            if (tag == "RowShift") {
-                std::string clip;
-                int rows = 0;
-                if (keystream >> clip >> rows) {
-                    m_rowShifts[clip] = ((rows % 8) + 8) % 8;
-                    m_declaresRowShifts = true;
                 }
                 continue;
             }
@@ -306,12 +295,6 @@ void SpriteSheet::SetSpriteSize(const sf::Vector2i &i_size) {
     m_spriteSize = i_size;
 
     m_sprite.setOrigin(m_spriteSize.x / 2, m_spriteSize.y / 2);
-}
-
-int SpriteSheet::GetRowShift(const std::string &i_clip) const {
-    if (!m_declaresRowShifts) { return i_clip == "Targeting_Run" ? 2 : 0; }
-    const auto found = m_rowShifts.find(i_clip);
-    return found == m_rowShifts.end() ? 0 : found->second;
 }
 
 sf::Vector2i SpriteSheet::GetSpriteSize() {

@@ -282,7 +282,7 @@ bool GUI_Manager::LoadInterface(const StateType &i_state, const std::string &i_i
     std::string InterfaceName;
     std::ifstream file;
     std::string fullpath;
-    fullpath = Utils::GetWorkingDirectory() + "Assets/GUI/Interfaces/" + i_interface;
+    fullpath = Utils::GetWorkingDirectory() + "Assets\\GUI\\Interfaces\\" + i_interface;
     file.open(fullpath);
     if (file.is_open()) {
         std::string line;
@@ -351,7 +351,7 @@ bool GUI_Manager::LoadStyle(const std::string &i_file, GUI_Element *i_element) {
     GUI_Style parentStyle;
     GUI_Style temporaryStyle;
     std::ifstream file;
-    file.open(Utils::GetWorkingDirectory() + "Assets/GUI/Styles/" + i_file);
+    file.open(Utils::GetWorkingDirectory() + "Assets\\GUI\\Styles\\" + i_file);
     if (file.is_open()) {
         std::string line;
         while (std::getline(file, line)) {

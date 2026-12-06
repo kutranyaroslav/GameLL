@@ -1,8 +1,0 @@
-|Generated placeholder; see tools/generate_weapon_sounds.py
-Audio GrenadeExplosion1
-Audio GrenadeExplosion2
-Volume 100
-Pitch 1
-PitchVariance 0.05
-Attenuation 0.15
-Distance 120

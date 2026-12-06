@@ -14,7 +14,7 @@ Component 4
 |Collidable|m_AABB.width|m_AABB.height|m_offset.x|m_offset.y|Origin|
 Component 5 38 64 5 5 1
 |SoundEmitter|sound|
-Component 6 Attack_Melee=MeleeAttack:1
+Component 6 Attack_Gun=WeaponDefaultSingleShot:2 Attack_Melee=MeleeAttack:1
 |SoundListener
 Component 7
 |LightSource|radius|r|g|b|intensity|

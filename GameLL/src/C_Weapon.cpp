@@ -3,16 +3,8 @@
 //
 
 #include "C_Weapon.h"
-#include <algorithm>
-#include <cmath>
 
 void C_Weapon::ReadIn(std::stringstream &i_stream) {
-    float forward, side, height;
-    if (i_stream >> forward >> side >> height) {
-        m_muzzleForward = forward;
-        m_muzzleSide = side;
-        m_muzzleHeight = height;
-    }
     /* std::string s;
      int weapon;
      i_stream >> weapon;
@@ -37,21 +29,6 @@ void C_Weapon::ReadIn(std::stringstream &i_stream) {
      */
 }
 
-
-int C_Weapon::GetRounds(Items::ItemId i_item, int i_full) const {
-    const auto found = m_rounds.find(i_item);
-    return found == m_rounds.end() ? i_full : found->second;
-}
-
-void C_Weapon::SetRounds(Items::ItemId i_item, int i_rounds) {
-    m_rounds[i_item] = std::max(0, i_rounds);
-}
-
-sf::Vector2f C_Weapon::MuzzleOffset(float i_aimAngle) const {
-    const sf::Vector2f forward(std::cos(i_aimAngle), std::sin(i_aimAngle));
-    const sf::Vector2f side(-forward.y, forward.x);
-    return forward * m_muzzleForward + side * m_muzzleSide + sf::Vector2f(0.f, -m_muzzleHeight);
-}
 
 void C_Weapon::SetWeaponEquiped(const bool &i_equiped) {
     m_weaponEquiped = i_equiped;

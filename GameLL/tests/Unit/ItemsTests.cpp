@@ -4,7 +4,7 @@
 
 TEST(ItemCategory, RoundTripsEveryCategory) {
     for (auto category: {Items::Consumable, Items::Ammo, Items::Weapon,
-                         Items::KeyItem, Items::Note, Items::AidKit, Items::Throwable}) {
+                         Items::KeyItem, Items::Note, Items::AidKit}) {
         EXPECT_EQ(Items::ItemCategoryFromString(Items::ItemCategoryToString(category)), category);
     }
 }
