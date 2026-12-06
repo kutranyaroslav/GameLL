@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
-"""Draws the two demo characters as 8-direction pixel-art sprite sheets.
+"""Draws the demo characters as 8-direction sprite sheets in a low-poly,
+flat-shaded style: each body part is a small box (a prism between two joints),
+lit from one direction with a few hard tones, then reduced to crisp pixels
+with an ink outline - the look of late-90s console 3D seen from above.
 
-    Operative  the player: a helmeted security operative with a red visor, a long
-               dark coat, a red armband and a sidearm.
-    Infected   the enemy: a pale facility patient in a stained gown, hunched, with
-               glowing red eyes.
+    Operative   the player: a pale-haired android in a long olive greatcoat,
+                red armband, sidearm.
+    Corrupted   enemy: an android of the same make, uniform faded, overgrown
+                by red flesh over the head and one arm; jerky, hunched.
+    Husk        heavy enemy: a big masked guard unit with two red lenses and a
+                ruptured chest; slow and stomping.
 
-Each character is a small 3D puppet (joints in metres-like units, two-bone IK for
-arms and legs), posed per animation frame, projected with a 3/4 top-down camera,
-drawn at 4x and reduced to crisp pixels with a one-pixel ink outline.
-
-Writes, for each character, one PNG per animation under
+Each character is posed per frame (two-bone IK for arms and legs), projected
+with a 3/4 top-down camera and drawn into one PNG per animation under
 GameLL/Assets/Sprites/Facility/<Name>/ (columns = frames, rows = the eight
-directions the engine expects: E, SE, S, SW, W, NW, N, NE), plus
-GameLL/Assets/SpriteSheets/<Name>.sheet and the texture entries the sheet needs
-(printed, and kept in GameLL/nav/textures.cfg between the |Facility| markers).
+directions the engine expects: E, SE, S, SW, W, NW, N, NE). Also writes
+GameLL/Assets/SpriteSheets/<Name>.sheet and the textures.cfg entries between
+the |Facility| markers.
 
 Deterministic; edit and re-run to change the art.
 
@@ -23,26 +25,22 @@ Deterministic; edit and re-run to change the art.
 import math
 import os
 
+import numpy as np
 from PIL import Image, ImageDraw
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'GameLL')
 FRAME = 96          # frame size in pixels
 SS = 4              # supersampling factor
-GROUND = (48, 80)   # where the feet stand inside a frame
+GROUND = (48, 82)   # where the feet stand inside a frame
 TILT = 0.55         # how much the ground plane is squashed by the 3/4 camera
+DIRECTIONS = 8      # engine row r faces r * 45 degrees clockwise from east
 
-INK = (10, 11, 14)
-RED = (226, 64, 56)
-RED_DARK = (120, 22, 26)
-CREAM = (206, 198, 176)
-CREAM_DARK = (150, 142, 124)
-BLOOD = (98, 16, 19)
-
-# Engine row order: row r faces r * 45 degrees clockwise from east (screen y points down).
-DIRECTIONS = 8
+INK = (12, 12, 14)
+VIEW = None         # set below: direction towards the camera, in ground space
+LIGHT = None        # direction towards the light, in ground space
 
 
-# ---------------------------------------------------------------- small vector maths
+# ---------------------------------------------------------------- vector maths
 def add(a, b):
     return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
 
@@ -55,17 +53,21 @@ def mul(a, k):
     return (a[0] * k, a[1] * k, a[2] * k)
 
 
+def dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
 def length(a):
-    return math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2])
+    return math.sqrt(dot(a, a))
 
 
 def norm(a):
     n = length(a) or 1.0
     return (a[0] / n, a[1] / n, a[2] / n)
-
-
-def dot(a, b):
-    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 
 def lerp(a, b, t):
@@ -78,7 +80,11 @@ def ease(t):
 
 
 def shade(color, k):
-    return tuple(max(0, min(255, int(c * k))) for c in color)
+    return tuple(max(0, min(255, int(round(c * k)))) for c in color)
+
+
+VIEW = norm((0.0, 1.0, TILT))
+LIGHT = norm((-0.55, 0.45, 0.75))
 
 
 def ik(root, target, upper, lower, pole):
@@ -91,7 +97,6 @@ def ik(root, target, upper, lower, pole):
         axis = sub(target, root)
         dist = reach
     axis_n = norm(axis)
-    # Law of cosines: distance along the axis to the joint, and its offset.
     a = (upper * upper - lower * lower + dist * dist) / (2 * dist) if dist > 1e-6 else 0
     h = math.sqrt(max(0.0, upper * upper - a * a))
     bend = sub(pole, mul(axis_n, dot(pole, axis_n)))
@@ -103,141 +108,197 @@ def ik(root, target, upper, lower, pole):
 class View:
     """Maps a character's local space (forward, right, up) to frame pixels."""
 
-    def __init__(self, direction, fall=0.0, fall_dir=-1, slide=(0.0, 0.0)):
+    def __init__(self, direction, fall=0.0, fall_dir=-1, slide=0.0):
         angle = direction * math.pi / 4
         self.forward = (math.cos(angle), math.sin(angle))
         self.right = (-math.sin(angle), math.cos(angle))
-        self.fall = fall          # 0 standing .. 1 lying (rotation about the feet)
-        self.fall_dir = fall_dir  # -1 backwards, +1 forwards
-        self.slide = slide        # extra forward offset so a lying body stays in frame
+        self.theta = fall * math.pi / 2 * 0.97  # 0 standing .. lying (rotation about the feet)
+        self.fall_dir = fall_dir                 # -1 backwards, +1 forwards
+        self.slide = slide                       # keeps a lying body inside the frame
 
-    def local(self, p):
-        f, s, u = p
-        if self.fall:
-            theta = self.fall * math.pi / 2 * 0.97
-            f, u = f * math.cos(theta) + self.fall_dir * u * math.sin(theta), \
-                -self.fall_dir * f * math.sin(theta) + u * math.cos(theta)
-            u = max(u, 0.6)
-        f += self.slide[0]
-        return f, s, u
+    def _rotate(self, f, u):
+        if not self.theta:
+            return f, u
+        c, s = math.cos(self.theta), math.sin(self.theta)
+        return f * c + self.fall_dir * u * s, -self.fall_dir * f * s + u * c
 
     def ground(self, p):
-        f, s, u = self.local(p)
-        x = f * self.forward[0] + s * self.right[0]
-        y = f * self.forward[1] + s * self.right[1]
-        return x, y, u
+        f, s, u = p
+        f, u = self._rotate(f, u)
+        u = max(u, 0.4)
+        f += self.slide
+        return (f * self.forward[0] + s * self.right[0], f * self.forward[1] + s * self.right[1], u)
+
+    def direction(self, d):
+        f, s, u = d
+        f, u = self._rotate(f, u)
+        return (f * self.forward[0] + s * self.right[0], f * self.forward[1] + s * self.right[1], u)
 
     def screen(self, p):
         x, y, u = self.ground(p)
         return ((GROUND[0] + x) * SS, (GROUND[1] + y * TILT - u) * SS)
 
     def depth(self, p):
-        x, y, u = self.ground(p)
-        return y + u * 0.02
-
-    def screen_dir(self, d):
-        """Screen-space direction of a local vector (for visible widths)."""
-        a = self.screen((0, 0, 0))
-        b = self.screen(d)
-        return ((b[0] - a[0]) / SS, (b[1] - a[1]) / SS)
+        return dot(self.ground(p), VIEW)
 
 
-# ---------------------------------------------------------------- drawing primitives
+# ---------------------------------------------------------------- the renderer
+TONES = (0.52, 0.74, 0.93, 1.1)
+
+
+def tone(color, k):
+    if k < 0.18:
+        return shade(color, TONES[0])
+    if k < 0.5:
+        return shade(color, TONES[1])
+    if k < 0.8:
+        return shade(color, TONES[2])
+    return shade(color, TONES[3])
+
+
 class Canvas:
-    def __init__(self):
-        self.parts = []   # (depth, draw function)
+    def __init__(self, view):
+        self.view = view
+        self.items = []      # (depth, draw function)
+        self.palette = set()
 
-    def capsule(self, view, a, b, width, color, depth_bias=0.0, light=1.18):
-        pa, pb = view.screen(a), view.screen(b)
-        depth = (view.depth(a) + view.depth(b)) / 2 + depth_bias
-        w = width * SS
+    def face(self, points, normal, color, bias=0.0, flat=False):
+        n = norm(self.view.direction(normal))
+        if dot(n, VIEW) <= 0.02:
+            return
+        col = color if flat else tone(color, max(0.0, dot(n, LIGHT)))
+        self.palette.add(col)
+        pts = [self.view.screen(p) for p in points]
+        centre = (sum(p[0] for p in points) / len(points), sum(p[1] for p in points) / len(points),
+                  sum(p[2] for p in points) / len(points))
+        depth = self.view.depth(centre) + bias
+        self.items.append((depth, lambda d: d.polygon(pts, fill=col)))
 
-        def draw(d):
-            d.line([pa, pb], fill=color, width=int(w))
-            for p in (pa, pb):
-                d.ellipse([p[0] - w / 2, p[1] - w / 2, p[0] + w / 2, p[1] + w / 2], fill=color)
-            # A thin highlight on the upper-left edge gives the limb some volume.
-            off = w * 0.22
-            hl = shade(color, light)
-            d.line([(pa[0] - off, pa[1] - off), (pb[0] - off, pb[1] - off)], fill=hl, width=max(1, int(w * 0.3)))
+    def prism(self, a, b, wa, da, wb, db, color, side=(0, 1, 0), bias=0.0, caps=(True, True)):
+        """A box from joint a to joint b: width along side, depth across it."""
+        axis = norm(sub(b, a))
+        s = sub(side, mul(axis, dot(side, axis)))
+        if length(s) < 1e-4:
+            s = sub((1, 0, 0), mul(axis, axis[0]))
+        s = norm(s)
+        f = norm(cross(s, axis))
+        signs = ((1, 1), (1, -1), (-1, -1), (-1, 1))
+        ca = [add(a, add(mul(s, sx * wa / 2), mul(f, sf * da / 2))) for sx, sf in signs]
+        cb = [add(b, add(mul(s, sx * wb / 2), mul(f, sf * db / 2))) for sx, sf in signs]
+        for i in range(4):
+            j = (i + 1) % 4
+            sx = (signs[i][0] + signs[j][0]) / 2
+            sf = (signs[i][1] + signs[j][1]) / 2
+            normal = add(mul(s, sx), mul(f, sf))
+            self.face([ca[i], ca[j], cb[j], cb[i]], normal, color, bias)
+        if caps[0]:
+            self.face(ca, mul(axis, -1), color, bias)
+        if caps[1]:
+            self.face(cb, axis, color, bias)
+        return s, f
 
-        self.parts.append((depth, draw))
-
-    def ball(self, view, c, radius, color, depth_bias=0.0, detail=None):
-        pc = view.screen(c)
+    def dot_on(self, p, radius, color, bias=0.3, glow=None):
+        """A small round detail (eye, lens, flash) at a point."""
+        pc = self.view.screen(p)
         r = radius * SS
-        depth = view.depth(c) + depth_bias
+        depth = self.view.depth(p) + bias
+        self.palette.add(color)
+        if glow:
+            self.palette.add(glow)
 
         def draw(d):
+            if glow:
+                d.ellipse([pc[0] - r * 1.9, pc[1] - r * 1.9, pc[0] + r * 1.9, pc[1] + r * 1.9], fill=glow)
             d.ellipse([pc[0] - r, pc[1] - r, pc[0] + r, pc[1] + r], fill=color)
-            hl = shade(color, 1.2)
-            d.ellipse([pc[0] - r * 0.7, pc[1] - r * 0.8, pc[0] + r * 0.1, pc[1] - r * 0.1], fill=hl)
-            if detail:
-                detail(d, pc, r)
 
-        self.parts.append((depth, draw))
+        self.items.append((depth, draw))
 
-    def polygon(self, view, points, color, depth_bias=0.0, outline=None):
-        pts = [view.screen(p) for p in points]
-        depth = sum(view.depth(p) for p in points) / len(points) + depth_bias
-
-        def draw(d):
-            d.polygon(pts, fill=color, outline=outline)
-
-        self.parts.append((depth, draw))
-
-    def ground_ellipse(self, view, c, rx, ry, color):
-        pc = view.screen(c)
-
-        def draw(d):
-            d.ellipse([pc[0] - rx * SS, pc[1] - ry * SS, pc[0] + rx * SS, pc[1] + ry * SS], fill=color)
-
-        self.parts.append((-1e9, draw))
+    def pool(self, centre, rx, ry, color):
+        pc = self.view.screen(centre)
+        self.palette.add(color)
+        self.items.append((-1e9, lambda d: d.ellipse(
+            [pc[0] - rx * SS, pc[1] - ry * SS, pc[0] + rx * SS, pc[1] + ry * SS], fill=color)))
 
     def render(self):
         big = Image.new('RGBA', (FRAME * SS, FRAME * SS), (0, 0, 0, 0))
         d = ImageDraw.Draw(big)
-        for _, draw in sorted(self.parts, key=lambda part: part[0]):
+        for _, draw in sorted(self.items, key=lambda item: item[0]):
             draw(d)
-        small = big.resize((FRAME, FRAME), Image.BOX)
-        return crisp(small)
+        small = np.asarray(big.resize((FRAME, FRAME), Image.BOX)).astype(np.float32)
+        return crisp(small, sorted(self.palette))
 
 
-def crisp(img):
-    """Hard alpha and a one-pixel ink outline, for readable pixel art."""
-    px = img.load()
-    w, h = img.size
-    solid = [[False] * w for _ in range(h)]
-    for y in range(h):
-        for x in range(w):
-            r, g, b, a = px[x, y]
-            if a >= 110:
-                k = 255.0 / a
-                px[x, y] = (min(255, int(r * k)), min(255, int(g * k)), min(255, int(b * k)), 255)
-                solid[y][x] = True
-            else:
-                px[x, y] = (0, 0, 0, 0)
-    for y in range(h):
-        for x in range(w):
-            if solid[y][x]:
-                continue
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                nx, ny = x + dx, y + dy
-                if 0 <= nx < w and 0 <= ny < h and solid[ny][nx]:
-                    px[x, y] = INK + (255,)
-                    break
-    return img
+def crisp(rgba, palette):
+    """Hard alpha, colours snapped to the frame's palette, and an ink outline."""
+    alpha = rgba[..., 3]
+    solid = alpha >= 110
+    rgb = rgba[..., :3] * (255.0 / np.maximum(alpha, 1.0))[..., None]
+    out = np.zeros(rgba.shape, dtype=np.uint8)
+    if solid.any():
+        pal = np.array(palette, dtype=np.float32)
+        pixels = rgb[solid]
+        nearest = np.argmin(((pixels[:, None, :] - pal[None, :, :]) ** 2).sum(axis=2), axis=1)
+        out[solid, :3] = pal[nearest].astype(np.uint8)
+        out[solid, 3] = 255
+    edge = np.zeros_like(solid)
+    edge[1:, :] |= solid[:-1, :]
+    edge[:-1, :] |= solid[1:, :]
+    edge[:, 1:] |= solid[:, :-1]
+    edge[:, :-1] |= solid[:, 1:]
+    edge &= ~solid
+    out[edge] = INK + (255,)
+    return Image.fromarray(out, 'RGBA')
 
 
-# ---------------------------------------------------------------- poses
+# ---------------------------------------------------------------- characters
+OPERATIVE = {
+    'name': 'Operative', 'style': 'operative',
+    'hip': 29.0, 'shoulder': 46.5, 'neck': 49.0,
+    'head_w': 7.8, 'head_d': 8.2, 'head_h': 7.4,
+    'hip_w': 4.3, 'shoulder_w': 7.4, 'chest_d': 6.4,
+    'thigh': 14.5, 'shin': 14.5, 'upper_arm': 10.5, 'forearm': 10.5,
+    'leg_w': 5.4, 'arm_w': 3.9,
+    'coat': (96, 99, 72), 'coat_trim': (60, 62, 46), 'trousers': (44, 44, 42), 'boots': (26, 25, 26),
+    'skin': (240, 228, 216), 'hair': (236, 202, 108), 'gloves': (36, 33, 30), 'belt': (66, 48, 34),
+    'band': (200, 34, 38), 'band_mark': (236, 230, 214), 'eyes': (40, 60, 80),
+    'coat_hem': 12.0,
+}
+
+CORRUPTED = {
+    'name': 'Corrupted', 'style': 'corrupted',
+    'hip': 28.0, 'shoulder': 44.5, 'neck': 47.0,
+    'head_w': 7.6, 'head_d': 8.0, 'head_h': 7.4,
+    'hip_w': 4.2, 'shoulder_w': 7.2, 'chest_d': 6.2,
+    'thigh': 14.0, 'shin': 14.0, 'upper_arm': 10.5, 'forearm': 12.5,
+    'leg_w': 5.2, 'arm_w': 3.8,
+    'coat': (124, 122, 112), 'coat_trim': (88, 86, 78), 'trousers': (70, 68, 64), 'boots': (34, 32, 32),
+    'skin': (178, 170, 160), 'hair': (96, 44, 38), 'gloves': (60, 56, 52), 'belt': (60, 50, 44),
+    'flesh': (164, 28, 32), 'eyes': (255, 64, 52), 'eye_glow': (150, 24, 26),
+    'coat_hem': 15.0,
+}
+
+HUSK = {
+    'name': 'Husk', 'style': 'husk',
+    'hip': 31.0, 'shoulder': 50.0, 'neck': 52.5,
+    'head_w': 8.6, 'head_d': 9.0, 'head_h': 8.6,
+    'hip_w': 5.6, 'shoulder_w': 10.4, 'chest_d': 9.0,
+    'thigh': 15.5, 'shin': 15.5, 'upper_arm': 11.5, 'forearm': 11.5,
+    'leg_w': 7.0, 'arm_w': 5.6,
+    'coat': (68, 72, 80), 'coat_trim': (44, 47, 54), 'trousers': (52, 55, 62), 'boots': (20, 20, 22),
+    'skin': (60, 60, 62), 'hair': (40, 42, 46), 'gloves': (28, 28, 30), 'belt': (24, 24, 26),
+    'mask': (196, 188, 164), 'flesh': (156, 24, 28), 'eyes': (255, 70, 56), 'eye_glow': (140, 22, 24),
+    'coat_hem': 17.0,
+}
+
+
 def base_pose(build):
-    """A neutral standing pose in local space (forward, right, up)."""
     hip = build['hip']
     return {
         'pelvis': (0.0, 0.0, hip),
         'lean': 0.0,           # chest forward offset
-        'twist': 0.0,          # chest turn, radians (positive turns the right shoulder back)
-        'head': (0.0, 0.0),    # extra head offset (forward, down)
+        'twist': 0.0,          # chest turn (radians)
+        'head': (0.0, 0.0),    # head offset: forward, down
+        'tilt': 0.0,           # head roll to the side
         'lfoot': (0.0, -4.0, 0.0),
         'rfoot': (0.0, 4.0, 0.0),
         'lhand': (1.0, -9.0, hip - 4),
@@ -250,31 +311,184 @@ def base_pose(build):
         'slide': 0.0,
         'flash': 0.0,
         'blood': 0.0,
-        'mouth': 0.0,
     }
 
 
+def draw_character(build, pose, direction):
+    view = View(direction, pose['fall'], pose['fall_dir'], pose['slide'])
+    c = Canvas(view)
+    style = build['style']
+
+    pelvis = pose['pelvis']
+    lean = pose['lean']
+    twist = pose['twist']
+    side = (-math.sin(twist), math.cos(twist), 0.0)      # the chest's right, turned by twist
+    chest = (pelvis[0] + lean, pelvis[1], pelvis[2] + (build['shoulder'] - build['hip']) - abs(lean) * 0.25)
+    sw, hw = build['shoulder_w'], build['hip_w']
+    lsho = add(chest, mul(side, -sw))
+    rsho = add(chest, mul(side, sw))
+    lhip = (pelvis[0], pelvis[1] - hw, pelvis[2])
+    rhip = (pelvis[0], pelvis[1] + hw, pelvis[2])
+    neck_base = add(chest, (lean * 0.15, 0, 0.6))
+    neck_top = (neck_base[0] + lean * 0.2 + pose['head'][0], neck_base[1] + pose['tilt'] * 2,
+                neck_base[2] + (build['neck'] - build['shoulder']) - pose['head'][1])
+
+    # Legs: thigh, shin, boot, foot.
+    for sgn, hip, key in ((-1, lhip, 'lfoot'), (1, rhip, 'rfoot')):
+        knee, foot = ik(hip, pose[key], build['thigh'], build['shin'], (1, sgn * 0.12, 0))
+        lw = build['leg_w']
+        c.prism(hip, knee, lw * 1.1, lw * 1.15, lw * 0.9, lw * 0.95, build['trousers'])
+        shin_top = lerp(knee, foot, 0.42)
+        c.prism(knee, shin_top, lw * 0.9, lw * 0.95, lw * 0.82, lw * 0.85, build['trousers'])
+        c.prism(shin_top, add(foot, (0, 0, 1.2)), lw * 0.95, lw * 1.0, lw * 0.9, lw * 0.95, build['boots'])
+        c.prism(add(foot, (-1.2, 0, 1.0)), add(foot, (3.4, 0, 0.9)), lw * 0.85, 2.2, lw * 0.85, 2.0,
+                build['boots'], side=(0, 1, 0))
+
+    # Torso and coat skirt.
+    hem_u = build['coat_hem']
+    swing = (pose['lfoot'][0] + pose['rfoot'][0]) * 0.18
+    hem = (pelvis[0] - 1.0 + swing - lean * 0.2, 0.0, hem_u)
+    skirt_top = add(pelvis, (0, 0, 1.5))
+    c.prism(skirt_top, hem, hw * 2 + 2.6, build['chest_d'] + 1.0, hw * 2 + 6.5, build['chest_d'] + 3.5,
+            build['coat'], caps=(False, True))
+    c.prism(skirt_top, add(hem, (0, 0, -0.01)), hw * 2 + 2.8, build['chest_d'] + 1.2, hw * 2 + 6.8,
+            build['chest_d'] + 3.8, build['coat_trim'], bias=-0.02, caps=(False, False))
+    c.prism(add(pelvis, (0, 0, -1)), chest, hw * 2 + 2.2, build['chest_d'], sw * 2 + 1.0, build['chest_d'] + 0.6,
+            build['coat'], side=side)
+    belt_u = pelvis[2] + 3.5
+    c.prism(add(pelvis, (lean * 0.15, 0, 2.6)), add(pelvis, (lean * 0.2, 0, 4.4)), hw * 2 + 2.6,
+            build['chest_d'] + 0.4, hw * 2 + 2.8, build['chest_d'] + 0.4, build['belt'], side=side, bias=0.01)
+    # High collar.
+    c.prism(add(chest, (0, 0, -0.5)), add(chest, (0.2, 0, 2.6)), sw * 1.05, build['chest_d'] * 0.8,
+            sw * 0.9, build['chest_d'] * 0.7, build['coat_trim'], side=side, bias=0.02)
+    if style == 'corrupted':
+        # Red growth bursting through the left of the chest.
+        c.prism(add(lerp(lsho, chest, 0.4), (1.5, 0, -6)), add(lerp(lsho, chest, 0.3), (2.5, 0, 1)),
+                4.5, 4.0, 6.5, 5.5, build['flesh'], side=side, bias=0.05)
+    if style == 'husk':
+        # Ruptured chest plate.
+        c.prism(add(chest, (build['chest_d'] * 0.45, 0, -9)), add(chest, (build['chest_d'] * 0.5, 0, -2)),
+                6.0, 2.0, 8.0, 2.4, build['flesh'], side=side, bias=0.06)
+        for sgn, sho in ((-1, lsho), (1, rsho)):   # pauldrons
+            c.prism(add(sho, (0, 0, -1.5)), add(sho, (0, 0, 2.5)), 6.5, 7.5, 6.0, 7.0, build['coat_trim'],
+                    side=side, bias=0.1)
+
+    # Arms.
+    hands = {}
+    for sgn, sho, key in ((-1, lsho, 'lhand'), (1, rsho, 'rhand')):
+        elbow, hand = ik(sho, pose[key], build['upper_arm'], build['forearm'], (-0.4, sgn * 0.8, -0.6))
+        hands[key] = hand
+        aw = build['arm_w']
+        bias = 0.25 if pose['gun'] == 'aim' else 0.0
+        sleeve = build['coat']
+        fore = build['coat']
+        if style == 'corrupted' and sgn < 0:
+            fore = build['flesh']
+        c.prism(sho, elbow, aw * 1.1, aw * 1.1, aw * 0.95, aw, sleeve, side=side, bias=bias)
+        c.prism(elbow, hand, aw * 0.95, aw, aw * 0.8, aw * 0.85, fore, side=side, bias=bias)
+        hand_end = add(hand, mul(norm(sub(hand, elbow)), 2.4))
+        glove = build['gloves'] if not (style == 'corrupted' and sgn < 0) else build['flesh']
+        c.prism(hand, hand_end, aw * 0.85, aw * 0.6, aw * 0.75, aw * 0.5, glove, side=side, bias=bias + 0.01)
+        if style == 'corrupted' and sgn < 0:
+            # Claw: three long red spikes past the hand.
+            direction_vec = norm(sub(hand, elbow))
+            for k in (-1, 0, 1):
+                tip = add(hand_end, add(mul(direction_vec, 4.0), mul(side, k * 1.4)))
+                c.prism(hand_end, tip, 1.0, 1.0, 0.3, 0.3, shade(build['flesh'], 0.8), side=side, bias=bias + 0.02)
+        if style == 'operative' and sgn < 0:
+            band_a, band_b = lerp(sho, elbow, 0.28), lerp(sho, elbow, 0.62)
+            c.prism(band_a, band_b, aw * 1.25, aw * 1.25, aw * 1.15, aw * 1.15, build['band'], side=side,
+                    bias=bias + 0.01, caps=(False, False))
+            c.dot_on(add(lerp(band_a, band_b, 0.5), mul(side, -aw * 0.62)), 0.55, build['band_mark'], bias + 0.02)
+
+    # The sidearm, in the right hand.
+    if style == 'operative' and pose['gun']:
+        hand = hands['rhand']
+        if pose['gun'] == 'aim':
+            direction_vec = norm((1.0, -0.12, 0.05 + pose['gun_kick'] * 0.5))
+        elif pose['gun'] == 'reload':
+            direction_vec = norm((0.6, -0.7, 0.35))
+        else:
+            direction_vec = norm((0.55, 0.15, -0.85))
+        muzzle = add(hand, mul(direction_vec, 6.5))
+        c.prism(add(hand, mul(direction_vec, -0.8)), muzzle, 1.6, 2.8, 1.5, 2.4, (40, 42, 46), side=(0, 1, 0),
+                bias=0.35)
+        if pose['flash'] > 0:
+            tip = add(muzzle, mul(direction_vec, 2.6))
+            c.dot_on(tip, 1.4 * pose['flash'], (255, 248, 226), 0.5, glow=(255, 196, 110))
+    if pose['pipe'] is not None:
+        hand = hands['rhand']
+        a = pose['pipe']
+        tip = add(hand, (math.cos(a) * 12, 0.0, math.sin(a) * 12))
+        c.prism(hand, tip, 1.6, 1.6, 1.4, 1.4, (104, 108, 112), bias=0.36)
+
+    # Neck and head.
+    c.prism(neck_base, neck_top, 2.8, 2.8, 2.6, 2.6, build['skin'] if style != 'husk' else build['coat_trim'],
+            side=side)
+    hw_, hd_, hh_ = build['head_w'], build['head_d'], build['head_h']
+    head_side = norm((side[0], side[1] + pose['tilt'] * 0.0, 0))
+    up = norm((0.0, pose['tilt'] * 0.35, 1.0))
+    head_base = add(neck_top, (0.4, 0, -0.5))
+    head_top = add(head_base, mul(up, hh_))
+    face_forward = (1.0, 0.0, 0.0)
+    if style == 'husk':
+        c.prism(head_base, head_top, hw_, hd_, hw_ * 0.9, hd_ * 0.9, build['coat'], side=head_side)
+        # The mask plate on the front and two lenses.
+        plate_a = add(head_base, (hd_ * 0.5, 0, 1.0))
+        plate_b = add(head_base, (hd_ * 0.5, 0, hh_ - 1.5))
+        c.prism(plate_a, plate_b, hw_ * 0.9, 1.4, hw_ * 0.85, 1.4, build['mask'], side=head_side, bias=0.05)
+        for k in (-1, 1):
+            c.dot_on(add(head_base, (hd_ * 0.5 + 0.9, k * 1.9, hh_ * 0.55)), 0.95, build['eyes'], 0.4,
+                     glow=build['eye_glow'])
+        c.prism(add(head_base, (hd_ * 0.5, 0, 0.8)), add(head_base, (hd_ * 0.5 + 2.2, 0, -0.6)), 3.0, 2.2,
+                2.4, 2.0, build['coat_trim'], side=head_side, bias=0.06)   # respirator
+    else:
+        c.prism(head_base, head_top, hw_, hd_, hw_ * 0.95, hd_ * 0.95, build['skin'], side=head_side)
+        # Hair: a cap over the top and back, a fringe over the brow, a bob at the back.
+        c.prism(add(head_base, (-0.6, 0, hh_ * 0.64)), add(head_top, (-0.4, 0, 0.8)), hw_ + 1.3, hd_ + 1.0,
+                hw_ + 1.1, hd_ + 0.6, build['hair'], side=head_side, bias=0.02)
+        c.prism(add(head_base, (-hd_ * 0.35, 0, -1.2)), add(head_base, (-hd_ * 0.3, 0, hh_ * 0.6)),
+                hw_ + 1.6, hd_ * 0.45, hw_ + 1.2, hd_ * 0.5, build['hair'], side=head_side, bias=0.03)
+        for k in (-1, 1):
+            c.prism(add(head_base, (hd_ * 0.15, k * (hw_ / 2 + 0.4), -0.8)),
+                    add(head_base, (hd_ * 0.15, k * (hw_ / 2 + 0.4), hh_ * 0.7)), 1.4, hd_ * 0.6, 1.2, hd_ * 0.6,
+                    build['hair'], side=head_side, bias=0.03)
+        if style == 'operative':
+            for k in (-1, 1):
+                c.dot_on(add(head_base, (hd_ * 0.5 + 0.1, k * 1.8, hh_ * 0.45)), 0.6, build['eyes'], 0.15)
+        else:
+            # Red flesh swallowing the right half of the face, one glowing eye left.
+            c.prism(add(head_base, (hd_ * 0.2, 2.4, hh_ * 0.25)), add(head_top, (hd_ * 0.15, 2.9, 1.8)),
+                    hw_ * 0.45, hd_ * 0.85, hw_ * 0.6, hd_ * 0.7, build['flesh'], side=head_side, bias=0.05)
+            c.dot_on(add(head_base, (hd_ * 0.5 + 0.2, -1.9, hh_ * 0.45)), 0.8, build['eyes'], 0.3,
+                     glow=build['eye_glow'])
+
+    if pose['blood'] > 0:
+        r = 9 * pose['blood']
+        c.pool((pose['slide'] * 0.4, 0, 0), r * 1.3, r * 0.7, (92, 14, 18))
+    return c.render()
+
+
+# ---------------------------------------------------------------- motion helpers
 def walk(pose, t, stride=7.0, lift=4.0, side=0.0, bob=1.5, arm_swing=4.0, swing_arms=True):
     """Leg cycle (and arm counter-swing) at phase t in [0, 1)."""
     a = t * 2 * math.pi
     for name, phase, s0 in (('lfoot', 0.0, -4.0), ('rfoot', math.pi, 4.0)):
-        c = math.cos(a + phase)
+        cphase = math.cos(a + phase)
         up = max(0.0, math.sin(a + phase)) * lift
-        f = c * stride * (1 - abs(side))
-        s = s0 + c * stride * side
-        pose[name] = (f, s, up)
-    pelvis = pose['pelvis']
-    pose['pelvis'] = (pelvis[0], pelvis[1], pelvis[2] - abs(math.sin(a)) * bob)
+        pose[name] = (cphase * stride * (1 - abs(side)), s0 + cphase * stride * side, up)
+    p = pose['pelvis']
+    pose['pelvis'] = (p[0], p[1], p[2] - abs(math.sin(a)) * bob)
     if swing_arms:
-        for name, phase, s0 in (('lhand', math.pi, -9.0), ('rhand', 0.0, 9.0)):
-            c = math.cos(a + phase)
+        for name, phase in (('lhand', math.pi), ('rhand', 0.0)):
+            cphase = math.cos(a + phase)
             h = pose[name]
-            pose[name] = (h[0] + c * arm_swing, h[1], h[2] + abs(c) * 0.8)
+            pose[name] = (h[0] + cphase * arm_swing, h[1], h[2] + abs(cphase) * 0.8)
     return pose
 
 
 def aim_arms(pose, build, kick=0.0, height=None):
-    u = (height if height is not None else build['shoulder'] - 3)
+    u = height if height is not None else build['shoulder'] - 3
     pose['rhand'] = (13.0 - kick * 3, 2.0, u + kick * 2.5)
     pose['lhand'] = (11.5 - kick * 3, 0.5, u - 0.8 + kick * 2.0)
     pose['twist'] = 0.25
@@ -284,9 +498,8 @@ def aim_arms(pose, build, kick=0.0, height=None):
 
 
 def crouch(pose, build, depth=1.0):
-    hip = build['hip']
     p = pose['pelvis']
-    pose['pelvis'] = (p[0] - 2.0 * depth, p[1], hip - 11.0 * depth)
+    pose['pelvis'] = (p[0] - 2.0 * depth, p[1], build['hip'] - 11.0 * depth)
     pose['lean'] += 4.0 * depth
     pose['lfoot'] = (pose['lfoot'][0] + 3.0 * depth, -5.0, pose['lfoot'][2])
     pose['rfoot'] = (pose['rfoot'][0] - 3.0 * depth, 5.0, pose['rfoot'][2])
@@ -294,168 +507,6 @@ def crouch(pose, build, depth=1.0):
         h = pose[name]
         pose[name] = (h[0] + 2.0 * depth, h[1], h[2] - 9.0 * depth)
     return pose
-
-
-# ---------------------------------------------------------------- the two characters
-OPERATIVE = {
-    'name': 'Operative',
-    'hip': 27.0, 'shoulder': 45.0, 'neck': 48.0, 'head_r': 6.3,
-    'hip_w': 5.0, 'shoulder_w': 8.5, 'chest_d': 6.0,
-    'thigh': 13.5, 'shin': 13.5, 'upper_arm': 10.0, 'forearm': 10.0,
-    'leg_w': 6.2, 'arm_w': 4.9,
-    'coat': (44, 51, 60), 'coat_edge': (70, 80, 92), 'trousers': (30, 33, 39),
-    'boots': (18, 19, 23), 'gloves': (24, 25, 29),
-    'helmet': CREAM, 'visor': RED, 'armband': RED,
-    'coat_hem': 12.0,
-}
-
-INFECTED = {
-    'name': 'Infected',
-    'hip': 26.0, 'shoulder': 42.0, 'neck': 44.5, 'head_r': 5.8,
-    'hip_w': 4.6, 'shoulder_w': 7.8, 'chest_d': 5.6,
-    'thigh': 13.0, 'shin': 13.0, 'upper_arm': 11.0, 'forearm': 11.0,
-    'leg_w': 5.2, 'arm_w': 4.3,
-    'skin': (146, 148, 138), 'skin_dark': (104, 108, 100),
-    'gown': (176, 170, 150), 'gown_dark': (128, 122, 104),
-    'eyes': (255, 70, 60),
-    'coat_hem': 15.0,
-}
-
-
-def draw_character(build, pose, direction):
-    view = View(direction, pose['fall'], pose['fall_dir'], (pose['slide'], 0.0))
-    canvas = Canvas()
-    operative = build is OPERATIVE
-
-    pelvis = pose['pelvis']
-    lean = pose['lean']
-    twist = pose['twist']
-    chest = (pelvis[0] + lean, pelvis[1], pelvis[2] + (build['shoulder'] - build['hip']) - abs(lean) * 0.25)
-    sw, hw = build['shoulder_w'], build['hip_w']
-    cos_t, sin_t = math.cos(twist), math.sin(twist)
-    rsho = (chest[0] - sw * sin_t, chest[1] + sw * cos_t, chest[2])
-    lsho = (chest[0] + sw * sin_t, chest[1] - sw * cos_t, chest[2])
-    lhip = (pelvis[0], pelvis[1] - hw, pelvis[2])
-    rhip = (pelvis[0], pelvis[1] + hw, pelvis[2])
-    neck = (chest[0] + lean * 0.3 + pose['head'][0], chest[1],
-            chest[2] + (build['neck'] - build['shoulder']) - pose['head'][1])
-    head = (neck[0] + 0.6, neck[1], neck[2] + build['head_r'] * 0.9)
-
-    # Legs, with knees bending forward.
-    for side, hip, foot_key in ((-1, lhip, 'lfoot'), (1, rhip, 'rfoot')):
-        foot = pose[foot_key]
-        knee, foot = ik(hip, foot, build['thigh'], build['shin'], (1, side * 0.15, 0))
-        leg_color = build['trousers'] if operative else build['skin']
-        canvas.capsule(view, hip, knee, build['leg_w'], leg_color, side * 0.01)
-        canvas.capsule(view, knee, foot, build['leg_w'] * 0.92, leg_color, side * 0.01)
-        if operative:
-            boot_top = lerp(knee, foot, 0.55)
-            canvas.capsule(view, boot_top, foot, build['leg_w'] * 1.02, build['boots'], 0.02)
-            canvas.capsule(view, foot, add(foot, (3.0, 0, 0.3)), build['leg_w'] * 0.9, build['boots'], 0.03)
-        else:
-            canvas.capsule(view, foot, add(foot, (2.6, 0, 0.2)), build['leg_w'] * 0.8, build['skin_dark'], 0.03)
-
-    # Torso: hips-to-shoulders quad plus a spine capsule for depth.
-    body_color = build['coat'] if operative else build['gown']
-    edge = build['coat_edge'] if operative else build['gown_dark']
-    canvas.polygon(view, [lhip, rhip, rsho, lsho], body_color, 0.0)
-    canvas.capsule(view, pelvis, chest, build['chest_d'] * 2, body_color, -0.05)
-    # Coat (or gown) skirt flaring down to the hem, swinging with the legs.
-    hem_u = build['coat_hem']
-    swing = (pose['lfoot'][0] + pose['rfoot'][0]) * 0.15
-    hem_l = (pelvis[0] - 1.5 + swing, -hw - 2.6, hem_u)
-    hem_r = (pelvis[0] - 1.5 + swing, hw + 2.6, hem_u)
-    canvas.polygon(view, [lhip, rhip, hem_r, hem_l], shade(body_color, 0.92), 0.05)
-    canvas.capsule(view, hem_l, hem_r, 1.4, edge, 0.06, light=1.0)
-    if operative:
-        # Cream collar and a belt line.
-        canvas.capsule(view, lsho, rsho, 2.4, CREAM_DARK, 0.1, light=1.1)
-        canvas.capsule(view, lhip, rhip, 1.6, (20, 22, 26), 0.1, light=1.0)
-    else:
-        # Stains on the gown.
-        stain = lerp(lerp(lhip, rsho, 0.55), (chest[0] + 3, 0, chest[2] - 6), 0.4)
-        canvas.ball(view, add(stain, (2.5, 0, 0)), 2.2, BLOOD, 0.12)
-        canvas.ball(view, add(lerp(rhip, hem_r, 0.5), (2.5, 0, 0)), 1.6, shade(BLOOD, 1.2), 0.12)
-
-    # Arms.
-    hands = {}
-    for side, sho, hand_key in ((-1, lsho, 'lhand'), (1, rsho, 'rhand')):
-        hand = pose[hand_key]
-        elbow, hand = ik(sho, hand, build['upper_arm'], build['forearm'], (-0.4, side * 0.8, -0.6))
-        hands[hand_key] = hand
-        arm_color = build['coat'] if operative else build['skin']
-        bias = 0.2 if pose['gun'] == 'aim' else 0.0
-        canvas.capsule(view, sho, elbow, build['arm_w'], arm_color, bias)
-        canvas.capsule(view, elbow, hand, build['arm_w'] * 0.9, arm_color if not operative else build['coat'], bias)
-        if operative and side < 0:
-            band = lerp(sho, elbow, 0.45)
-            canvas.capsule(view, lerp(sho, elbow, 0.3), band, build['arm_w'] * 1.08, build['armband'], bias + 0.01, light=1.1)
-        canvas.ball(view, hand, build['arm_w'] * 0.55,
-                    build['gloves'] if operative else build['skin_dark'], bias + 0.02)
-
-    # The sidearm, in the right hand.
-    if operative and pose['gun']:
-        hand = hands['rhand']
-        if pose['gun'] == 'aim':
-            direction_vec = norm((1.0, -0.12, 0.05 + pose['gun_kick'] * 0.5))
-        elif pose['gun'] == 'reload':
-            direction_vec = norm((0.6, -0.7, 0.35))
-        else:
-            direction_vec = norm((0.55, 0.15, -0.85))
-        muzzle = add(hand, mul(direction_vec, 6.5))
-        canvas.capsule(view, hand, muzzle, 2.4, (36, 38, 44), 0.3, light=1.4)
-        canvas.capsule(view, add(hand, (0, 0, -0.5)), add(hand, (-0.8, 0, -2.8)), 1.8, (28, 29, 34), 0.29)
-        if pose['flash'] > 0:
-            tip = add(muzzle, mul(direction_vec, 2.5))
-            canvas.ball(view, tip, 2.6 * pose['flash'], (255, 214, 140), 0.4)
-            canvas.ball(view, tip, 1.3 * pose['flash'], (255, 250, 230), 0.41)
-    if pose['pipe'] is not None:
-        hand = hands['rhand']
-        a = pose['pipe']
-        tip = add(hand, (math.cos(a) * 11, 0.0, math.sin(a) * 11))
-        canvas.capsule(view, hand, tip, 1.8, (90, 96, 104), 0.31, light=1.3)
-
-    # Head.
-    forward_screen = view.screen_dir((1, 0, 0))
-    facing_camera = forward_screen[1] > -0.25
-
-    def operative_head(d, pc, r):
-        # Visor: a red slit on the side the head faces, if it faces the camera at all.
-        if forward_screen[1] > -0.35:
-            fx, fy = forward_screen
-            cx = pc[0] + fx * r * 0.55
-            cy = pc[1] + r * 0.05 + fy * r * 0.25
-            half = r * (0.35 + 0.5 * max(0.0, fy) + 0.25 * (1 - abs(fx)))
-            d.rectangle([cx - half, cy - r * 0.16, cx + half, cy + r * 0.16], fill=build['visor'])
-            d.rectangle([cx - half, cy - r * 0.16, cx + half, cy - r * 0.04], fill=(255, 150, 130))
-        d.arc([pc[0] - r, pc[1] - r, pc[0] + r, pc[1] + r], 200, 340, fill=shade(CREAM, 1.12), width=max(1, int(r * 0.2)))
-
-    def infected_head(d, pc, r):
-        if facing_camera:
-            fx, fy = forward_screen
-            for side in (-1, 1):
-                ex = pc[0] + fx * r * 0.5 + side * r * 0.32 * (1 - abs(fx) * 0.6)
-                ey = pc[1] + r * 0.1 + fy * r * 0.2
-                d.ellipse([ex - r * 0.16, ey - r * 0.12, ex + r * 0.16, ey + r * 0.12], fill=build['eyes'])
-            if pose['mouth'] > 0:
-                mx = pc[0] + fx * r * 0.5
-                my = pc[1] + r * 0.5
-                d.ellipse([mx - r * 0.22, my - r * 0.15 * pose['mouth'], mx + r * 0.22, my + r * 0.22 * pose['mouth']],
-                          fill=(30, 8, 10))
-        # Thin dark hair strands on top.
-        d.arc([pc[0] - r, pc[1] - r, pc[0] + r, pc[1] + r], 190, 350, fill=(52, 50, 46), width=max(1, int(r * 0.25)))
-
-    if operative:
-        canvas.capsule(view, neck, head, 3.2, (24, 25, 29), 0.15)
-        canvas.ball(view, head, build['head_r'], build['helmet'], 0.16, operative_head)
-    else:
-        canvas.capsule(view, neck, head, 2.8, build['skin_dark'], 0.15)
-        canvas.ball(view, head, build['head_r'], build['skin'], 0.16, infected_head)
-
-    if pose['blood'] > 0:
-        r = 9 * pose['blood']
-        canvas.ground_ellipse(view, (pose['slide'] * 0.4, 0, 0), r * 1.3, r * 0.7, BLOOD)
-    return canvas.render()
 
 
 # ---------------------------------------------------------------- animations
@@ -487,19 +538,15 @@ def operative_clips():
 
     def strafe(direction):
         def clip(t):
-            p = aim_arms(base_pose(b), b)
-            return walk(p, t, stride=5.5, lift=3.5, side=direction, bob=1.0, swing_arms=False)
+            return walk(aim_arms(base_pose(b), b), t, stride=5.5, lift=3.5, side=direction, bob=1.0,
+                        swing_arms=False)
         return clip
 
-    def aim(t):
-        return aim_arms(base_pose(b), b)
-
     def aim_walk(t):
-        p = aim_arms(base_pose(b), b)
-        return walk(p, t, stride=6.0, lift=3.5, bob=1.0, swing_arms=False)
+        return walk(aim_arms(base_pose(b), b), t, stride=6.0, lift=3.5, bob=1.0, swing_arms=False)
 
     def targeting_texture(i, frames):
-        return aim(0) if i == 0 else aim_walk((i - 1) / (frames - 1))
+        return aim_arms(base_pose(b), b) if i == 0 else aim_walk((i - 1) / (frames - 1))
 
     def attack_gun(t):
         kick = [0.0, 1.0, 0.7, 0.4, 0.15, 0.0][int(t * 6) % 6]
@@ -509,33 +556,31 @@ def operative_clips():
 
     def attack_crouch(t):
         kick = [0.0, 1.0, 0.7, 0.4, 0.15, 0.0][int(t * 6) % 6]
-        p = crouch(base_pose(b), b, 1.0)
-        p = aim_arms(p, b, kick, height=b['shoulder'] - 14)
+        p = aim_arms(crouch(base_pose(b), b, 1.0), b, kick, height=b['shoulder'] - 14)
         p['flash'] = 1.0 if int(t * 6) == 1 else 0.0
         return p
 
     def melee(t):
         p = idle(0)
         p['gun'] = None
-        # Wind up, swing across, recover.
         if t < 0.35:
             k = ease(t / 0.35)
-            p['rhand'] = lerp((3, 8.5, 24), (-2, 9, 46), k)
-            p['pipe'] = lerp((-1.2,), (1.9,), k)[0]
+            p['rhand'] = lerp((3, 8.5, 25), (-2, 9, 48), k)
+            p['pipe'] = -1.2 + 3.1 * k
             p['twist'] = 0.4 * k
         elif t < 0.6:
             k = ease((t - 0.35) / 0.25)
-            p['rhand'] = lerp((-2, 9, 46), (13, -3, 30), k)
-            p['pipe'] = lerp((1.9,), (-0.4,), k)[0]
+            p['rhand'] = lerp((-2, 9, 48), (13, -3, 31), k)
+            p['pipe'] = 1.9 - 2.3 * k
             p['twist'] = 0.4 - 0.9 * k
             p['lean'] = 0.6 + 3 * k
         else:
             k = ease((t - 0.6) / 0.4)
-            p['rhand'] = lerp((13, -3, 30), (3, 8.5, 24), k)
-            p['pipe'] = lerp((-0.4,), (-1.2,), k)[0]
+            p['rhand'] = lerp((13, -3, 31), (3, 8.5, 25), k)
+            p['pipe'] = -0.4 - 0.8 * k
             p['twist'] = -0.5 * (1 - k)
             p['lean'] = 3.6 - 3 * k
-        p['lhand'] = (3.0, -8.0, 30)
+        p['lhand'] = (3.0, -8.0, 31)
         return p
 
     def idle_crouch(t):
@@ -544,22 +589,20 @@ def operative_clips():
         return p
 
     def run_crouch(t):
-        p = crouch(idle(0), b, 1.0)
-        return walk(p, t, stride=6.0, lift=3.0, bob=0.8, arm_swing=2.5)
+        return walk(crouch(idle(0), b, 1.0), t, stride=6.0, lift=3.0, bob=0.8, arm_swing=2.5)
 
     def reload(t):
         p = base_pose(b)
         p['gun'] = 'reload'
-        p['rhand'] = (8.0, 2.5, 36)
-        # Left hand: to the belt for a fresh magazine, up into the grip, slap, back.
+        p['rhand'] = (8.0, 2.5, 38)
         if t < 0.3:
-            p['lhand'] = lerp((7.0, 0.0, 33), (2.0, -6.0, 26), ease(t / 0.3))
+            p['lhand'] = lerp((7.0, 0.0, 35), (2.0, -6.0, 28), ease(t / 0.3))
         elif t < 0.65:
-            p['lhand'] = lerp((2.0, -6.0, 26), (7.5, 1.5, 33.5), ease((t - 0.3) / 0.35))
+            p['lhand'] = lerp((2.0, -6.0, 28), (7.5, 1.5, 35.5), ease((t - 0.3) / 0.35))
         elif t < 0.8:
-            p['lhand'] = (7.5, 1.5, 34.5)
+            p['lhand'] = (7.5, 1.5, 36.5)
         else:
-            p['lhand'] = lerp((7.5, 1.5, 34.5), (1.0, -9.0, 24), ease((t - 0.8) / 0.2))
+            p['lhand'] = lerp((7.5, 1.5, 36.5), (1.0, -9.0, 26), ease((t - 0.8) / 0.2))
         p['lean'] = 1.5
         p['head'] = (0.8, 0.8)
         return p
@@ -569,8 +612,8 @@ def operative_clips():
         k = math.sin(min(1.0, t * 1.25) * math.pi)
         p['fall'] = 0.12 * k
         p['lean'] = -2.0 * k
-        p['lhand'] = (-1.0, -10.5, 30 + 5 * k)
-        p['rhand'] = (-1.0, 10.5, 30 + 5 * k)
+        p['lhand'] = (-1.0, -10.5, 32 + 5 * k)
+        p['rhand'] = (-1.0, 10.5, 32 + 5 * k)
         p['head'] = (-1.0 * k, -0.5 * k)
         return p
 
@@ -580,9 +623,9 @@ def operative_clips():
         k = ease(min(1.0, t * 1.35))
         p['fall'] = k
         p['fall_dir'] = -1
-        p['slide'] = 26 * k
-        p['lhand'] = lerp((1.0, -9.0, 24), (-4.0, -13.0, 44), k)
-        p['rhand'] = lerp((3.0, 8.5, 24), (-2.0, 14.0, 40), k)
+        p['slide'] = 27 * k
+        p['lhand'] = lerp((1.0, -9.0, 26), (-4.0, -13.0, 46), k)
+        p['rhand'] = lerp((3.0, 8.5, 26), (-2.0, 14.0, 42), k)
         p['lfoot'] = lerp((0, -4, 0), (2, -6, 0), k)
         p['rfoot'] = lerp((0, 4, 0), (-3, 7, 3), k)
         p['blood'] = max(0.0, (t - 0.55) / 0.45)
@@ -608,80 +651,84 @@ def operative_clips():
     ]
 
 
-def infected_clips():
-    b = INFECTED
+def corrupted_clips():
+    b = CORRUPTED
 
     def hunch(p, sway=0.0):
-        p['lean'] = 5.0 + sway
-        p['head'] = (2.0, 2.5)
+        p['lean'] = 4.5 + sway
+        p['head'] = (1.5, 2.0)
+        p['tilt'] = 0.8
         p['pelvis'] = (p['pelvis'][0], p['pelvis'][1], b['hip'] - 1.5)
         return p
 
+    def jerk(t, amount):
+        """A twitch: a sharp spike once per cycle."""
+        x = (t * 3.0) % 1.0
+        return amount * math.exp(-((x - 0.15) ** 2) / 0.004)
+
     def idle(t):
-        p = hunch(base_pose(b), math.sin(t * 2 * math.pi) * 0.8)
         s = math.sin(t * 2 * math.pi)
-        p['lhand'] = (4.0 + s, -8.0, 20 + s * 0.8)
-        p['rhand'] = (3.0 - s, 9.0, 22 - s * 0.8)
-        p['twist'] = s * 0.15
+        p = hunch(base_pose(b), s * 0.8)
+        p['lhand'] = (5.0 + s, -8.0, 18 + s)
+        p['rhand'] = (2.0 - s, 9.0, 23 - s * 0.8)
+        p['twist'] = s * 0.15 + jerk(t, 0.35)
+        p['tilt'] = 0.8 + jerk(t, 0.9)
         p['lfoot'] = (1.5, -5.0, 0)
         p['rfoot'] = (-2.0, 4.5, 0)
         return p
 
     def shamble(t):
-        p = hunch(base_pose(b), 0.5)
         a = t * 2 * math.pi
-        p['lhand'] = (13.0 + math.sin(a) * 1.5, -5.0, 36 + math.cos(a) * 1.0)
-        p['rhand'] = (12.0 - math.sin(a) * 1.5, 5.5, 34 - math.cos(a) * 1.0)
-        p['twist'] = math.sin(a) * 0.2
-        p = walk(p, t, stride=6.0, lift=2.0, bob=1.8, swing_arms=False)
-        # The right foot drags.
+        p = hunch(base_pose(b), 0.5)
+        p['lhand'] = (9.0 + math.sin(a) * 2.0, -8.0, 24 + math.cos(a) * 1.5)   # the claw hangs forward
+        p['rhand'] = (2.0 - math.sin(a) * 2.5, 9.0, 24)
+        p['twist'] = math.sin(a) * 0.25
+        p['tilt'] = 0.8 + math.sin(a * 2) * 0.3
+        p = walk(p, t, stride=6.0, lift=2.2, bob=2.0, swing_arms=False)
         rf = p['rfoot']
-        p['rfoot'] = (rf[0], rf[1], rf[2] * 0.3)
+        p['rfoot'] = (rf[0], rf[1], rf[2] * 0.3)      # one foot drags
         return p
 
     def attack(t):
         p = hunch(base_pose(b))
+        p['rhand'] = (2.0, 9.0, 23)
         if t < 0.4:
             k = ease(t / 0.4)
-            p['lhand'] = lerp((6, -8, 30), (2, -10, 50), k)
-            p['rhand'] = lerp((6, 8, 30), (2, 10, 50), k)
-            p['lean'] = 5 - 4 * k
-            p['mouth'] = k
-        elif t < 0.65:
-            k = ease((t - 0.4) / 0.25)
-            p['lhand'] = lerp((2, -10, 50), (17, -3, 28), k)
-            p['rhand'] = lerp((2, 10, 50), (17, 3, 28), k)
-            p['lean'] = 1 + 8 * k
+            p['lhand'] = lerp((5, -8, 20), (-3, -10, 52), k)
+            p['lean'] = 4.5 - 5 * k
+            p['twist'] = -0.5 * k
+        elif t < 0.62:
+            k = ease((t - 0.4) / 0.22)
+            p['lhand'] = lerp((-3, -10, 52), (20, 0, 26), k)
+            p['lean'] = -0.5 + 9.5 * k
+            p['twist'] = -0.5 + 1.0 * k
             p['pelvis'] = (3 * k, 0, b['hip'] - 1.5)
             p['lfoot'] = (6 * k, -5, 0)
-            p['mouth'] = 1
         else:
-            k = ease((t - 0.65) / 0.35)
-            p['lhand'] = lerp((17, -3, 28), (4, -8, 22), k)
-            p['rhand'] = lerp((17, 3, 28), (3, 9, 22), k)
-            p['lean'] = 9 - 4 * k
+            k = ease((t - 0.62) / 0.38)
+            p['lhand'] = lerp((20, 0, 26), (5, -8, 20), k)
+            p['lean'] = 9 - 4.5 * k
+            p['twist'] = 0.5 * (1 - k)
             p['pelvis'] = (3 * (1 - k), 0, b['hip'] - 1.5)
             p['lfoot'] = (6 * (1 - k), -5, 0)
-            p['mouth'] = 1 - k
         return p
 
     def taunt(t):
         p = hunch(base_pose(b))
         k = math.sin(t * math.pi)
-        p['lean'] = 5 - 6 * k
-        p['head'] = (2 - 3 * k, 2.5 - 4 * k)
-        p['lhand'] = lerp((4, -8, 22), (3, -13, 48), k)
-        p['rhand'] = lerp((3, 9, 22), (3, 13, 48), k)
-        p['mouth'] = k
+        p['lean'] = 4.5 - 7 * k
+        p['head'] = (1.5 - 3 * k, 2.0 - 4 * k)
+        p['tilt'] = 0.8 - 1.6 * k + jerk(t, 0.6)
+        p['lhand'] = lerp((5, -8, 20), (2, -14, 50), k)
+        p['rhand'] = lerp((2, 9, 23), (3, 13, 44), k)
         return p
 
     def hurt(t):
         p = idle(0)
         k = math.sin(min(1.0, t * 1.25) * math.pi)
         p['fall'] = 0.14 * k
-        p['lean'] = 5 - 6 * k
-        p['head'] = (2 - 3 * k, 2.5)
-        p['mouth'] = k
+        p['lean'] = 4.5 - 6 * k
+        p['tilt'] = 0.8 - 1.4 * k
         return p
 
     def dying(t):
@@ -689,9 +736,9 @@ def infected_clips():
         k = ease(min(1.0, t * 1.3))
         p['fall'] = k
         p['fall_dir'] = 1
-        p['slide'] = -24 * k
-        p['lhand'] = lerp((4, -8, 20), (12, -12, 40), k)
-        p['rhand'] = lerp((3, 9, 22), (14, 9, 36), k)
+        p['slide'] = -25 * k
+        p['lhand'] = lerp((5, -8, 18), (14, -12, 40), k)
+        p['rhand'] = lerp((2, 9, 23), (14, 9, 38), k)
         p['blood'] = max(0.0, (t - 0.5) / 0.5) * 1.1
         return p
 
@@ -699,13 +746,89 @@ def infected_clips():
         return dying(1.0 - t)
 
     return [
-        ('Idle', 8, [('Idle', 0, 7, 0.18, 1)], [0], idle),
-        ('Walk', 12, [('Run', 0, 11, 0.09, 1)], [8, 1], shamble),
-        ('Attack', 8, [('Attack_Melee', 0, 7, 0.07, 0)], [3], attack),
+        ('Idle', 9, [('Idle', 0, 8, 0.12, 1)], [0], idle),
+        ('Walk', 12, [('Run', 0, 11, 0.085, 1)], [8, 1], shamble),
+        ('Attack', 8, [('Attack_Melee', 0, 7, 0.065, 0)], [3], attack),
         ('Taunt', 10, [('Taunt', 0, 9, 0.1, 0)], [17], taunt),
         ('Hurt', 5, [('Hurt', 0, 4, 0.07, 0)], [5], hurt),
         ('Dying', 12, [('Dying', 0, 11, 0.09, 0)], [6], dying),
         ('WakeUp', 12, [('WakeUp', 0, 11, 0.09, 0)], [19], wake_up),
+    ]
+
+
+def husk_clips():
+    b = HUSK
+
+    def stance(p):
+        p['lean'] = 2.0
+        p['lhand'] = (2.0, -12.5, b['hip'] - 2)
+        p['rhand'] = (2.0, 12.5, b['hip'] - 2)
+        p['lfoot'] = (0.5, -6.0, 0)
+        p['rfoot'] = (-0.5, 6.0, 0)
+        return p
+
+    def idle(t):
+        p = stance(base_pose(b))
+        s = math.sin(t * 2 * math.pi)
+        p['pelvis'] = (0, 0, b['hip'] + s * 0.4)
+        p['lean'] = 2.0 + s * 0.4
+        return p
+
+    def stomp(t):
+        a = t * 2 * math.pi
+        p = stance(base_pose(b))
+        p = walk(p, t, stride=7.5, lift=3.5, bob=2.6, arm_swing=3.0)
+        for key, s0 in (('lfoot', -6.0), ('rfoot', 6.0)):
+            f = p[key]
+            p[key] = (f[0], s0, f[2])
+        p['twist'] = math.sin(a) * 0.18
+        p['lean'] = 3.0
+        return p
+
+    def attack(t):
+        p = stance(base_pose(b))
+        if t < 0.45:
+            k = ease(t / 0.45)
+            for key, sgn in (('lhand', -1), ('rhand', 1)):
+                p[key] = lerp((2, sgn * 12.5, 29), (1, sgn * 5, 64), k)
+            p['lean'] = 2 - 4 * k
+        elif t < 0.65:
+            k = ease((t - 0.45) / 0.2)
+            for key, sgn in (('lhand', -1), ('rhand', 1)):
+                p[key] = lerp((1, sgn * 5, 64), (18, sgn * 4, 28), k)
+            p['lean'] = -2 + 10 * k
+            p['pelvis'] = (2 * k, 0, b['hip'] - 2 * k)
+        else:
+            k = ease((t - 0.65) / 0.35)
+            for key, sgn in (('lhand', -1), ('rhand', 1)):
+                p[key] = lerp((18, sgn * 4, 28), (2, sgn * 12.5, 29), k)
+            p['lean'] = 8 - 6 * k
+            p['pelvis'] = (2 * (1 - k), 0, b['hip'] - 2 * (1 - k))
+        return p
+
+    def hurt(t):
+        p = idle(0)
+        k = math.sin(min(1.0, t * 1.25) * math.pi)
+        p['fall'] = 0.08 * k
+        p['lean'] = 2 - 3 * k
+        return p
+
+    def dying(t):
+        p = idle(0)
+        k = ease(min(1.0, (t - 0.1) * 1.4)) if t > 0.1 else 0.0
+        p['pelvis'] = (0, 0, b['hip'] - 6 * min(1.0, t * 4))    # drops to its knees first
+        p['fall'] = k
+        p['fall_dir'] = 1
+        p['slide'] = -26 * k
+        p['blood'] = max(0.0, (t - 0.55) / 0.45) * 1.3
+        return p
+
+    return [
+        ('Idle', 8, [('Idle', 0, 7, 0.18, 1)], [0], idle),
+        ('Walk', 12, [('Run', 0, 11, 0.1, 1)], [8, 1], stomp),
+        ('Attack', 8, [('Attack_Melee', 0, 7, 0.09, 0)], [3], attack),
+        ('Hurt', 5, [('Hurt', 0, 4, 0.08, 0)], [5], hurt),
+        ('Dying', 12, [('Dying', 0, 11, 0.1, 0)], [6], dying),
     ]
 
 
@@ -723,19 +846,18 @@ def write_character(build, clips):
     name = build['name']
     folder = os.path.join(ROOT, 'Assets', 'Sprites', 'Facility', name)
     os.makedirs(folder, exist_ok=True)
-    textures = []
-    events = []
-    animations = []
+    for old in os.listdir(folder):
+        if old.endswith('.png'):
+            os.remove(os.path.join(folder, old))
+    textures, events, animations = [], [], []
     for texture, frames, clip_list, states, pose_for in clips:
         takes_index = pose_for.__code__.co_argcount == 2
-        image = render_texture(build, frames, pose_for, takes_index)
-        image.save(os.path.join(folder, texture + '.png'), optimize=True)
+        render_texture(build, frames, pose_for, takes_index).save(os.path.join(folder, texture + '.png'),
+                                                                  optimize=True)
         texture_name = 'Facility%s%s' % (name, texture)
         textures.append('%s /Assets/Sprites/Facility/%s/%s.png' % (texture_name, name, texture))
-        for state in states:
-            events.append('0 %d %s' % (state, texture_name))
-        for clip, start, end, frame_time, loop in clip_list:
-            animations.append('5 %s %d %d %g -1 -1 %d' % (clip, start, end, frame_time, loop))
+        events += ['0 %d %s' % (state, texture_name) for state in states]
+        animations += ['5 %s %d %d %g -1 -1 %d' % clip for clip in clip_list]
     lines = ['|EntityEvents,Texture, Size, Scale, AnimationType, |Animation, RenderPart',
              '|Generated by tools/generate_characters.py. Edit the script, not this file.']
     lines += events
@@ -768,11 +890,15 @@ def update_textures_cfg(entries):
         f.write(text)
 
 
+CHARACTERS = [(OPERATIVE, operative_clips), (CORRUPTED, corrupted_clips), (HUSK, husk_clips)]
+
+
 def main():
-    entries = write_character(OPERATIVE, operative_clips())
-    entries += write_character(INFECTED, infected_clips())
+    entries = []
+    for build, clips in CHARACTERS:
+        entries += write_character(build, clips())
     update_textures_cfg(entries)
-    print('wrote %d textures for Operative and Infected' % len(entries))
+    print('wrote %d textures for %s' % (len(entries), ', '.join(b['name'] for b, _ in CHARACTERS)))
 
 
 if __name__ == '__main__':

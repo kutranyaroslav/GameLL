@@ -68,7 +68,7 @@ namespace {
 // direction rows, and every clip fits inside the texture it plays from.
 TEST(FacilityContent, CharacterTexturesHoldWholeFramesInEightRows) {
     const auto textures = Textures();
-    for (const std::string name: {"Operative", "Infected"}) {
+    for (const std::string name: {"Operative", "Corrupted", "Husk"}) {
         const auto rows = Rows(Root() + "Assets/SpriteSheets/" + name + ".sheet");
         int frame = 0;
         std::map<std::string, sf::Vector2u> sizes;

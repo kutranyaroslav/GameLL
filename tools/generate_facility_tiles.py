@@ -19,7 +19,9 @@ T = 32
 # Palette: cold steel and concrete, a few warm whites, and the accent red.
 INK = (10, 11, 14)
 STEEL = [(23, 27, 32), (35, 40, 47), (47, 54, 63), (62, 71, 82), (86, 96, 106), (120, 129, 137), (160, 167, 172)]
-CONCRETE = [(38, 37, 35), (50, 49, 46), (63, 61, 58), (78, 76, 72), (96, 94, 89)]
+CONCRETE = [(35, 39, 37), (47, 52, 49), (60, 66, 62), (75, 81, 76), (93, 99, 93)]
+# Pale two-tone institutional walls: dark green-grey wainscot, pale upper wall.
+WALL = [(40, 46, 43), (60, 70, 65), (84, 95, 88), (140, 146, 134), (170, 175, 162), (196, 199, 186)]
 RED = [(74, 13, 16), (120, 22, 26), (176, 32, 36), (226, 64, 56)]
 CREAM = (206, 198, 176)
 CYAN = [(22, 52, 54), (40, 102, 100), (92, 180, 168), (170, 232, 220)]
@@ -170,25 +172,28 @@ def decal(kind):
 def wall_top(edge=False):
     tile = new_tile()
     d = ImageDraw.Draw(tile)
-    d.rectangle([0, 0, T - 1, T - 1], fill=STEEL[0])
-    noise(tile, [INK, STEEL[1]], 50)
+    d.rectangle([0, 0, T - 1, T - 1], fill=WALL[0])
+    noise(tile, [INK, WALL[1]], 50)
     if edge:
-        d.line([(0, T - 2), (T - 1, T - 2)], fill=STEEL[3])
-        d.line([(0, T - 1), (T - 1, T - 1)], fill=STEEL[4])
+        d.line([(0, T - 2), (T - 1, T - 2)], fill=WALL[3])
+        d.line([(0, T - 1), (T - 1, T - 1)], fill=WALL[4])
     return tile
 
 
 def wall_face(feature=None):
     tile = new_tile()
     d = ImageDraw.Draw(tile)
-    d.rectangle([0, 0, T - 1, T - 1], fill=STEEL[1])
-    for x in range(0, T, 8):
-        d.line([(x, 0), (x, T - 1)], fill=STEEL[0])
-        d.line([(x + 1, 0), (x + 1, T - 1)], fill=STEEL[2])
-    d.rectangle([0, 0, T - 1, 3], fill=STEEL[0])          # cap
-    d.line([(0, 4), (T - 1, 4)], fill=STEEL[4])
-    d.rectangle([0, T - 4, T - 1, T - 1], fill=STEEL[0])  # skirting
-    noise(tile, [STEEL[0], STEEL[2]], 40, (0, 5, T, T - 4))
+    d.rectangle([0, 0, T - 1, T - 1], fill=WALL[4])                 # pale upper wall
+    noise(tile, [WALL[3], WALL[5]], 45, (0, 0, T, 17))
+    d.rectangle([0, 0, T - 1, 2], fill=WALL[2])                     # cap
+    d.line([(0, 3), (T - 1, 3)], fill=WALL[5])
+    d.rectangle([0, 17, T - 1, T - 1], fill=WALL[1])                # dark wainscot
+    noise(tile, [WALL[0], WALL[2]], 30, (0, 19, T, T - 3))
+    d.line([(0, 16), (T - 1, 16)], fill=RED[1])                     # red dado stripe
+    d.line([(0, 17), (T - 1, 17)], fill=RED[2])
+    for x in range(0, T, 16):
+        d.line([(x, 19), (x, T - 4)], fill=WALL[0])
+    d.rectangle([0, T - 3, T - 1, T - 1], fill=WALL[0])             # skirting
     if feature == 'lamp':
         d.rectangle([12, 9, 19, 15], fill=INK)
         d.rectangle([13, 10, 18, 14], fill=RED[2])
@@ -198,13 +203,13 @@ def wall_face(feature=None):
         for y in range(12, 24, 3):
             d.line([(9, y), (22, y)], fill=INK)
     elif feature == 'sign':
-        # The Rankut "R" on a cream plate.
-        d.rectangle([8, 8, 23, 23], fill=CREAM, outline=STEEL[0])
-        d.line([(12, 11), (12, 20)], fill=RED[1], width=2)
-        d.line([(12, 11), (18, 11)], fill=RED[1], width=2)
-        d.line([(18, 11), (19, 13), (18, 15)], fill=RED[1], width=2)
-        d.line([(13, 15), (17, 15)], fill=RED[1], width=2)
-        d.line([(15, 16), (19, 20)], fill=RED[1], width=2)
+        # A sector plate: red header bar and two blocky glyphs.
+        d.rectangle([7, 5, 24, 14], fill=CREAM, outline=WALL[0])
+        d.rectangle([8, 6, 23, 7], fill=RED[2])
+        d.rectangle([10, 9, 14, 12], outline=INK)
+        d.line([(12, 9), (12, 12)], fill=INK)
+        d.rectangle([17, 9, 21, 12], outline=INK)
+        d.line([(17, 10), (21, 10)], fill=INK)
     elif feature == 'pipes':
         for y, c in [(9, STEEL[4]), (15, STEEL[3]), (21, RED[0])]:
             d.rectangle([0, y, T - 1, y + 3], fill=c)

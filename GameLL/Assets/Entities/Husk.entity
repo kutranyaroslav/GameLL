@@ -1,15 +1,15 @@
-Name Infected
+Name Husk
 Attributes 45103
 |Position|ID|x|y|elevation|
 Component 0 0 0 3
 |SpriteSheet|SheetName|
-Component 1 Infected
+Component 1 Husk
 |State|
 Component 2 0
 |Movable|velocityMax|m_speed.x|m_speed.y|Enum dir|
-Component 3 55 600 600 0
+Component 3 38 600 600 0
 |Collidable|m_AABB.width|m_AABB.height|m_offset.x|m_offset.y|Origin|
-Component 5 32 60 5 5 1
+Component 5 40 64 5 5 1
 |Type: 1 = NPC|
 Component 12 1
 |HP|

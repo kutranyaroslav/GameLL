@@ -190,18 +190,25 @@ gunfire and explosions light up their surroundings.
 
 `GameLL --map DEMO` starts on `Assets/maps/DEMO.map`, a small facility wing built
 only from art that is in the repository: a security office, a corridor, a ward
-and a storeroom lit by red emergency lamps, with Infected patients and med kits.
+and a storeroom lit by red emergency lamps, with enemies and med kits.
 Any map in `Assets/maps` can be started this way (`--map MAP1` is the default).
 
-- **Operative**, the player: a helmeted operative with a red visor, a long dark
-  coat, a red armband and a sidearm. All 14 animations (idle, run, strafe, aim,
-  walk while aiming, shoot, crouch, crouch-shoot, melee, reload, hurt, death),
-  8 directions each.
-- **Infected**, the enemy: a pale patient in a stained gown, hunched, with
-  glowing eyes. Idle, shamble, lunge, taunt, hurt, death and getting up.
-- **FacilityTiles**: 32 tiles of steel and concrete floors, decals (blood,
-  papers, cables, arrows), wall faces (lamps, vents, signs, pipes, screens) and
-  solid props (lockers, crates, barrels, terminals, desks, stretchers, shelves).
+The characters are low-poly and flat-shaded: every body part is a small lit box,
+reduced to crisp pixels with an ink outline, in the spirit of late-90s console 3D
+seen from above.
+
+- **Operative**, the player: a pale-haired android in a long olive greatcoat with
+  a red armband and a sidearm. 14 animations (idle, run, strafe, aim, walk while
+  aiming, shoot, crouch, crouch-shoot, melee, reload, hurt, death), 8 directions.
+- **Corrupted**: an android of the same make, its uniform faded, red growth over
+  half the face, the chest and one arm, which ends in a claw. Twitching idle,
+  dragging shamble, claw lunge, taunt, hurt, death and getting up.
+- **Husk**: a big masked guard unit with two red lenses, pauldrons and a ruptured
+  chest; slow and stomping, with a two-handed overhead smash.
+- **FacilityTiles**: 32 tiles: concrete, steel and tiled floors, decals (blood,
+  papers, cables, arrows), pale two-tone walls with a red stripe (lamps, vents,
+  sector plates, pipes, screens) and solid props (lockers, crates, barrels,
+  terminals, desks, stretchers, shelves).
 
 All of it is drawn by scripts (see Tools), so it can be changed by editing the
 script and re-running it. The map is the player's by type, not by name: any
@@ -221,9 +228,8 @@ placeholder and reported once in the log.
   adding or removing files (CMake needs nothing).
 - `python3 tools/generate_weapon_sounds.py` rebuilds the synthesised weapon and
   impact sounds; replace any `.wav` with a recording of the same name to upgrade it.
-- `python3 tools/generate_characters.py` draws the Operative and Infected sprite
-  sheets (a small 3D puppet per character, posed per frame, seen from 8
-  directions) and writes their `.sheet` files and `textures.cfg` entries.
+- `python3 tools/generate_characters.py` draws the Operative, Corrupted and Husk
+  sprite sheets (a posed low-poly puppet per character, seen from 8 directions) and writes their `.sheet` files and `textures.cfg` entries.
 - `python3 tools/generate_facility_tiles.py` draws the FacilityTiles tileset and
   its `nav/FacilityTiles.cfg`.
 - `python3 tools/generate_demo_map.py` builds `DEMO.map` from the ASCII plan at the

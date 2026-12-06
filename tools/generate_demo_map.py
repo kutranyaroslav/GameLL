@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Builds GameLL/Assets/maps/DEMO.map from the ASCII plan below, using the
-FacilityTiles tileset and the Operative / Infected characters.
+FacilityTiles tileset and the Operative, Corrupted and Husk characters.
 
 Run the game on it with:  GameLL --map DEMO
 
@@ -11,7 +11,7 @@ Plan legend (one character per 32px tile):
     c  cables          >  floor arrow     x  stain            r  red light strip
     L  locker   C crate   B barrel   T terminal   A alarm terminal
     K  desk     S stretcher   H shelf                   (solid props)
-    P  Operative start    Z  Infected    M  med kit
+    P  Operative start    Z  Corrupted   U  Husk    M  med kit
     !  red emergency lamp    *  cold white lamp      (light entities)
 Entity markers stand on the floor of the room they are in.
 
@@ -29,7 +29,7 @@ PLAN = [
     "#..*...#,,,,,!,,,,,,,,,,#_____b________#",
     "#.p....#,,,,,,,,,,,,,,,,#__Z______Z____#",
     "#.KK...#,,d,,,,,,,,,,,,,#_____!________#",
-    "#.T....=,,,,,,Z,,,,,,,,,=_x____________#",
+    "#.T....=,,,,,,Z,,,,,,,,,=_x________U___#",
     "#......=,,,,,,,,,,,,,,,,=______s_______#",
     "#.P....=,,,,,,,,,,,,,,,,=_S__S__S__S___#",
     "#....M.#,,,,,,,,,,,,,,,,#______________#",
@@ -42,7 +42,7 @@ PLAN = [
     "#g.!..g#,,,,,,,,,,,,,,,,#,,,,,,,,,,,,,,#",
     "#gggggg#,,,,,,,,,Z,,,,,,#,H,,H,,H,,,,,,#",
     "#..>...#,C,,,,,,,,,,,,B,#,,,,,,,,,,,,,,#",
-    "#..>...#,,,,,,,,,,,,,,,,#,,,,,,,,,,,,,,#",
+    "#..>...#,,,,,,,,,,,,,,,,#,,,,,,,,U,,,,,#",
     "#..M...#,,,,,,,,,,,,,,,,#,,,,,,,,,,M,,,#",
     "########################################",
 ]
@@ -50,7 +50,7 @@ PLAN = [
 FLOOR = {'.': (0, 0), ',': (3, 0), '_': (5, 0), 'g': (2, 0), '=': (7, 0), 'o': (6, 0)}
 DECAL = {'b': (0, 1), 's': (1, 1), 'p': (2, 1), 'd': (3, 1), 'c': (4, 1), '>': (5, 1), 'x': (6, 1), 'r': (7, 1)}
 PROP = {'L': (0, 3), 'C': (1, 3), 'B': (2, 3), 'T': (3, 3), 'A': (4, 3), 'K': (5, 3), 'S': (6, 3), 'H': (7, 3)}
-ENTITY = {'P': 'Operative', 'Z': 'Infected', 'M': 'AidKit', '!': 'FacilityLampRed', '*': 'FacilityLampWhite'}
+ENTITY = {'P': 'Operative', 'Z': 'Corrupted', 'U': 'Husk', 'M': 'AidKit', '!': 'FacilityLampRed', '*': 'FacilityLampWhite'}
 WALL_FACES = [(2, 2), (2, 2), (4, 2), (2, 2), (6, 2), (3, 2), (2, 2), (5, 2), (7, 2)]
 
 FLOOR_LAYER = 0
