@@ -6,29 +6,56 @@
 #include "Settings.h"
 #include "Gamepad.h"
 #include <cstring>
+#include "Utilitites.h"
+#include "World.h"
+#include <filesystem>
 #include <algorithm>
 #include <SFML/Audio/Listener.hpp>
 
 namespace {
     // The first mainRows rows belong to the main page, the rest to Settings.
-    enum Row { NewGame, Continue, SettingsPage, Quit, Fullscreen, Sound, VSync, ImageStyle, Editor, Back, RowCount };
+    enum Row { NewGame, MapChoice, Continue, SettingsPage, Quit, Fullscreen, Sound, VSync, ImageStyle, ControlsPage, Editor, Back, RowCount };
 
-    constexpr int mainRows = 4;
+    constexpr int mainRows = 5;
     constexpr const char *elements[] = {
-        "Play", "Continue", "Settings", "Quit", "Fullscreen", "Sound", "VSync", "ImageStyle", "Developement", "Back"
+        "Play", "Map", "Continue", "Settings", "Quit", "Fullscreen", "Sound", "VSync", "ImageStyle", "Controls", "Developement",
+        "Back"
     };
     static_assert(sizeof(elements) / sizeof(elements[0]) == RowCount, "one element per row");
     constexpr const char *bindings[] = {
-        "MainMenu_Play", "MainMenu_Continue", "MainMenu_Settings", "MainMenu_Quit",
-        "MainMenu_Fullscreen", "MainMenu_Sound", "MainMenu_VSync", "MainMenu_ImageStyle", "MainMenu_Dev", "MainMenu_Back",
-        "Key_Up", "Key_Down", "MainMenu_Accept", "Key_Escape", "Pad_Accept", "Pad_Back"
+        "MainMenu_Play", "MainMenu_Map", "MainMenu_Continue", "MainMenu_Settings", "MainMenu_Quit",
+        "MainMenu_Fullscreen", "MainMenu_Sound", "MainMenu_VSync", "MainMenu_ImageStyle", "MainMenu_Controls", "MainMenu_Dev",
+        "MainMenu_Back", "Key_Up", "Key_Down", "Key_Left", "Key_Right", "MainMenu_Accept", "Key_Escape", "Pad_Accept",
+        "Pad_Back", "Mouse_Left"
     };
 
     int PageStart(bool i_settings) { return i_settings ? mainRows : 0; }
     int PageRows(bool i_settings) { return i_settings ? RowCount - mainRows : mainRows; }
 }
 
-State_MainMenu::State_MainMenu(StateManager *manager) : BaseState(manager) {
+State_MainMenu::State_MainMenu(StateManager *manager) : BaseState(manager),
+                                                         m_controls(manager->GetSharedContext()) {
+}
+
+void State_MainMenu::OpenControls() {
+    for (auto *option: m_options) {
+        if (option) { option->SetActive(false); }
+    }
+    if (auto *monitor = m_menu ? m_menu->GetElement("Monitor") : nullptr) { monitor->SetActive(false); }
+    m_controls.Open();
+}
+
+void State_MainMenu::CloseControls() {
+    m_controls.Close();
+    if (auto *monitor = m_menu ? m_menu->GetElement("Monitor") : nullptr) { monitor->SetActive(true); }
+    SetPage(true);
+    Select(ControlsPage);
+}
+
+void State_MainMenu::DrawAboveGUI() {
+    if (!m_controls.IsOpen()) { return; }
+    auto *window = m_stateManager->GetSharedContext()->m_wind;
+    m_controls.Draw(*window->GetRenderWindow(), *window->GetUIView());
 }
 
 void State_MainMenu::onCreate() {
@@ -50,6 +77,7 @@ void State_MainMenu::onCreate() {
 }
 
 void State_MainMenu::onDestroy() {
+    m_controls.Close();
     auto *events = m_stateManager->GetSharedContext()->m_eventManager;
     for (const char *name: bindings) { events->RemoveCallback(m_state, name); }
 }
@@ -87,10 +115,28 @@ void State_MainMenu::SetPage(bool settings) {
         if (!option) { continue; }
         option->SetState(GUI_ElementState::Neutral);
         option->SetActive((i >= mainRows) == settings);
-        option->SetAvailable((i != Continue || running) && (i != NewGame || !running));
+        option->SetAvailable((i != Continue || running) && (i != NewGame || !running) && (i != MapChoice || !running));
     }
     Select(settings ? Fullscreen : (running ? Continue : NewGame));
     if (settings) { RefreshSettings(); }
+    RefreshMap();
+}
+
+std::vector<std::string> State_MainMenu::AvailableMaps() {
+    std::vector<std::string> maps;
+    std::error_code error;
+    const std::filesystem::path folder(Utils::GetWorkingDirectory() + "Assets/maps");
+    for (std::filesystem::directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
+        if (it->path().extension() == ".map") { maps.push_back(it->path().stem().string()); }
+    }
+    std::sort(maps.begin(), maps.end());
+    return maps;
+}
+
+void State_MainMenu::RefreshMap() {
+    if (!m_options[MapChoice]) { return; }
+    const std::string &map = m_stateManager->GetSharedContext()->m_world->GetStartMap();
+    m_options[MapChoice]->SetSuffix("   [" + map + "]");
 }
 
 void State_MainMenu::Select(int index) {
@@ -124,6 +170,17 @@ void State_MainMenu::RefreshSettings() {
 void State_MainMenu::React(EventDetails *event) {
     if (!m_menu || m_pending >= 0) { return; }
     const auto &name = event->m_name;
+    if (m_controls.IsOpen()) {
+        if (name == "Mouse_Left") {
+            auto *window = m_stateManager->GetSharedContext()->m_wind;
+            const auto pixel = sf::Mouse::getPosition(*window->GetRenderWindow());
+            m_controls.OnClick(window->GetRenderWindow()->mapPixelToCoords(pixel, *window->GetUIView()));
+        } else {
+            m_controls.OnKey(name);
+        }
+        return;
+    }
+    if (name == "Mouse_Left" || name == "Key_Left" || name == "Key_Right") { return; }
     if (name == "Key_Up" || name == "Key_Down") {
         Navigate(name == "Key_Up" ? -1 : 1);
     } else if (name == "MainMenu_Accept" || name == "Pad_Accept") {
@@ -168,12 +225,30 @@ void State_MainMenu::NavigateWithStick(float seconds) {
     if (direction != m_stickDirection || m_stickRepeat <= 0.f) {
         m_stickRepeat = direction != m_stickDirection ? 0.4f : 0.15f;
         m_stickDirection = direction;
-        Navigate(direction);
+        if (m_controls.IsOpen()) {
+            m_controls.OnKey(direction < 0 ? "Key_Up" : "Key_Down");
+        } else {
+            Navigate(direction);
+        }
     }
 }
 
 void State_MainMenu::Update(const sf::Time &elapsed) {
     if (!m_menu) { return; }
+    if (m_controls.IsOpen()) {
+        if (m_controls.WantsClose()) {
+            CloseControls();
+            return;
+        }
+        NavigateWithStick(elapsed.asSeconds());
+        auto *window = m_stateManager->GetSharedContext()->m_wind;
+        const auto pixel = sf::Mouse::getPosition(*window->GetRenderWindow());
+        if (pixel != m_mouse) {
+            m_mouse = pixel;
+            m_controls.OnMouseMove(window->GetRenderWindow()->mapPixelToCoords(pixel, *window->GetUIView()));
+        }
+        return;
+    }
     if (m_pending >= 0) {
         const int action = m_pending;
         m_pending = -1;
@@ -203,6 +278,17 @@ void State_MainMenu::RunSelection(int index) {
         case NewGame:
         case Continue: m_stateManager->SwitchTo(StateType::Game);
             break;
+        case MapChoice: {
+            // Cycles the maps in Assets/maps; the next new game starts on it.
+            const auto maps = AvailableMaps();
+            if (maps.empty()) { break; }
+            World *world = m_stateManager->GetSharedContext()->m_world;
+            auto at = std::find(maps.begin(), maps.end(), world->GetStartMap());
+            const std::size_t next = at == maps.end() ? 0 : (static_cast<std::size_t>(at - maps.begin()) + 1) % maps.size();
+            world->SetStartMap(maps[next]);
+            RefreshMap();
+            break;
+        }
         case SettingsPage: SetPage(true);
             break;
         case Quit: window->Close();
@@ -245,6 +331,8 @@ void State_MainMenu::RunSelection(int index) {
             RefreshSettings();
             break;
         }
+        case ControlsPage: OpenControls();
+            break;
         case Editor: m_stateManager->SwitchTo(StateType::Developement);
             break;
         case Back: SetPage(false);

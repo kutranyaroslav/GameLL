@@ -52,6 +52,7 @@
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>SFML_STATIC;_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
@@ -70,6 +71,7 @@
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
@@ -114,6 +116,7 @@
     <ClCompile Include="src\C_Weapon.cpp" />
     <ClCompile Include="src\Character.cpp" />
     <ClCompile Include="src\CombatEffects.cpp" />
+    <ClCompile Include="src\ControlsMenu.cpp" />
     <ClCompile Include="src\CraftManager.cpp" />
     <ClCompile Include="src\dev\CrouchBoxEditor.cpp" />
     <ClCompile Include="src\dev\EntityQuickPicker.cpp" />
@@ -214,6 +217,7 @@
     <ClInclude Include="src\C_Weapon.h" />
     <ClInclude Include="src\Character.h" />
     <ClInclude Include="src\CombatEffects.h" />
+    <ClInclude Include="src\ControlsMenu.h" />
     <ClInclude Include="src\CraftManager.h" />
     <ClInclude Include="src\dev\CrouchBoxEditor.h" />
     <ClInclude Include="src\dev\EntityQuickPicker.h" />

@@ -1,0 +1,6 @@
+|A pickup on the floor, drawn with its HUD icon.
+1 GrenadeIcon
+2 64 64
+3 0.4 0.4
+4 DirectionRows
+5 Idle 0 0 1 -1 -1 1

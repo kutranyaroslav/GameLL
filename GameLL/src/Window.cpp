@@ -1,4 +1,5 @@
 #include "Window.h"
+#include "Settings.h"
 #include "GUI_Manager.h"
 
 namespace {
@@ -194,7 +195,14 @@ void Window::Destroy() {
 
 void Window::Update() {
     sf::Event event;
+    bool toggleFullscreen = false;
     while (m_window.pollEvent(event)) {
+        // Alt+Enter switches fullscreen (handled here: bindings have no modifiers, and
+        // Enter alone must still accept menu items).
+        if (event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::Enter && event.key.alt) {
+            toggleFullscreen = true;
+            continue;
+        }
         if (event.type == sf::Event::LostFocus) {
             m_isFocused = false;
             // Keys are read with sf::Keyboard::isKeyPressed, which sees the whole
@@ -209,6 +217,12 @@ void Window::Update() {
         m_eventManager.HandleEvent(event);
     }
     m_eventManager.Update();
+    if (toggleFullscreen) {
+        ToggleFullScreen(nullptr);
+        Settings &settings = Settings::Get();
+        settings.m_fullscreen = m_isFullScreen;
+        settings.Save();
+    }
 }
 
 sf::RenderWindow *Window::GetRenderWindow() {

@@ -1,6 +1,9 @@
 #pragma once
 #include "StateManager.h"
+#include "ControlsMenu.h"
 #include <array>
+#include <string>
+#include <vector>
 
 class GUI_Interface;
 class GUI_MenuOption;
@@ -20,6 +23,8 @@ public:
 
     void Draw() override {
     }
+
+    void DrawAboveGUI() override;
 
     void Update(const sf::Time &elapsed) override;
 
@@ -41,8 +46,17 @@ private:
 
     void RefreshSettings();
 
+    void RefreshMap();
+
+    static std::vector<std::string> AvailableMaps();
+
+    void OpenControls();
+
+    void CloseControls();
+
     GUI_Interface *m_menu = nullptr;
-    std::array<GUI_MenuOption *, 10> m_options{};
+    std::array<GUI_MenuOption *, 12> m_options{};
+    ControlsMenu m_controls;
     sf::Vector2i m_mouse;
     int m_selected = -1;
     int m_pending = -1;

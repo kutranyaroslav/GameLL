@@ -4,6 +4,7 @@ project(GameLL LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+option(GAMELL_BUILD_TESTS "Build the unit and integration tests (downloads googletest)" ON)
 option(GAMELL_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer (GCC/Clang)" OFF)
 
 if(WIN32)
@@ -27,6 +28,9 @@ set(GAMELL_MAIN "${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp")
 list(REMOVE_ITEM GAMELL_SOURCES "${GAMELL_MAIN}")
 
 add_library(GameLLCore STATIC ${GAMELL_SOURCES})
+
+find_package(Threads REQUIRED)
+target_link_libraries(GameLLCore PUBLIC Threads::Threads)
 
 target_include_directories(GameLLCore PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
@@ -59,7 +63,9 @@ if(MSVC)
     # Sources are UTF-8 (Russian comments and text): without /utf-8 MSVC reads
     # them in the system code page.
     target_compile_options(GameLLCore PUBLIC /utf-8)
-    target_compile_options(GameLLCore PRIVATE /showIncludes)
+    # Compile the files of each target in parallel (Visual Studio builds them one by
+    # one otherwise).
+    target_compile_options(GameLLCore PRIVATE /MP)
 endif()
 
 if(GAMELL_SANITIZE AND NOT MSVC)
@@ -69,6 +75,9 @@ endif()
 
 add_executable(GameLL "${GAMELL_MAIN}")
 target_link_libraries(GameLL PRIVATE GameLLCore)
+if(MSVC)
+    target_compile_options(GameLL PRIVATE /MP)
+endif()
 
 if(WIN32)
     # Matches the .vcxproj's Windows-subsystem-with-console-main trick.
@@ -82,61 +91,68 @@ set_target_properties(GameLL PROPERTIES
     VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 
 
-enable_testing()
+if(GAMELL_BUILD_TESTS)
+    enable_testing()
 
-include(FetchContent)
+    include(FetchContent)
 
-FetchContent_Declare(
-        googletest
-        GIT_REPOSITORY https://github.com/google/googletest.git
-        GIT_TAG v1.15.2
-)
+    FetchContent_Declare(
+            googletest
+            GIT_REPOSITORY https://github.com/google/googletest.git
+            GIT_TAG v1.15.2
+    )
 
-set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+    set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 
-FetchContent_MakeAvailable(googletest)
+    FetchContent_MakeAvailable(googletest)
 
-file(GLOB_RECURSE UNIT_TEST_SOURCES CONFIGURE_DEPENDS
-        "${CMAKE_CURRENT_SOURCE_DIR}/tests/Unit/*.cpp"
-)
+    file(GLOB_RECURSE UNIT_TEST_SOURCES CONFIGURE_DEPENDS
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/Unit/*.cpp"
+    )
 
-file(GLOB_RECURSE INTEGRATION_TEST_SOURCES CONFIGURE_DEPENDS
-        "${CMAKE_CURRENT_SOURCE_DIR}/tests/Integration/*.cpp"
-)
+    file(GLOB_RECURSE INTEGRATION_TEST_SOURCES CONFIGURE_DEPENDS
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/Integration/*.cpp"
+    )
 
-# Display discovered test source files
-message(STATUS "Unit test sources: ${UNIT_TEST_SOURCES}")
+    # Display discovered test source files
+    message(STATUS "Unit test sources: ${UNIT_TEST_SOURCES}")
 
-add_executable(GameLLUnitTests ${UNIT_TEST_SOURCES})
+    add_executable(GameLLUnitTests ${UNIT_TEST_SOURCES})
 
-target_link_libraries(GameLLUnitTests PRIVATE
-        GameLLCore
-        GTest::gtest_main
-)
+    target_link_libraries(GameLLUnitTests PRIVATE
+            GameLLCore
+            GTest::gtest_main
+    )
 
-# Some tests read nav/*.cfg through Utils::GetWorkingDirectory(), which (like the
-# game) expects the executable one folder below GameLL/, e.g. GameLL/cmake-build-debug/.
-set_target_properties(GameLLUnitTests PROPERTIES
-    VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+    # Some tests read nav/*.cfg through Utils::GetWorkingDirectory(), which (like the
+    # game) expects the executable one folder below GameLL/, e.g. GameLL/cmake-build-debug/.
+    set_target_properties(GameLLUnitTests PROPERTIES
+        VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 
-include(GoogleTest)
+    include(GoogleTest)
 
-gtest_discover_tests(GameLLUnitTests
-        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-        PROPERTIES LABELS "unit"
-)
+    gtest_discover_tests(GameLLUnitTests
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+            PROPERTIES LABELS "unit"
+    )
 
-add_executable(GameLLIntegrationTests ${INTEGRATION_TEST_SOURCES})
+    add_executable(GameLLIntegrationTests ${INTEGRATION_TEST_SOURCES})
 
-set_target_properties(GameLLIntegrationTests PROPERTIES
-    VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+    set_target_properties(GameLLIntegrationTests PROPERTIES
+        VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 
-target_link_libraries(GameLLIntegrationTests PRIVATE
-        GameLLCore
-        GTest::gtest_main
-)
+    target_link_libraries(GameLLIntegrationTests PRIVATE
+            GameLLCore
+            GTest::gtest_main
+    )
 
-gtest_discover_tests(GameLLIntegrationTests
-        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-        PROPERTIES LABELS "integration"
-)
+    gtest_discover_tests(GameLLIntegrationTests
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+            PROPERTIES LABELS "integration"
+    )
+
+    if(MSVC)
+        target_compile_options(GameLLUnitTests PRIVATE /MP)
+        target_compile_options(GameLLIntegrationTests PRIVATE /MP)
+    endif()
+endif()

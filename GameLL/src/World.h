@@ -1,6 +1,8 @@
 #pragma once
 #pragma once
 #include "Map.h"
+#include <set>
+#include <vector>
 
 using Maps = std::unordered_map<std::string, Map *>;
 
@@ -20,6 +22,11 @@ public:
 
     bool LoadMap(const std::string &i_name);
 
+    // The map a new game starts on (MAP1 unless --map picked another).
+    void SetStartMap(const std::string &i_name) { m_startMap = i_name; }
+
+    const std::string &GetStartMap() const { return m_startMap; }
+
     bool SwitchTo(const std::string &i_name, const std::string &i_tileset = "", const std::string &i_texture = "");
 
     bool AddTileset(const std::string &i_mapName, const std::string &i_tilesetName,
@@ -27,6 +34,14 @@ public:
 
     // Registers every tileset in the central built-in tileset catalog on a map.
     bool AddConfiguredTilesets(const std::string &i_mapName, bool i_includeAll = false);
+
+    // Registers the catalog tilesets that Assets/maps/<map>.map places tiles from, plus
+    // the gameplay defaults. A game needs no more; the editor still adds them all.
+    bool AddUsedTilesets(const std::string &i_mapName);
+
+    // Texture names a map needs when it loads: its tilesets, its background and the
+    // sprite sheets of the entities it places. For TextureManager::Prefetch.
+    std::vector<std::string> TexturesUsedBy(const std::string &i_mapName) const;
 
     bool RemoveTileset(const std::string &i_mapName, const std::string &i_tilesetName);
 
@@ -48,6 +63,7 @@ public:
     void Purge();
 
 private:
+    std::string m_startMap = "MAP1";
     SharedContext *m_context;
     Maps m_maps;
     Map *m_currentMap;

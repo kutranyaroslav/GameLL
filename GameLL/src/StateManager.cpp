@@ -76,6 +76,13 @@ void StateManager::DrawOverlay() {
     }
 }
 
+void StateManager::DrawAboveGUI() {
+    if (m_states.empty()) { return; }
+    for (auto itr = FirstVisibleState(); itr != m_states.end(); ++itr) {
+        itr->second->DrawAboveGUI();
+    }
+}
+
 void StateManager::Update(const sf::Time &i_time) {
     if (m_states.empty()) { return; }
     if (m_states.back().second->IsTranscendent() && m_states.size() > 1) {

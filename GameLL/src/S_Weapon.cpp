@@ -478,9 +478,14 @@ bool S_Weapon::CycleWeapon(const EntityId &i_entity, int i_step) {
     return SelectWeapon(i_entity, owned[index]);
 }
 
-bool S_Weapon::SelectWeaponSlot(const EntityId &i_entity, std::size_t i_slot) {
-    const std::vector<Items::ItemId> owned = OwnedWeapons();
-    return i_slot < owned.size() && SelectWeapon(i_entity, owned[i_slot]);
+bool S_Weapon::SelectWeaponSlot(const EntityId &i_entity, std::size_t i_slot, std::string *o_name) {
+    const std::vector<const WeaponDef *> firearms = m_catalog.Firearms();
+    if (i_slot >= firearms.size()) { return false; }
+    if (o_name) { *o_name = firearms[i_slot]->m_name; }
+    SharedContext *context = m_systemMgr->GetSharedContext();
+    if (!context || !context->m_itemManager) { return false; }
+    const Items::ItemId item = context->m_itemManager->GetIdByStringId(firearms[i_slot]->m_item);
+    return item != Items::INVALID_ITEM_ID && SelectWeapon(i_entity, item);
 }
 
 bool S_Weapon::SelectWeapon(const EntityId &i_entity, Items::ItemId i_item) {

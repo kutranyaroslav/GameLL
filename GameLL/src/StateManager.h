@@ -46,6 +46,10 @@ public:
     // Drawn straight to the window after the scene has been post processed.
     // For screen space furniture that should not pick up grain, vignette,
     // bloom or lighting, the same way the GUI does not.
+    // Drawn after the GUI, on top of everything (menus that are not GUI elements).
+    virtual void DrawAboveGUI() {
+    }
+
     virtual void DrawOverlay() {
     }
 
@@ -138,6 +142,8 @@ public:
     void Draw();
 
     void DrawOverlay();
+
+    void DrawAboveGUI();
 
     StateContainer::iterator FirstVisibleState();
 

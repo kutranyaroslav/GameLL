@@ -41,12 +41,23 @@ namespace {
                     std::cerr << "Invalid --smoke script: " << argv[i] << std::endl;
                     return 2;
                 }
+            } else if (std::strcmp(argv[i], "--map") == 0 && i + 1 < argc) {
+                if (!game.SetStartMap(argv[++i])) {
+                    std::cerr << "No such map: Assets/maps/" << argv[i] << ".map" << std::endl;
+                    return 2;
+                }
             }
         }
         while (!game.getWindow()->IsDone()) {
             game.Update();
             game.Render();
             game.LateUpdate();
+        }
+        if (game.IsSmokeRunning()) {
+            // Something closed the game (a Quit selected by mistake, say) before the
+            // script was done: fail the run instead of passing it unnoticed.
+            std::cerr << "Smoke script ended early: the game closed before its last step" << std::endl;
+            return 3;
         }
         return 0;
     }
