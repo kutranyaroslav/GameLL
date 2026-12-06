@@ -37,7 +37,7 @@ public:
     }
 
 private:
-    EntityState m_state;
-    EntityState m_oldState;
+    EntityState m_state = EntityState::Idle;
+    EntityState m_oldState = EntityState::Idle;
     float m_delay;
 };

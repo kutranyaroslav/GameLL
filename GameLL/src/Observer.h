@@ -17,13 +17,14 @@ using ObserverContainer = std::vector<Observer *>;
 
 struct Message {
     Message(const MessageType &i_type) : m_type(i_type) {
+        m_2F = TwoFloats{0.f, 0.f}; // zeroes every union member
     }
 
     MessageType m_type;
-    int m_sender;
-    int m_receiver;
+    int m_sender = -1;
+    int m_receiver = -1;
     //used for s_state and s_sound to stop the sounds
-    int m_oldState;
+    int m_oldState = 0;
 
     union {
         TwoFloats m_2F;

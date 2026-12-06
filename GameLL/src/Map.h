@@ -3,6 +3,7 @@
 #include "Utilitites.h"
 #include "EntityManagerNew.h"
 #include "Materials/Materials.h"
+#include "TileBatch.h"
 #include <fstream>
 #include <unordered_map>
 
@@ -194,7 +195,15 @@ public:
 
     int GetPlayerId();
 
+    // True for an entity whose Type component says Player, whatever its file is called.
+    bool IsPlayerEntity(int i_id) const;
+
     Tile *GetTile(unsigned int i_x, unsigned int i_y, unsigned int i_layer);
+
+    // True if tile (x, y) is solid on any layer, as movement collision treats it;
+    // o_bounds then holds its solid part in tile-local coordinates. Shots and
+    // light are stopped by the same tiles.
+    bool SolidTileBounds(int i_x, int i_y, sf::FloatRect &o_bounds);
 
     const std::unordered_map<std::string, TileSet> &GetTilesets();
 
@@ -247,6 +256,9 @@ private:
     unsigned int m_tileSetCount;
     int m_playerId = -1;
     std::vector<EntityPlacement> m_entityPlacements;
+    // TILE lines whose tileset could not be loaded here; saved back unchanged.
+    std::vector<std::string> m_unloadedTiles;
+    TileBatch m_tileBatch; // reused every frame: one draw call per tileset texture
 
     EntityPlacement *FindPlacement(int id);
 

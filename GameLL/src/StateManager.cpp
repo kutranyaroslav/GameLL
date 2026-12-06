@@ -51,6 +51,13 @@ StateContainer::iterator StateManager::FirstVisibleState() {
     return itr;
 }
 
+bool StateManager::VisibleStatesDrawScene() {
+    for (auto itr = FirstVisibleState(); itr != m_states.end(); ++itr) {
+        if (itr->second->DrawsScene()) { return true; }
+    }
+    return false;
+}
+
 void StateManager::Draw() {
     if (m_states.empty()) { return; }
     for (auto itr = FirstVisibleState(); itr != m_states.end(); ++itr) {
@@ -66,6 +73,13 @@ void StateManager::DrawOverlay() {
     if (m_states.empty()) { return; }
     for (auto itr = FirstVisibleState(); itr != m_states.end(); ++itr) {
         itr->second->DrawOverlay();
+    }
+}
+
+void StateManager::DrawAboveGUI() {
+    if (m_states.empty()) { return; }
+    for (auto itr = FirstVisibleState(); itr != m_states.end(); ++itr) {
+        itr->second->DrawAboveGUI();
     }
 }
 

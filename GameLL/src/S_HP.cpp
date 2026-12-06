@@ -6,6 +6,9 @@
 #include "C_HP.h"
 #include "C_Type.h"
 #include "S_Lighting.h"
+#include "Window.h"
+#include "StateManager.h"
+#include <algorithm>
 
 S_HP::S_HP(SystemManager *i_systemManager) : S_Base(System::Health, i_systemManager) {
     Bitmask req;
@@ -27,10 +30,14 @@ void S_HP::Notify(const Message &i_message) {
             break;
         }
         case EntityMessage::Attack_Finished: {
-            HandleDamage(i_message.m_int, i_message.m_receiver);
             C_HP *hp = m_systemMgr->GetEntityManager()
                     ->GetComponent<C_HP>(i_message.m_receiver, Component::HP);
-            if (hp->GetHealth() <= 0) {
+            if (!hp) { break; }
+            const bool wasAlive = hp->GetHealth() > 0;
+            HandleDamage(i_message.m_int, i_message.m_receiver);
+            // Only the hit that ends a life kills: hitting a corpse again must not
+            // restart the dying state or send Dead twice.
+            if (wasAlive && hp->GetHealth() <= 0) {
                 SetDead(i_message.m_receiver);
             }
             break;
@@ -70,7 +77,17 @@ void S_HP::HandleDamage(const int &i_damage, const EntityId &i_target) {
         sf::Vector2f(x, hp->GetHealthBar()->getSize().y));
     if (type->GetType() == EntityType::Player) {
         ApplyLighting();
+        if (i_damage > 0) { PlayerHitFeedback(i_damage); }
     }
+}
+
+void S_HP::PlayerHitFeedback(int i_damage) {
+    SharedContext *context = m_systemMgr->GetSharedContext();
+    if (!context || !context->m_wind) { return; }
+    ScreenFeedback &feedback = context->m_wind->GetFeedback();
+    // A 40-damage hit is a full shake; a dim red flash fades out in under half a second.
+    feedback.AddTrauma(std::min(1.f, static_cast<float>(i_damage) / 40.f));
+    feedback.Flash(sf::Color(150, 15, 15, 110), 0.4f);
 }
 
 void S_HP::HandleHeal(const int &i_hp, const EntityId &i_target) {

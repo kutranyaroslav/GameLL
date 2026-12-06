@@ -45,22 +45,13 @@ S_Interaction::S_Interaction(SystemManager *i_systemMgr) : S_Base(System::Intera
     // новый тип интеракции = новая строчка тут + один маленький Handle*, без нового класс
 }
 
-S_Interaction::~S_Interaction()
-{
-    if (!m_systemMgr) {
-        return;
+S_Interaction::~S_Interaction() {
+    if (!m_systemMgr) { return; }
+    SharedContext *context = m_systemMgr->GetSharedContext();
+    if (context && context->m_eventManager) {
+        context->m_eventManager->RemoveCallback(StateType(0), "Key_E");
+        context->m_eventManager->RemoveCallback(StateType(0), "Pad_Interact");
     }
-
-    auto* context = m_systemMgr->GetSharedContext();
-
-    if (!context || !context->m_eventManager) {
-        return;
-    }
-
-    context->m_eventManager->RemoveCallback(
-        StateType(0),
-        "Key_E"
-    );
 }
 
 void S_Interaction::HandleEvent(const EntityId &i_entity, const EntityEvent &i_event) {
@@ -325,8 +316,9 @@ ItemManager *S_Interaction::GetItemManager() const {
 }
 
 void S_Interaction::LoadMaterials() {
-    std::string path = Utils::GetWorkingDirectory() + "src//Materials/";
-    for (const auto &entry: std::filesystem::directory_iterator(path)) {
+    std::string path = Utils::GetWorkingDirectory() + "src/Materials/";
+    std::error_code listError;
+    for (const auto &entry: std::filesystem::directory_iterator(path, listError)) {
         if (entry.path().extension() == ".material") {
             LoadMaterial(entry.path().stem().string());
         }
@@ -353,11 +345,13 @@ int S_Interaction::SpawnForTile(Materials::MaterialType i_material, const sf::Ve
 void S_Interaction::InjectCallback() {
     m_systemMgr->GetSharedContext()->m_eventManager->AddCallback(StateType(0), "Key_E",
                                                                  &S_Interaction::Interact, this);
+    m_systemMgr->GetSharedContext()->m_eventManager->AddCallback(StateType(0), "Pad_Interact",
+                                                                 &S_Interaction::Interact, this);
 }
 
 
 void S_Interaction::LoadMaterial(const std::string &i_materialName) {
-    std::string path = Utils::GetWorkingDirectory() + "//src//Materials//" + i_materialName + ".material";
+    std::string path = Utils::GetWorkingDirectory() + "src/Materials/" + i_materialName + ".material";
     std::ifstream file(path);
     if (!file.is_open()) { return; }
     std::string line;

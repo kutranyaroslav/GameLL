@@ -19,6 +19,8 @@ enum class EventType {
     KeyUp = sf::Event::KeyReleased,
     MButtonDown = sf::Event::MouseButtonPressed,
     MButtonUp = sf::Event::MouseButtonReleased,
+    JButtonDown = sf::Event::JoystickButtonPressed,
+    JButtonUp = sf::Event::JoystickButtonReleased,
     MouseWheel = sf::Event::MouseWheelMoved,
     WindowResize = sf::Event::Resized,
     GainedFocus = sf::Event::GainedFocus,
@@ -138,6 +140,24 @@ public:
 
     void HandleEvent(GUI_Event &i_event);
 
+    // Runs the callbacks bound to i_binding as if its input had fired: those of the
+    // current state, then the global ones. Used by scripted runs and tests.
+    // Returns false if no callback is bound to that name.
+    bool Trigger(const std::string &i_binding) {
+        EventDetails details(i_binding);
+        bool called = false;
+        for (StateType state: {m_currentState, StateType(0)}) {
+            if (state == StateType(0) && m_currentState == StateType(0) && called) { break; }
+            auto stateCallbacks = m_callbacks.find(state);
+            if (stateCallbacks == m_callbacks.end()) { continue; }
+            auto callback = stateCallbacks->second.find(i_binding);
+            if (callback == stateCallbacks->second.end()) { continue; }
+            callback->second(&details);
+            called = true;
+        }
+        return called;
+    }
+
     void Update();
 
     sf::Vector2i GetMousePos(sf::RenderWindow *i_wind = nullptr) {
@@ -153,9 +173,46 @@ public:
 private:
     void LoadBindings();
 
-    SharedContext *m_context;
+public:
+    // One binding_config.cfg line as a new Binding (the caller owns it), or nullptr
+    // for comments, blank lines and errors; o_error explains an error.
+    static Binding *ParseBinding(const std::string &i_line, std::string &o_error);
+
+    // Player overrides of binding_config.cfg live in the user's settings folder
+    // (next to settings.cfg), so rebinding never edits the game's own files.
+    static std::string UserBindingsPath();
+
+    // Replaces all events of a binding. False if there is no such binding.
+    bool SetBindingEvents(const std::string &i_name, const Events &i_events);
+
+    // Writes these bindings, as they are now, to the user bindings file.
+    bool SaveUserBindings(const std::vector<std::string> &i_names) const;
+
+    // Puts these bindings back to binding_config.cfg and deletes the user file.
+    void ResetBindings(const std::vector<std::string> &i_names);
+
+    // The next key, mouse button or gamepad button press goes to this function
+    // instead of the bindings, until it returns true. Used to rebind controls.
+    void BeginCapture(std::function<bool(const sf::Event &)> i_capture) { m_capture = std::move(i_capture); }
+
+    void CancelCapture() { m_capture = nullptr; }
+
+    bool IsCapturing() const { return static_cast<bool>(m_capture); }
+
+    // The binding with that name, or nullptr; for the controls legend.
+    const Binding *FindBinding(const std::string &i_name) const {
+        const auto found = m_bindings.find(i_name);
+        return found == m_bindings.end() ? nullptr : found->second;
+    }
+
+private:
+
+    SharedContext *m_context = nullptr;
     Bindings m_bindings;
     Callbacks m_callbacks;
-    StateType m_currentState;
+    StateType m_currentState = StateType(0);
     bool m_hasFocus = false;
+    std::function<bool(const sf::Event &)> m_capture;
+
+    void LoadUserBindings();
 };

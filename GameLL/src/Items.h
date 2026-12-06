@@ -13,7 +13,8 @@ namespace Items {
         Weapon,
         KeyItem,
         Note,
-        AidKit
+        AidKit,
+        Throwable   // grenades: thrown from the inventory, see Weapons.cfg
     };
 
     inline std::string ItemCategoryToString(const ItemCategory &i_category) {
@@ -29,6 +30,8 @@ namespace Items {
             return "Note";
         } else if (i_category == ItemCategory::AidKit) {
             return "AidKit";
+        } else if (i_category == ItemCategory::Throwable) {
+            return "Throwable";
         }
         return "Unknown";
     }
@@ -46,6 +49,8 @@ namespace Items {
             return ItemCategory::Note;
         } else if (i_category == "AidKit") {
             return ItemCategory::AidKit;
+        } else if (i_category == "Throwable") {
+            return ItemCategory::Throwable;
         }
         // Unknown names fall back to a plain item that reads no extra fields.
         return ItemCategory::Consumable;

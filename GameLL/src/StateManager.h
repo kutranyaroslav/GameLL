@@ -46,6 +46,10 @@ public:
     // Drawn straight to the window after the scene has been post processed.
     // For screen space furniture that should not pick up grain, vignette,
     // bloom or lighting, the same way the GUI does not.
+    // Drawn after the GUI, on top of everything (menus that are not GUI elements).
+    virtual void DrawAboveGUI() {
+    }
+
     virtual void DrawOverlay() {
     }
 
@@ -59,6 +63,11 @@ public:
     }
 
     bool IsTransparent() const { return m_transparent; }
+
+    // True for states that draw the world into the window's scene texture. When
+    // no visible state does, the frame skips the scene, light map, bloom and
+    // composite passes entirely.
+    virtual bool DrawsScene() const { return false; }
 
     void SetTranscendent(const bool &i_transcendent) {
         m_transcendent = i_transcendent;
@@ -95,7 +104,7 @@ struct SharedContext {
                       // States call LogException/createFile through this from their catch blocks.
                       m_errorLogManager(ErrorLogManager::GetInstance()),
                       m_world(nullptr), m_itemManager(nullptr), m_craftManager(nullptr),
-                      m_inventoryManager(nullptr), m_eventMgr(nullptr), m_readNotes() {
+                      m_inventoryManager(nullptr), m_readNotes() {
     }
 
     Window *m_wind;
@@ -115,7 +124,6 @@ struct SharedContext {
     ItemManager *m_itemManager;
     CraftManager *m_craftManager;
     InventoryManager *m_inventoryManager;
-    EventManager *m_eventMgr;
     std::vector<std::string> m_readNotes;
 };
 
@@ -135,7 +143,12 @@ public:
 
     void DrawOverlay();
 
+    void DrawAboveGUI();
+
     StateContainer::iterator FirstVisibleState();
+
+    // Whether any state that will be drawn this frame draws the world scene.
+    bool VisibleStatesDrawScene();
 
     void ProcessRequests();
 

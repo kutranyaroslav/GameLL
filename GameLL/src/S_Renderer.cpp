@@ -1,4 +1,5 @@
 #include "S_Renderer.h"
+#include <cmath>
 #include "C_Interactable.h"
 #include "C_Collidable.h"
 #include "C_HP.h"
@@ -113,6 +114,15 @@ void S_Renderer::Render(
             interaction->GetType() == InteractionType::Door) {
             useParts = !interaction->GetDoorOpened();
         }
+        // A soft contact shadow under characters and items grounds them in the
+        // scene instead of letting them float over the floor.
+        if (m_contactShadows && position->getElevation() == layer &&
+            !(interaction && interaction->GetType() == InteractionType::Door)) {
+            if (auto *body = entities->GetComponent<C_Collidable>(entity, Component::Collidable)) {
+                const sf::FloatRect box = body->GetCollidable();
+                DrawContactShadow(target, {box.left + box.width * 0.5f, box.top + box.height - 1.f}, box.width * 0.62f);
+            }
+        }
         sheet->DrawOnLayer(
             target,
             position->getElevation(),
@@ -154,13 +164,15 @@ void S_Renderer::Render(
             && layer == position->getElevation() &&
             weapon->GetWeaponEquiped()) {
             SharedContext *ctx = m_systemMgr->GetSharedContext();
-            sf::Vector2i mousePxPos = ctx->m_eventMgr->GetMousePos(ctx->m_wind->GetRenderWindow());
+            if (!ctx || !ctx->m_eventManager || !ctx->m_wind) { continue; }
+            sf::Vector2i mousePxPos = ctx->m_eventManager->GetMousePos(ctx->m_wind->GetRenderWindow());
             sf::Vector2f mousePos = ctx->m_wind->GetRenderWindow()->mapPixelToCoords(
                 mousePxPos, *ctx->m_wind->GetGameView());
             mousePos.x -= weapon->GetAimSize() / 2;
             mousePos.y -= weapon->GetAimSize() / 2;
             weapon->GetAim()->setPosition(mousePos);
-            target.draw(*weapon->GetAim());
+            // The reticle itself is drawn by State_Game::DrawOverlay, in screen space,
+            // so lighting and post-processing do not dim it.
         }
     }
 
@@ -214,4 +226,19 @@ void S_Renderer::SortDrawables() {
         }
         return pos1->getElevation() < pos2->getElevation();
     });
+}
+
+void S_Renderer::DrawContactShadow(sf::RenderTarget &i_target, sf::Vector2f i_feet, float i_radiusX) {
+    if (i_radiusX <= 0.f) { return; }
+    constexpr int segments = 20;
+    const float radiusY = i_radiusX * 0.32f;
+    m_shadow.setPrimitiveType(sf::TriangleFan);
+    m_shadow.resize(segments + 2);
+    m_shadow[0] = sf::Vertex(i_feet, sf::Color(0, 0, 0, 120));
+    for (int i = 0; i <= segments; ++i) {
+        const float angle = 6.2831853f * static_cast<float>(i) / segments;
+        m_shadow[i + 1] = sf::Vertex(i_feet + sf::Vector2f(std::cos(angle) * i_radiusX, std::sin(angle) * radiusY),
+                                     sf::Color(0, 0, 0, 0));
+    }
+    i_target.draw(m_shadow, sf::BlendAlpha);
 }
