@@ -8,6 +8,7 @@
 #include <cstring>
 #include "Utilitites.h"
 #include "World.h"
+#include "MapGenerator.h"
 #include <filesystem>
 #include <algorithm>
 #include <SFML/Audio/Listener.hpp>
@@ -129,6 +130,10 @@ std::vector<std::string> State_MainMenu::AvailableMaps() {
     for (std::filesystem::directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
         if (it->path().extension() == ".map") { maps.push_back(it->path().stem().string()); }
     }
+    // The random map is generated when a game starts, whether or not one was made before.
+    if (std::find(maps.begin(), maps.end(), MapGenerator::RandomMapName) == maps.end()) {
+        maps.emplace_back(MapGenerator::RandomMapName);
+    }
     std::sort(maps.begin(), maps.end());
     return maps;
 }
@@ -136,7 +141,11 @@ std::vector<std::string> State_MainMenu::AvailableMaps() {
 void State_MainMenu::RefreshMap() {
     if (!m_options[MapChoice]) { return; }
     const std::string &map = m_stateManager->GetSharedContext()->m_world->GetStartMap();
-    m_options[MapChoice]->SetSuffix("   [" + map + "]");
+    if (map == MapGenerator::RandomMapName) {
+        m_options[MapChoice]->SetSuffix(u8"   [\u0421\u043B\u0443\u0447\u0430\u0439\u043D\u0430\u044F]");
+    } else {
+        m_options[MapChoice]->SetSuffix("   [" + map + "]");
+    }
 }
 
 void State_MainMenu::Select(int index) {

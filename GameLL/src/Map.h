@@ -195,6 +195,9 @@ public:
 
     int GetPlayerId();
 
+    // True for an entity whose Type component says Player, whatever its file is called.
+    bool IsPlayerEntity(int i_id) const;
+
     Tile *GetTile(unsigned int i_x, unsigned int i_y, unsigned int i_layer);
 
     // True if tile (x, y) is solid on any layer, as movement collision treats it;

@@ -2,6 +2,7 @@
 #include "Settings.h"
 
 #include <cstring>
+#include <cstdlib>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
@@ -41,6 +42,8 @@ namespace {
                     std::cerr << "Invalid --smoke script: " << argv[i] << std::endl;
                     return 2;
                 }
+            } else if (std::strcmp(argv[i], "--seed") == 0 && i + 1 < argc) {
+                game.SetMapSeed(static_cast<std::uint32_t>(std::strtoul(argv[++i], nullptr, 10)));
             } else if (std::strcmp(argv[i], "--map") == 0 && i + 1 < argc) {
                 if (!game.SetStartMap(argv[++i])) {
                     std::cerr << "No such map: Assets/maps/" << argv[i] << ".map" << std::endl;

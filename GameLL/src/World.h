@@ -1,6 +1,7 @@
 #pragma once
 #pragma once
 #include "Map.h"
+#include <cstdint>
 #include <set>
 #include <vector>
 
@@ -26,6 +27,11 @@ public:
     void SetStartMap(const std::string &i_name) { m_startMap = i_name; }
 
     const std::string &GetStartMap() const { return m_startMap; }
+
+    // Seed for the random map (0: a new one every game).
+    void SetSeed(std::uint32_t i_seed) { m_seed = i_seed; }
+
+    std::uint32_t GetSeed() const { return m_seed; }
 
     bool SwitchTo(const std::string &i_name, const std::string &i_tileset = "", const std::string &i_texture = "");
 
@@ -64,6 +70,7 @@ public:
 
 private:
     std::string m_startMap = "MAP1";
+    std::uint32_t m_seed = 0;
     SharedContext *m_context;
     Maps m_maps;
     Map *m_currentMap;

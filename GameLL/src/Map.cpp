@@ -1,4 +1,5 @@
 #include "Map.h"
+#include "C_Type.h"
 #include "Settings.h"
 #include "S_Collision.h"
 #include "S_Movement.h"
@@ -288,6 +289,10 @@ bool Map::PlaceEditorEntity(const std::string &name, sf::Vector2f position, unsi
     auto *entities = m_context->m_entityManager;
     const int id = entities->AddEntity(name);
     if (id < 0) { return false; }
+    if (IsPlayerEntity(id) && m_playerId >= 0) {
+        entities->RemoveEntity(id);
+        return false;
+    }
     auto *transform = entities->GetComponent<C_Position>(id, Component::Position);
     if (!transform) {
         entities->RemoveEntity(id);
@@ -295,7 +300,7 @@ bool Map::PlaceEditorEntity(const std::string &name, sf::Vector2f position, unsi
     }
     transform->SetPosition(position);
     transform->SetElevation(layer);
-    if (name == "PLAYER") { m_playerId = id; }
+    if (IsPlayerEntity(id)) { m_playerId = id; }
     std::ostringstream record;
     record << std::setprecision(9) << "ENTITY " << name << ' ' << position.x << ' ' << position.y << ' ' << layer;
     m_entityPlacements.push_back({id, {}, record.str()});
@@ -672,6 +677,11 @@ bool Map::LoadTiles(const std::string &i_name, const std::string &i_path, const 
     }
 }
 
+bool Map::IsPlayerEntity(int i_id) const {
+    auto *type = m_context->m_entityManager->GetComponent<C_Type>(i_id, Component::Type);
+    return type && type->GetType() == EntityType::Player;
+}
+
 void Map::LoadMap(const std::string &i_path) {
     if (m_tilesets.empty()) { return; }
     std::ifstream file;
@@ -754,7 +764,15 @@ void Map::LoadMap(const std::string &i_path) {
                 }
                 int entityId = m_context->m_entityManager->AddEntity(name);
                 if (entityId < 0) { continue; }
-                if (name == "PLAYER") { m_playerId = entityId; }
+                if (IsPlayerEntity(entityId)) {
+                    // Only one player per map, whatever its entity file is called.
+                    if (m_playerId != -1) {
+                        m_context->m_entityManager->RemoveEntity(entityId);
+                        m_entityPlacements.back().id = -1;
+                        continue;
+                    }
+                    m_playerId = entityId;
+                }
                 C_Base *position = m_context->m_entityManager->GetComponent<C_Position>(entityId, Component::Position);
                 if (position) {
                     keystream >> *position;

@@ -149,6 +149,12 @@ def main():
     place(pin, click(rng, 0.06, 3000, 0.006), 0.02)            # pin pulled
     place(pin, click(rng, 0.3, 4300, 0.06, 0.4), 0.16)         # spoon flies off with a ping
     names.append(write('GrenadePin1', pin, peak=0.5))
+    for i in range(2):                                         # melee swing: a rising, falling whoosh
+        length = 0.32
+        size = int(length * RATE)
+        swell = np.sin(np.linspace(0, np.pi, size)) ** 3
+        whoosh = lowpass(highpass(noise(length, rng), 500 + 150 * i), 2600 - 300 * i) * swell
+        names.append(write('MeleeSwing%d' % (i + 1), whoosh, peak=0.45))
     print('wrote %d sounds to %s' % (len(names), os.path.normpath(OUT)))
 
 

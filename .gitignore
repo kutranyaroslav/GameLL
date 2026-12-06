@@ -380,4 +380,7 @@ build-debug/
 build-tests/
 # Map backups written when a map is saved
 *.map.saving
+# Random map, generated whenever a game starts on it
+GameLL/Assets/maps/RANDOM.map
+GameLL/Assets/maps/RANDOM.map.bak
 *.map.bak

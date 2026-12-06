@@ -1,5 +1,7 @@
 #include "State_Game.h"
 #include "Gamepad.h"
+#include "MapGenerator.h"
+#include <random>
 #include <chrono>
 #include <cstring>
 #include <iostream>
@@ -128,6 +130,13 @@ void State_Game::Activate() {
 
     if (!world->GetCurrentMap()) {
         const std::string targetMap = world->GetStartMap();
+        if (targetMap == MapGenerator::RandomMapName) {
+            // A new facility every game (or the --seed one).
+            const std::uint32_t seed = world->GetSeed() ? world->GetSeed() : std::random_device{}();
+            const MapGenerator::Result made = MapGenerator::Generate(seed);
+            std::cout << "Generated a random map (seed " << seed << "): " << made.m_rooms << " rooms, "
+                      << made.m_enemies << " enemies, " << made.m_pickups << " pickups" << std::endl;
+        }
 
         if (!world->HasMap(targetMap)) {
             world->AddMap(targetMap);
