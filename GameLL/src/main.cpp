@@ -48,6 +48,12 @@ namespace {
             game.Render();
             game.LateUpdate();
         }
+        if (game.IsSmokeRunning()) {
+            // Something closed the game (a Quit selected by mistake, say) before the
+            // script was done: fail the run instead of passing it unnoticed.
+            std::cerr << "Smoke script ended early: the game closed before its last step" << std::endl;
+            return 3;
+        }
         return 0;
     }
 }

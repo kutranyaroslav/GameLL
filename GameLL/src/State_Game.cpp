@@ -784,7 +784,7 @@ namespace {
     constexpr char LegendStick[] = u8"\u041B\u0435\u0432\u044B\u0439 \u0441\u0442\u0438\u043A";
     constexpr char LegendWheel[] = u8"\u043A\u043E\u043B\u0435\u0441\u043E";
     constexpr char LegendHint[] = u8"F1 \u2014 \u0443\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435";
-    constexpr char LegendFooter[] = u8"\u041A\u043B\u0430\u0432\u0438\u0448\u0438 \u043D\u0430\u0441\u0442\u0440\u0430\u0438\u0432\u0430\u044E\u0442\u0441\u044F \u0432 nav/binding_config.cfg \u2014 \u0441\u043C. README";
+    constexpr char LegendFooter[] = u8"\u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u043A\u043B\u0430\u0432\u0438\u0448\u0438: \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u2192 \u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u0432 \u0433\u043B\u0430\u0432\u043D\u043E\u043C \u043C\u0435\u043D\u044E";
 
     std::string KeyOf(const EventManager &i_events, const std::string &i_binding) {
         const Binding *binding = i_events.FindBinding(i_binding);

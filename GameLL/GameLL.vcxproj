@@ -116,6 +116,7 @@
     <ClCompile Include="src\C_Weapon.cpp" />
     <ClCompile Include="src\Character.cpp" />
     <ClCompile Include="src\CombatEffects.cpp" />
+    <ClCompile Include="src\ControlsMenu.cpp" />
     <ClCompile Include="src\CraftManager.cpp" />
     <ClCompile Include="src\dev\CrouchBoxEditor.cpp" />
     <ClCompile Include="src\dev\EntityQuickPicker.cpp" />
@@ -216,6 +217,7 @@
     <ClInclude Include="src\C_Weapon.h" />
     <ClInclude Include="src\Character.h" />
     <ClInclude Include="src\CombatEffects.h" />
+    <ClInclude Include="src\ControlsMenu.h" />
     <ClInclude Include="src\CraftManager.h" />
     <ClInclude Include="src\dev\CrouchBoxEditor.h" />
     <ClInclude Include="src\dev\EntityQuickPicker.h" />

@@ -26,6 +26,9 @@ struct Settings {
     // Scripted runs and tests must not overwrite the player's settings.
     void SetSavingEnabled(bool i_enabled) { m_savingEnabled = i_enabled; }
 
+    // False in smoke runs: nothing the player owns (settings, controls) is written.
+    bool IsSavingEnabled() const { return m_savingEnabled; }
+
     static std::string FilePath();
 
 private:

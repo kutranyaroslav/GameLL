@@ -178,6 +178,27 @@ public:
     // for comments, blank lines and errors; o_error explains an error.
     static Binding *ParseBinding(const std::string &i_line, std::string &o_error);
 
+    // Player overrides of binding_config.cfg live in the user's settings folder
+    // (next to settings.cfg), so rebinding never edits the game's own files.
+    static std::string UserBindingsPath();
+
+    // Replaces all events of a binding. False if there is no such binding.
+    bool SetBindingEvents(const std::string &i_name, const Events &i_events);
+
+    // Writes these bindings, as they are now, to the user bindings file.
+    bool SaveUserBindings(const std::vector<std::string> &i_names) const;
+
+    // Puts these bindings back to binding_config.cfg and deletes the user file.
+    void ResetBindings(const std::vector<std::string> &i_names);
+
+    // The next key, mouse button or gamepad button press goes to this function
+    // instead of the bindings, until it returns true. Used to rebind controls.
+    void BeginCapture(std::function<bool(const sf::Event &)> i_capture) { m_capture = std::move(i_capture); }
+
+    void CancelCapture() { m_capture = nullptr; }
+
+    bool IsCapturing() const { return static_cast<bool>(m_capture); }
+
     // The binding with that name, or nullptr; for the controls legend.
     const Binding *FindBinding(const std::string &i_name) const {
         const auto found = m_bindings.find(i_name);
@@ -191,4 +212,7 @@ private:
     Callbacks m_callbacks;
     StateType m_currentState = StateType(0);
     bool m_hasFocus = false;
+    std::function<bool(const sf::Event &)> m_capture;
+
+    void LoadUserBindings();
 };

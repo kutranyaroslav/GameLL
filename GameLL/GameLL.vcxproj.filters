@@ -87,6 +87,9 @@
     <ClCompile Include="src\CombatEffects.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="src\ControlsMenu.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="src\CraftManager.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -381,6 +384,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\CombatEffects.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ControlsMenu.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\CraftManager.h">

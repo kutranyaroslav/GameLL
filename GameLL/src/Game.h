@@ -40,6 +40,9 @@ public :
     // Returns false if the script cannot be parsed.
     bool SetSmokeScript(const std::string &i_script);
 
+    // True while a smoke script still has steps left.
+    bool IsSmokeRunning() const { return m_smokeActive; }
+
 private:
     struct SmokeStep {
         StateType m_state;          // used when m_binding is empty
@@ -50,6 +53,7 @@ private:
         sf::Vector2f m_aimAt;
         std::string m_give;         // "give:<item>:<amount>:<frames>" adds items to the inventory
         int m_amount = 0;
+        std::string m_key;          // "key:<KeyName>:<frames>" sends a real key press and release
         unsigned int m_frames;
     };
 

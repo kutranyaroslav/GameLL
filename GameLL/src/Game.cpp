@@ -3,6 +3,7 @@
 #include "S_Interaction.h"
 #include "S_Lighting.h"
 #include "Settings.h"
+#include "InputNames.h"
 #include <SFML/Audio/Listener.hpp>
 #include <cmath>
 #include <iostream>
@@ -114,6 +115,7 @@ void Game::Render() {
     m_stateManager.DrawOverlay();
     m_window.GetRenderWindow()->setView(*m_window.GetUIView());
     m_context.m_guiManager->Draw(m_window.GetRenderWindow());
+    m_stateManager.DrawAboveGUI();
 
     if (!m_pendingScreenshot.empty()) {
         sf::RenderWindow *window = m_window.GetRenderWindow();
@@ -180,6 +182,10 @@ bool Game::SetSmokeScript(const std::string &i_script) {
             } else if (parts.size() == 3 && parts[0] == "hurt") {
                 parsed.m_damage = std::stoi(parts[1]);
                 parsed.m_frames = static_cast<unsigned int>(std::stoul(parts[2]));
+            } else if (parts.size() == 3 && parts[0] == "key") {
+                if (InputNames::CodeFromName(InputNames::Device::Keyboard, parts[1]) < 0) { return false; }
+                parsed.m_key = parts[1];
+                parsed.m_frames = static_cast<unsigned int>(std::stoul(parts[2]));
             } else if (parts.size() == 3 && parts[0] == "shot") {
                 parsed.m_screenshot = parts[1];
                 parsed.m_frames = static_cast<unsigned int>(std::stoul(parts[2]));
@@ -244,6 +250,14 @@ void Game::StartSmokeStep() {
         } else {
             std::cout << "Smoke: no player to hurt" << std::endl;
         }
+    } else if (!step.m_key.empty()) {
+        sf::Event event{};
+        event.type = sf::Event::KeyPressed;
+        event.key.code = static_cast<sf::Keyboard::Key>(
+            InputNames::CodeFromName(InputNames::Device::Keyboard, step.m_key));
+        m_window.GetEventManager()->HandleEvent(event);
+        event.type = sf::Event::KeyReleased;
+        m_window.GetEventManager()->HandleEvent(event);
     } else if (!step.m_screenshot.empty()) {
         m_pendingScreenshot = step.m_screenshot;
     } else if (step.m_binding.empty()) {
