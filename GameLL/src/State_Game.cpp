@@ -1,6 +1,8 @@
 #include "State_Game.h"
 #include "Gamepad.h"
+#include <chrono>
 #include <cstring>
+#include <iostream>
 #include <iterator>
 #include <sstream>
 #include "InputNames.h"
@@ -130,8 +132,16 @@ void State_Game::Activate() {
             world->AddMap(targetMap);
         }
 
-        world->AddConfiguredTilesets(targetMap, true);
+        // Decode every image the map needs on all cores first, then register only
+        // the tilesets it uses (the editor adds the rest when it opens).
+        const auto loadStart = std::chrono::steady_clock::now();
+        auto *textures = m_stateManager->GetSharedContext()->m_textureManager;
+        textures->Prefetch(world->TexturesUsedBy(targetMap));
+        world->AddUsedTilesets(targetMap);
         world->LoadMap(targetMap);
+        textures->DropPrefetched();
+        std::cout << "Loaded " << targetMap << " in " << std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - loadStart).count() << " ms" << std::endl;
     }
 
     Map *map = world->GetCurrentMap();
