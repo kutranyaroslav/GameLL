@@ -1,6 +1,9 @@
 #include "World.h"
 #include <filesystem>
 #include <array>
+#include <fstream>
+#include <set>
+#include <sstream>
 
 namespace {
     struct TilesetDefinition {
@@ -130,6 +133,72 @@ bool World::AddConfiguredTilesets(const std::string &i_mapName, bool i_includeAl
         }
     }
     return allAddedOrPresent;
+}
+
+namespace {
+    // Whitespace-separated fields of each data line of a file ('|' lines are comments).
+    std::vector<std::vector<std::string> > ReadRows(const std::string &i_file) {
+        std::vector<std::vector<std::string> > rows;
+        std::ifstream in(i_file);
+        std::string line;
+        while (std::getline(in, line)) {
+            if (line.empty() || line[0] == '|') { continue; }
+            std::istringstream fields(line);
+            std::vector<std::string> row;
+            std::string field;
+            while (fields >> field) { row.push_back(field); }
+            if (!row.empty()) { rows.push_back(std::move(row)); }
+        }
+        return rows;
+    }
+
+    std::set<std::string> TilesetsInMapFile(const std::string &i_mapName) {
+        std::set<std::string> used;
+        for (const auto &row: ReadRows(Utils::GetWorkingDirectory() + "Assets/maps/" + i_mapName + ".map")) {
+            if (row.size() >= 2 && row[0] == "TILE") { used.insert(row[1]); }
+        }
+        return used;
+    }
+}
+
+bool World::AddUsedTilesets(const std::string &i_mapName) {
+    if (!HasMap(i_mapName)) { return false; }
+    const std::set<std::string> used = TilesetsInMapFile(i_mapName);
+    bool allAddedOrPresent = true;
+    for (const TilesetDefinition &definition: BuiltInTilesets) {
+        // The gameplay defaults stay: a map with no tilesets at all loads nothing.
+        const bool wanted = used.count(definition.name) || definition.gameplayDefault;
+        if (!wanted || HasTileset(i_mapName, definition.name)) { continue; }
+        if (!AddTileset(i_mapName, definition.name, definition.config, definition.texture)) {
+            allAddedOrPresent = false;
+        }
+    }
+    return allAddedOrPresent;
+}
+
+std::vector<std::string> World::TexturesUsedBy(const std::string &i_mapName) const {
+    const std::string root = Utils::GetWorkingDirectory();
+    std::set<std::string> textures;
+    const std::set<std::string> tilesets = TilesetsInMapFile(i_mapName);
+    for (const TilesetDefinition &definition: BuiltInTilesets) {
+        if (tilesets.count(definition.name) || definition.gameplayDefault) { textures.insert(definition.texture); }
+    }
+    std::set<std::string> entities;
+    for (const auto &row: ReadRows(root + "Assets/maps/" + i_mapName + ".map")) {
+        if (row.size() >= 2 && row[0] == "BACKGROUND") { textures.insert(row[1]); }
+        if (row.size() >= 2 && row[0] == "ENTITY") { entities.insert(row[1]); }
+    }
+    entities.insert("PLAYER");
+    for (const std::string &entity: entities) {
+        for (const auto &row: ReadRows(root + "Assets/Entities/" + entity + ".entity")) {
+            if (row.size() < 3 || row[0] != "Component" || row[1] != "1") { continue; }
+            for (const auto &line: ReadRows(root + "Assets/SpriteSheets/" + row[2] + ".sheet")) {
+                if (line.size() >= 3 && line[0] == "0") { textures.insert(line[2]); }   // state -> texture
+                if (line.size() >= 2 && line[0] == "1") { textures.insert(line[1]); }   // sheet texture
+            }
+        }
+    }
+    return {textures.begin(), textures.end()};
 }
 
 bool World::RemoveTileset(const std::string &i_mapName, const std::string &i_tilesetName) {

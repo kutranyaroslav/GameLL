@@ -1,6 +1,8 @@
 #include "State_Game.h"
 #include "Gamepad.h"
+#include <chrono>
 #include <cstring>
+#include <iostream>
 #include <iterator>
 #include <sstream>
 #include "InputNames.h"
@@ -130,8 +132,16 @@ void State_Game::Activate() {
             world->AddMap(targetMap);
         }
 
-        world->AddConfiguredTilesets(targetMap, true);
+        // Decode every image the map needs on all cores first, then register only
+        // the tilesets it uses (the editor adds the rest when it opens).
+        const auto loadStart = std::chrono::steady_clock::now();
+        auto *textures = m_stateManager->GetSharedContext()->m_textureManager;
+        textures->Prefetch(world->TexturesUsedBy(targetMap));
+        world->AddUsedTilesets(targetMap);
         world->LoadMap(targetMap);
+        textures->DropPrefetched();
+        std::cout << "Loaded " << targetMap << " in " << std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - loadStart).count() << " ms" << std::endl;
     }
 
     Map *map = world->GetCurrentMap();
@@ -774,7 +784,7 @@ namespace {
     constexpr char LegendStick[] = u8"\u041B\u0435\u0432\u044B\u0439 \u0441\u0442\u0438\u043A";
     constexpr char LegendWheel[] = u8"\u043A\u043E\u043B\u0435\u0441\u043E";
     constexpr char LegendHint[] = u8"F1 \u2014 \u0443\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435";
-    constexpr char LegendFooter[] = u8"\u041A\u043B\u0430\u0432\u0438\u0448\u0438 \u043D\u0430\u0441\u0442\u0440\u0430\u0438\u0432\u0430\u044E\u0442\u0441\u044F \u0432 nav/binding_config.cfg \u2014 \u0441\u043C. README";
+    constexpr char LegendFooter[] = u8"\u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u043A\u043B\u0430\u0432\u0438\u0448\u0438: \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u2192 \u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u0432 \u0433\u043B\u0430\u0432\u043D\u043E\u043C \u043C\u0435\u043D\u044E";
 
     std::string KeyOf(const EventManager &i_events, const std::string &i_binding) {
         const Binding *binding = i_events.FindBinding(i_binding);

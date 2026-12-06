@@ -1,6 +1,8 @@
 #pragma once
 #pragma once
 #include "Map.h"
+#include <set>
+#include <vector>
 
 using Maps = std::unordered_map<std::string, Map *>;
 
@@ -32,6 +34,14 @@ public:
 
     // Registers every tileset in the central built-in tileset catalog on a map.
     bool AddConfiguredTilesets(const std::string &i_mapName, bool i_includeAll = false);
+
+    // Registers the catalog tilesets that Assets/maps/<map>.map places tiles from, plus
+    // the gameplay defaults. A game needs no more; the editor still adds them all.
+    bool AddUsedTilesets(const std::string &i_mapName);
+
+    // Texture names a map needs when it loads: its tilesets, its background and the
+    // sprite sheets of the entities it places. For TextureManager::Prefetch.
+    std::vector<std::string> TexturesUsedBy(const std::string &i_mapName) const;
 
     bool RemoveTileset(const std::string &i_mapName, const std::string &i_tilesetName);
 

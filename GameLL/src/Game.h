@@ -42,6 +42,8 @@ public :
 
     // Starts new games on Assets/maps/<name>.map. False if there is no such file.
     bool SetStartMap(const std::string &i_name);
+    // True while a smoke script still has steps left.
+    bool IsSmokeRunning() const { return m_smokeActive; }
 
 private:
     struct SmokeStep {
@@ -54,6 +56,7 @@ private:
         std::string m_give;         // "give:<item>:<amount>:<frames>" adds items to the inventory
         int m_amount = 0;
         bool m_where = false;       // "where:<frames>" prints the player's position and state
+        std::string m_key;          // "key:<KeyName>:<frames>" sends a real key press and release
         unsigned int m_frames;
     };
 

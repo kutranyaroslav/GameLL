@@ -6,6 +6,8 @@
 #include "S_Interaction.h"
 #include "C_SpriteSheet.h"
 #include <cctype>
+#include <iterator>
+#include <algorithm>
 #include <exception>
 #include <iomanip>
 #include <tuple>
@@ -461,6 +463,66 @@ bool Map::SaveTiles() {
     // headerless map. Keep the original intact so it can be repaired manually.
     if (!hasSizeHeader || headerLines.empty()) { return false; }
 
+    // Build the new file first. Tiles go out sorted by layer, row and column, so the
+    // file only changes where the map did, and a map that was not edited is not
+    // rewritten at all (the map saves itself whenever it is destroyed).
+    std::ostringstream content;
+    for (const std::string &line: headerLines) {
+        content << line << '\n';
+    }
+    for (const auto &entry: m_entityPlacements) {
+        if (entry.savedRow.empty() && !entry.row.empty()) { content << entry.row << '\n'; }
+    }
+    std::vector<unsigned int> keys;
+    keys.reserve(m_tilemap.size());
+    for (auto const &pair: m_tilemap) { keys.push_back(pair.first); }
+    std::sort(keys.begin(), keys.end(), [this](unsigned int i_a, unsigned int i_b) {
+        const unsigned int area = m_maxMapSize.x * m_maxMapSize.y;
+        const auto order = [&](unsigned int i_key) {
+            return std::make_tuple(i_key / area, (i_key % area) / m_maxMapSize.x, i_key % m_maxMapSize.x);
+        };
+        return order(i_a) < order(i_b);
+    });
+    for (unsigned int key: keys) {
+        Tile *tile = m_tilemap.at(key);
+        //decoding of the key
+        unsigned int x = key % m_maxMapSize.x;
+        unsigned int temp = key / m_maxMapSize.x;
+        unsigned int y = temp % m_maxMapSize.y;
+        unsigned int layer = temp / m_maxMapSize.y;
+        content
+                << "TILE "
+                << tile->m_properties->m_tilesetName << ' '
+                << tile->m_properties->m_id << ' '
+                << tile->m_properties->m_row << ' '
+                << x << ' '
+                << y << ' '
+                << layer << ' '
+                << tile->m_properties->m_solid;
+        if (tile->m_checkout) {
+            content << " CHECKOUT "
+                    << tile->m_checkoutMap;
+        }
+        content << '\n';
+    }
+    const auto markSaved = [this]() {
+        m_entityPlacements.erase(std::remove_if(m_entityPlacements.begin(), m_entityPlacements.end(),
+                                                [](const EntityPlacement &entry) { return entry.row.empty(); }),
+                                 m_entityPlacements.end());
+        for (auto &entry: m_entityPlacements) { entry.savedRow = entry.row; }
+    };
+    {
+        std::ifstream current(m_mapFileName, std::ios::binary);
+        std::string existing{std::istreambuf_iterator<char>(current), {}};
+        existing.erase(std::remove(existing.begin(), existing.end(), '\r'), existing.end());
+        if (current.good() || current.eof()) {
+            if (existing == content.str()) {
+                markSaved();
+                return true;
+            }
+        }
+    }
+
     std::error_code backupError;
     std::filesystem::path backupPath(m_mapFileName);
     backupPath += ".bak";
@@ -471,55 +533,17 @@ bool Map::SaveTiles() {
         return false;
     }
 
-
     const std::filesystem::path staging = m_mapFileName + ".saving";
     std::ofstream outFile(staging, std::ios::trunc);
     if (!outFile.is_open())
         return false;
-    for (const std::string &line: headerLines) {
-        outFile << line << '\n';
-    }
-    for (const auto &entry: m_entityPlacements) {
-        if (entry.savedRow.empty() && !entry.row.empty()) { outFile << entry.row << '\n'; }
-    }
-    //saving of the tiles 
-
-    for (auto const &pair: m_tilemap) {
-        unsigned int key = pair.first;
-        Tile *tile = pair.second;
-        //decoding of the key
-        unsigned int x = key % m_maxMapSize.x;
-
-        unsigned int temp = key / m_maxMapSize.x;
-
-        unsigned int y = temp % m_maxMapSize.y;
-
-        unsigned int layer = temp / m_maxMapSize.y;
-
-        outFile
-                << "TILE "
-                << tile->m_properties->m_tilesetName << ' '
-                << tile->m_properties->m_id << ' '
-                << tile->m_properties->m_row << ' '
-                << x << ' '
-                << y << ' '
-                << layer << ' '
-                << tile->m_properties->m_solid;
-        if (tile->m_checkout) {
-            outFile << " CHECKOUT "
-                    << tile->m_checkoutMap;
-        }
-        outFile << '\n';
-    }
+    outFile << content.str();
     outFile.close();
     std::error_code error;
     if (outFile.good()) {
         std::filesystem::rename(staging, m_mapFileName, error);
         if (!error) {
-            m_entityPlacements.erase(std::remove_if(m_entityPlacements.begin(), m_entityPlacements.end(),
-                                                    [](const EntityPlacement &entry) { return entry.row.empty(); }),
-                                     m_entityPlacements.end());
-            for (auto &entry: m_entityPlacements) { entry.savedRow = entry.row; }
+            markSaved();
             return true;
         }
     }

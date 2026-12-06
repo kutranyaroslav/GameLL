@@ -121,6 +121,9 @@ def main():
     for name, px, py in entities:
         lines.append('ENTITY %s %d %d %d' % (name, px, py, ENTITY_ELEVATION))
     lines.append('|TILE|tilesetname|id|row|x|y|layer|solid|')
+    # Sorted by layer, row and column: the order the game saves maps in, so loading
+    # and saving an unchanged map leaves the file as it is.
+    tiles.sort(key=lambda t: (t[4], t[3], t[2]))
     for tid, trow, x, y, layer, solid in tiles:
         lines.append('TILE %s %d %d %d %d %d %d' % (TILESET, tid, trow, x, y, layer, solid))
     with open(os.path.join(ROOT, 'Assets', 'maps', 'DEMO.map'), 'w', newline='\n') as out:
