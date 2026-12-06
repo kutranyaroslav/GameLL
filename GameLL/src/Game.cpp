@@ -1,8 +1,12 @@
 #include "Game.h"
+#include <filesystem>
 #include "S_Sound.h"
 #include "S_Interaction.h"
 #include "S_Lighting.h"
 #include "Settings.h"
+#include "C_Position.h"
+#include "C_State.h"
+#include "C_Movable.h"
 #include <SFML/Audio/Listener.hpp>
 #include <cmath>
 #include <iostream>
@@ -183,6 +187,9 @@ bool Game::SetSmokeScript(const std::string &i_script) {
             } else if (parts.size() == 3 && parts[0] == "shot") {
                 parsed.m_screenshot = parts[1];
                 parsed.m_frames = static_cast<unsigned int>(std::stoul(parts[2]));
+            } else if (parts.size() == 2 && parts[0] == "where") {
+                parsed.m_where = true;
+                parsed.m_frames = static_cast<unsigned int>(std::stoul(parts[1]));
             } else if (parts.size() == 2) {
                 const auto state = states.find(parts[0]);
                 if (state == states.end()) { return false; }
@@ -244,6 +251,22 @@ void Game::StartSmokeStep() {
         } else {
             std::cout << "Smoke: no player to hurt" << std::endl;
         }
+    } else if (step.m_where) {
+        Map *map = m_world.GetCurrentMap();
+        const int player = map ? map->GetPlayerId() : -1;
+        auto *position = player >= 0 ? m_entityManager.GetComponent<C_Position>(player, Component::Position) : nullptr;
+        auto *state = player >= 0 ? m_entityManager.GetComponent<C_State>(player, Component::State) : nullptr;
+        if (position) {
+            std::cout << "Smoke: player " << player << " at " << position->GetPosition().x << ' '
+                      << position->GetPosition().y << " state "
+                      << (state ? static_cast<int>(state->GetState()) : -1);
+            if (auto *movable = m_entityManager.GetComponent<C_Movable>(player, Component::Movable)) {
+                std::cout << " velocity " << movable->GetVelocity().x << ' ' << movable->GetVelocity().y;
+            }
+            std::cout << std::endl;
+        } else {
+            std::cout << "Smoke: no player" << std::endl;
+        }
     } else if (!step.m_screenshot.empty()) {
         m_pendingScreenshot = step.m_screenshot;
     } else if (step.m_binding.empty()) {
@@ -270,4 +293,11 @@ void Game::AdvanceSmokeScript() {
 
 void Game::RestartClock() {
     m_elapsed = m_clock.restart();
+}
+
+bool Game::SetStartMap(const std::string &i_name) {
+    if (i_name.empty() || i_name.find_first_of("/\\.") != std::string::npos) { return false; }
+    if (!std::filesystem::exists(Utils::GetWorkingDirectory() + "Assets/maps/" + i_name + ".map")) { return false; }
+    m_world.SetStartMap(i_name);
+    return true;
 }

@@ -71,7 +71,14 @@ public:
 
     sf::Sprite *GetSprite();
 
+    // How many rows a clip's directions are rotated by in its texture. A sheet sets it
+    // with "RowShift <clip> <rows>"; sheets that set none keep the old rule (Targeting_Run
+    // rotated by two rows), which the existing player art relies on.
+    int GetRowShift(const std::string &i_clip) const;
+
 private:
+    std::unordered_map<std::string, int> m_rowShifts;
+    bool m_declaresRowShifts = false;
     std::shared_ptr<CrouchBoxes> m_boxes = std::make_shared<CrouchBoxes>();
     std::string m_sourceFile;
     std::array<sf::FloatRect, 2> m_localDoorPosts{};

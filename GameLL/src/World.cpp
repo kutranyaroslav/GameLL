@@ -12,7 +12,7 @@ namespace {
 
     // Keep built-in tileset setup in one place. Add a catalog entry here when a
     // new tileset config and texture are added to nav/textures.cfg.
-    constexpr std::array<TilesetDefinition, 25> BuiltInTilesets{
+    constexpr std::array<TilesetDefinition, 26> BuiltInTilesets{
         {
             {"TestTileset", "Tiles.cfg", "Tilesheet", true},
             {"TestTileset2", "Tiles.cfg", "Tilesheet2", true},
@@ -38,7 +38,8 @@ namespace {
             {"tile-B-02", "tile-B-02.cfg", "tile-B-02", false},
             {"tile-B-03", "tile-B-03.cfg", "tile-B-03", false},
             {"tile-B-04", "tile-B-04.cfg", "tile-B-04", false},
-            {"tile-B-05", "tile-B-05.cfg", "tile-B-05", false}
+            {"tile-B-05", "tile-B-05.cfg", "tile-B-05", false},
+            {"FacilityTiles", "FacilityTiles.cfg", "FacilityTiles", true}
         }
     };
 }

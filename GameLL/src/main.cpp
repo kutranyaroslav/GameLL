@@ -41,6 +41,11 @@ namespace {
                     std::cerr << "Invalid --smoke script: " << argv[i] << std::endl;
                     return 2;
                 }
+            } else if (std::strcmp(argv[i], "--map") == 0 && i + 1 < argc) {
+                if (!game.SetStartMap(argv[++i])) {
+                    std::cerr << "No such map: Assets/maps/" << argv[i] << ".map" << std::endl;
+                    return 2;
+                }
             }
         }
         while (!game.getWindow()->IsDone()) {

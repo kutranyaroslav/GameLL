@@ -124,7 +124,7 @@ void State_Game::Activate() {
     World *world = m_stateManager->GetSharedContext()->m_world;
 
     if (!world->GetCurrentMap()) {
-        const std::string targetMap = "MAP1";
+        const std::string targetMap = world->GetStartMap();
 
         if (!world->HasMap(targetMap)) {
             world->AddMap(targetMap);

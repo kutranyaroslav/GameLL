@@ -40,6 +40,9 @@ public :
     // Returns false if the script cannot be parsed.
     bool SetSmokeScript(const std::string &i_script);
 
+    // Starts new games on Assets/maps/<name>.map. False if there is no such file.
+    bool SetStartMap(const std::string &i_name);
+
 private:
     struct SmokeStep {
         StateType m_state;          // used when m_binding is empty
@@ -50,6 +53,7 @@ private:
         sf::Vector2f m_aimAt;
         std::string m_give;         // "give:<item>:<amount>:<frames>" adds items to the inventory
         int m_amount = 0;
+        bool m_where = false;       // "where:<frames>" prints the player's position and state
         unsigned int m_frames;
     };
 

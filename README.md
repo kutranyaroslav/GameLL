@@ -164,9 +164,11 @@ ctest --test-dir build --output-on-failure
 `GameLL --smoke "<steps>"` plays a scripted session and exits, printing frame
 time statistics. Steps switch states (`game:300`), fire bindings
 (`press:Player_Moveright:60`), hurt the player (`hurt:30:20`), aim at a world
-position (`aim:400:700:10`), give items (`give:Shotgun:1:1`) or save screenshots
-(`shot:menu.png:1`). The scripts in `GameLL/tests/smoke` run in CI
-under Xvfb with the sanitizers on; see the README there.
+position (`aim:400:700:10`), give items (`give:Shotgun:1:1`), print the player's
+position, state and velocity (`where:1`) or save screenshots (`shot:menu.png:1`).
+The scripts in `GameLL/tests/smoke` run in CI under Xvfb with the sanitizers on;
+a script with a matching `.args` file gets those options too (`demo_map.args`
+holds `--map DEMO`).
 
 ## Look
 
@@ -184,6 +186,28 @@ In every style walls block light and cast shadows, the player carries a
 flashlight that follows the aim, characters have soft contact shadows, and
 gunfire and explosions light up their surroundings.
 
+## Demo map
+
+`GameLL --map DEMO` starts on `Assets/maps/DEMO.map`, a small facility wing built
+only from art that is in the repository: a security office, a corridor, a ward
+and a storeroom lit by red emergency lamps, with Infected patients and med kits.
+Any map in `Assets/maps` can be started this way (`--map MAP1` is the default).
+
+- **Operative**, the player: a helmeted operative with a red visor, a long dark
+  coat, a red armband and a sidearm. All 14 animations (idle, run, strafe, aim,
+  walk while aiming, shoot, crouch, crouch-shoot, melee, reload, hurt, death),
+  8 directions each.
+- **Infected**, the enemy: a pale patient in a stained gown, hunched, with
+  glowing eyes. Idle, shamble, lunge, taunt, hurt, death and getting up.
+- **FacilityTiles**: 32 tiles of steel and concrete floors, decals (blood,
+  papers, cables, arrows), wall faces (lamps, vents, signs, pipes, screens) and
+  solid props (lockers, crates, barrels, terminals, desks, stretchers, shelves).
+
+All of it is drawn by scripts (see Tools), so it can be changed by editing the
+script and re-running it. The map is the player's by type, not by name: any
+entity with `Component 12 0` (Type: Player) is the player, so `Operative` and
+the original `PLAYER` can live side by side.
+
 ## Missing assets
 
 Most sprite and tileset art, the zombie, note and spanner entities, and the
@@ -197,6 +221,17 @@ placeholder and reported once in the log.
   adding or removing files (CMake needs nothing).
 - `python3 tools/generate_weapon_sounds.py` rebuilds the synthesised weapon and
   impact sounds; replace any `.wav` with a recording of the same name to upgrade it.
+- `python3 tools/generate_characters.py` draws the Operative and Infected sprite
+  sheets (a small 3D puppet per character, posed per frame, seen from 8
+  directions) and writes their `.sheet` files and `textures.cfg` entries.
+- `python3 tools/generate_facility_tiles.py` draws the FacilityTiles tileset and
+  its `nav/FacilityTiles.cfg`.
+- `python3 tools/generate_demo_map.py` builds `DEMO.map` from the ASCII plan at the
+  top of the script, and the lamp entities it uses.
+
+A sprite sheet whose texture stores a clip's direction rows rotated can say so
+with `RowShift <clip> <rows>`. Sheets that set none keep the old rule (the
+`Targeting_Run` rows rotated by two), which the original player art relies on.
 
 ## Continuous integration
 

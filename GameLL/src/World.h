@@ -20,6 +20,11 @@ public:
 
     bool LoadMap(const std::string &i_name);
 
+    // The map a new game starts on (MAP1 unless --map picked another).
+    void SetStartMap(const std::string &i_name) { m_startMap = i_name; }
+
+    const std::string &GetStartMap() const { return m_startMap; }
+
     bool SwitchTo(const std::string &i_name, const std::string &i_tileset = "", const std::string &i_texture = "");
 
     bool AddTileset(const std::string &i_mapName, const std::string &i_tilesetName,
@@ -48,6 +53,7 @@ public:
     void Purge();
 
 private:
+    std::string m_startMap = "MAP1";
     SharedContext *m_context;
     Maps m_maps;
     Map *m_currentMap;
