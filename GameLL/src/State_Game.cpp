@@ -735,6 +735,10 @@ void State_Game::WeaponWheel(EventDetails *i_details) {
 }
 
 void State_Game::WeaponSlot(EventDetails *i_details) {
+    auto * state = m_stateManager->GetSharedContext()->m_entityManager->
+    GetComponent<C_State>(m_player, Component::State);
+    if (!state){return ;}
+    if (state->GetState() == EntityState::Reload){return;}
     if (!i_details || i_details->m_name.size() < 1) { return; }
     const char last = i_details->m_name.back();
     if (last < '1' || last > '9') { return; }
