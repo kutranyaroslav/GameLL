@@ -13,11 +13,15 @@ level editor.
    build:
 
 ```bash
+cd GameLL
+```
+
+```bash
 cmake --preset release
 ```
 
 ```bash
-cmake --build GameLL/build-release --config RelWithDebInfo
+cmake --build build-release --config RelWithDebInfo
 ```
 
 3. Run `GameLL` from the build folder. Press **F1** in a game for the controls.

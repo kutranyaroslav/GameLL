@@ -67,16 +67,18 @@ decoded on all cores.
 
 ## Tests
 
+From the `GameLL` folder:
+
 ```bash
 cmake --preset tests
 ```
 
 ```bash
-cmake --build GameLL/build-tests -j
+cmake --build build-tests -j
 ```
 
 ```bash
-ctest --test-dir GameLL/build-tests --output-on-failure
+ctest --test-dir build-tests --output-on-failure
 ```
 
 - `tests/Unit` (label `unit`): items, inventory, crafting, ballistics and light

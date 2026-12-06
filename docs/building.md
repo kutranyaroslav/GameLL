@@ -45,11 +45,15 @@ to play.
 ### Command line
 
 ```bash
+cd GameLL
+```
+
+```bash
 cmake --preset release
 ```
 
 ```bash
-cmake --build GameLL/build-release --config RelWithDebInfo
+cmake --build build-release --config RelWithDebInfo
 ```
 
 ## Linux and macOS
@@ -57,11 +61,15 @@ cmake --build GameLL/build-release --config RelWithDebInfo
 Install SFML 2.6 (`sudo apt install libsfml-dev`, or `brew install sfml@2`), then:
 
 ```bash
+cd GameLL
+```
+
+```bash
 cmake --preset release
 ```
 
 ```bash
-cmake --build GameLL/build-release -j
+cmake --build build-release -j
 ```
 
 Add `-DGAMELL_SANITIZE=ON` to a debug configuration to build with
