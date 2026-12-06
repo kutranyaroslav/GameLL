@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <filesystem>
 #include <thread>
 #include <vector>
 
@@ -20,6 +21,10 @@ public:
         for (const std::string &id: i_ids) {
             const std::string path = GetPath(id);
             if (path.empty() || GetResource(id) || m_decoded.count(path)) { continue; }
+            // Missing files are left to the normal load, which reports them once and
+            // uses a placeholder.
+            std::error_code missing;
+            if (!std::filesystem::exists(Utils::GetWorkingDirectory() + path, missing)) { continue; }
             if (std::find(paths.begin(), paths.end(), path) == paths.end()) { paths.push_back(path); }
         }
         if (paths.empty()) { return; }
@@ -31,12 +36,18 @@ public:
                 loaded[i] = images[i].loadFromFile(Utils::GetWorkingDirectory() + paths[i]) ? 1 : 0;
             }
         };
+        // SFML reports decoding errors on one shared stream, which is not safe to write
+        // from several threads: mute it while decoding. A file that fails here is
+        // loaded again (and reported) by the normal load.
+        std::streambuf *errors = sf::err().rdbuf(nullptr);
         const unsigned cores = std::max(1u, std::thread::hardware_concurrency());
         const std::size_t count = std::min<std::size_t>(cores, paths.size());
         std::vector<std::thread> threads;
         for (std::size_t t = 1; t < count; ++t) { threads.emplace_back(work); }
         work();
         for (std::thread &thread: threads) { thread.join(); }
+        sf::err().rdbuf(errors);
+        sf::err().clear();
         for (std::size_t i = 0; i < paths.size(); ++i) {
             if (loaded[i]) { m_decoded[paths[i]] = std::move(images[i]); }
         }
