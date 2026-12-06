@@ -1,5 +1,6 @@
 #include "Map.h"
 #include "C_Type.h"
+#include "Settings.h"
 #include "S_Collision.h"
 #include "S_Movement.h"
 #include "S_Renderer.h"
@@ -88,7 +89,8 @@ Map::Map(SharedContext *i_context, const std::string &i_mapName, const std::stri
 }
 
 Map::~Map() {
-    SaveTiles();
+    // Smoke runs and tests must not change the maps in the repository.
+    if (Settings::Get().IsSavingEnabled()) { SaveTiles(); }
     PurgeMap();
     PurgeTileSet();
 }
@@ -473,25 +475,19 @@ bool Map::SaveTiles() {
     for (const auto &entry: m_entityPlacements) {
         if (entry.savedRow.empty() && !entry.row.empty()) { content << entry.row << '\n'; }
     }
-    std::vector<unsigned int> keys;
-    keys.reserve(m_tilemap.size());
-    for (auto const &pair: m_tilemap) { keys.push_back(pair.first); }
-    std::sort(keys.begin(), keys.end(), [this](unsigned int i_a, unsigned int i_b) {
-        const unsigned int area = m_maxMapSize.x * m_maxMapSize.y;
-        const auto order = [&](unsigned int i_key) {
-            return std::make_tuple(i_key / area, (i_key % area) / m_maxMapSize.x, i_key % m_maxMapSize.x);
-        };
-        return order(i_a) < order(i_b);
-    });
-    for (unsigned int key: keys) {
-        Tile *tile = m_tilemap.at(key);
+    // Tiles from tilesets this machine could not load are written back as they were.
+    std::vector<std::tuple<unsigned int, unsigned int, unsigned int, std::string> > tiles;
+    tiles.reserve(m_tilemap.size() + m_unloadedTiles.size());
+    for (auto const &pair: m_tilemap) {
+        const unsigned int key = pair.first;
+        const Tile *tile = pair.second;
         //decoding of the key
-        unsigned int x = key % m_maxMapSize.x;
-        unsigned int temp = key / m_maxMapSize.x;
-        unsigned int y = temp % m_maxMapSize.y;
-        unsigned int layer = temp / m_maxMapSize.y;
-        content
-                << "TILE "
+        const unsigned int x = key % m_maxMapSize.x;
+        const unsigned int temp = key / m_maxMapSize.x;
+        const unsigned int y = temp % m_maxMapSize.y;
+        const unsigned int layer = temp / m_maxMapSize.y;
+        std::ostringstream line;
+        line << "TILE "
                 << tile->m_properties->m_tilesetName << ' '
                 << tile->m_properties->m_id << ' '
                 << tile->m_properties->m_row << ' '
@@ -500,10 +496,21 @@ bool Map::SaveTiles() {
                 << layer << ' '
                 << tile->m_properties->m_solid;
         if (tile->m_checkout) {
-            content << " CHECKOUT "
-                    << tile->m_checkoutMap;
+            line << " CHECKOUT " << tile->m_checkoutMap;
         }
-        content << '\n';
+        tiles.emplace_back(layer, y, x, line.str());
+    }
+    for (const std::string &line: m_unloadedTiles) {
+        std::istringstream fields(line);
+        std::string type, tileset;
+        int id = 0, row = 0;
+        unsigned int x = 0, y = 0, layer = 0;
+        fields >> type >> tileset >> id >> row >> x >> y >> layer;
+        tiles.emplace_back(layer, y, x, line);
+    }
+    std::sort(tiles.begin(), tiles.end());
+    for (const auto &tile: tiles) {
+        content << std::get<3>(tile) << '\n';
     }
     const auto markSaved = [this]() {
         m_entityPlacements.erase(std::remove_if(m_entityPlacements.begin(), m_entityPlacements.end(),
@@ -516,7 +523,20 @@ bool Map::SaveTiles() {
         std::string existing{std::istreambuf_iterator<char>(current), {}};
         existing.erase(std::remove(existing.begin(), existing.end(), '\r'), existing.end());
         if (current.good() || current.eof()) {
-            if (existing == content.str()) {
+            // Same lines, maybe in another order (maps saved by older versions): the
+            // map was not edited, so leave the file as it is.
+            const auto sortedLines = [](const std::string &i_text) {
+                std::vector<std::string> lines;
+                std::istringstream stream(i_text);
+                std::string line;
+                while (std::getline(stream, line)) {
+                    while (!line.empty() && (line.back() == ' ' || line.back() == '\t')) { line.pop_back(); }
+                    if (!line.empty()) { lines.push_back(line); }
+                }
+                std::sort(lines.begin(), lines.end());
+                return lines;
+            };
+            if (existing == content.str() || sortedLines(existing) == sortedLines(content.str())) {
                 markSaved();
                 return true;
             }
@@ -684,10 +704,18 @@ void Map::LoadMap(const std::string &i_path) {
                 if (tileId < 0) { continue; }
                 TileKey key{tileId, row};
                 auto itr = m_tilesets.find(tilesetname);
-                if (itr == m_tilesets.end()) { continue; }
+                if (itr == m_tilesets.end()) {
+                    // A tileset this machine does not have (its config or art is missing):
+                    // keep the line so saving the map does not delete those tiles.
+                    m_unloadedTiles.push_back(line.back() == '\r' ? line.substr(0, line.size() - 1) : line);
+                    continue;
+                }
                 TileSet &itr2 = itr->second;
                 auto itr3 = itr2.find(key);
-                if (itr3 == itr2.end()) { continue; }
+                if (itr3 == itr2.end()) {
+                    m_unloadedTiles.push_back(line.back() == '\r' ? line.substr(0, line.size() - 1) : line);
+                    continue;
+                }
                 sf::Vector2i tileCords;
                 unsigned int tileLayer;
                 unsigned int tileSolidity;
@@ -763,6 +791,7 @@ void Map::LoadMap(const std::string &i_path) {
 
 void Map::LoadNext(const std::string &i_name) {
     PurgeMap();
+    m_unloadedTiles.clear();
     m_checkoutTiles.clear();
     LoadMap(i_name);
 }

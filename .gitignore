@@ -383,3 +383,4 @@ build-tests/
 # Random map, generated whenever a game starts on it
 GameLL/Assets/maps/RANDOM.map
 GameLL/Assets/maps/RANDOM.map.bak
+*.map.bak

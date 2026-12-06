@@ -256,6 +256,8 @@ private:
     unsigned int m_tileSetCount;
     int m_playerId = -1;
     std::vector<EntityPlacement> m_entityPlacements;
+    // TILE lines whose tileset could not be loaded here; saved back unchanged.
+    std::vector<std::string> m_unloadedTiles;
     TileBatch m_tileBatch; // reused every frame: one draw call per tileset texture
 
     EntityPlacement *FindPlacement(int id);

@@ -4,6 +4,7 @@
 entity: Note (MAP1.map)
 entity: Spanner (MAP1.map)
 entity: Zombie1 (MAP1.map)
+entity: Zombie2 (MAP1.map)
 entity: Zombie3 (MAP1.map)
 entity: Zombie4 (MAP1.map)
 entity: Zombie5 (MAP1.map)
