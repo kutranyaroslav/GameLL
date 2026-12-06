@@ -1,5 +1,7 @@
 #include "State_Game.h"
 #include "Gamepad.h"
+#include "MapGenerator.h"
+#include <random>
 #include <chrono>
 #include <cstring>
 #include <iostream>
@@ -96,6 +98,7 @@ void State_Game::onDestroy() {
 void State_Game::Update(const sf::Time &i_time) {
     SharedContext *context = m_stateManager->GetSharedContext();
     m_controlsHint = std::max(0.f, m_controlsHint - i_time.asSeconds());
+    m_messageTime = std::max(0.f, m_messageTime - i_time.asSeconds());
     UpdateCamera();
     UpdateMovementInput();
     context->m_systemManager->Update(i_time.asSeconds());
@@ -127,6 +130,13 @@ void State_Game::Activate() {
 
     if (!world->GetCurrentMap()) {
         const std::string targetMap = world->GetStartMap();
+        if (targetMap == MapGenerator::RandomMapName) {
+            // A new facility every game (or the --seed one).
+            const std::uint32_t seed = world->GetSeed() ? world->GetSeed() : std::random_device{}();
+            const MapGenerator::Result made = MapGenerator::Generate(seed);
+            std::cout << "Generated a random map (seed " << seed << "): " << made.m_rooms << " rooms, "
+                      << made.m_enemies << " enemies, " << made.m_pickups << " pickups" << std::endl;
+        }
 
         if (!world->HasMap(targetMap)) {
             world->AddMap(targetMap);
@@ -540,6 +550,8 @@ namespace {
         return sf::String::fromUtf8(i_text, i_text + std::strlen(i_text));
     }
 
+    std::string KeyOf(const EventManager &i_events, const std::string &i_binding);
+
     void Quad(sf::VertexArray &o_vertices, sf::FloatRect i_rect, sf::Color i_color) {
         const sf::Vector2f a(i_rect.left, i_rect.top), b(i_rect.left + i_rect.width, i_rect.top),
                 c(i_rect.left + i_rect.width, i_rect.top + i_rect.height), d(i_rect.left, i_rect.top + i_rect.height);
@@ -558,6 +570,7 @@ void State_Game::DrawOverlay() {
     DrawReticle(*window, *context->m_wind);
     DrawWeaponHud(*window, *context->m_wind);
     DrawControlsLegend(*window, *context->m_wind);
+    DrawMessage(*window, *context->m_wind);
 }
 
 void State_Game::DrawReticle(sf::RenderWindow &i_window, Window &i_wind) {
@@ -725,9 +738,59 @@ void State_Game::WeaponSlot(EventDetails *i_details) {
     if (!i_details || i_details->m_name.size() < 1) { return; }
     const char last = i_details->m_name.back();
     if (last < '1' || last > '9') { return; }
-    if (auto *weapons = m_stateManager->GetSharedContext()->m_systemManager->GetSystem<S_Weapon>(System::Weapon)) {
-        weapons->SelectWeaponSlot(m_player, static_cast<std::size_t>(last - '1'));
+    if (last == '4') {                     // 4 throws a grenade
+        ThrowGrenade(i_details);
+        return;
     }
+    if (auto *weapons = m_stateManager->GetSharedContext()->m_systemManager->GetSystem<S_Weapon>(System::Weapon)) {
+        std::string name;
+        if (weapons->SelectWeaponSlot(m_player, static_cast<std::size_t>(last - '1'), &name)) {
+            m_messageTime = 0.f;
+        } else if (!name.empty()) {
+            ShowMessage(Utf8(u8"\u041D\u0435\u0442 \u043E\u0440\u0443\u0436\u0438\u044F: ") + sf::String::fromUtf8(name.begin(), name.end()));
+        }
+    }
+}
+
+void State_Game::GiveTestKit(EventDetails *) {
+    SharedContext *context = m_stateManager->GetSharedContext();
+    if (!context->m_itemManager || !context->m_inventoryManager) { return; }
+    for (const auto &[item, amount]: std::vector<std::pair<const char *, int> >{
+             {"WeaponDefault", 1}, {"Shotgun", 1}, {"SMG", 1}, {"Shells", 24}, {"Ammo9mm", 90}, {"Grenade", 6}}) {
+        const Items::ItemId id = context->m_itemManager->GetIdByStringId(item);
+        if (id == Items::INVALID_ITEM_ID) { continue; }
+        // Weapons only once; ammunition and grenades top up.
+        const Items::ItemDef *def = context->m_itemManager->GetItemDef(id);
+        if (def && def->m_category == Items::ItemCategory::Weapon && context->m_inventoryManager->HasItem(id)) { continue; }
+        context->m_inventoryManager->AddItem(id, amount);
+    }
+    ShowMessage(Utf8(u8"\u0422\u0435\u0441\u0442\u043E\u0432\u044B\u0439 \u043D\u0430\u0431\u043E\u0440: \u0432\u0441\u0451 \u043E\u0440\u0443\u0436\u0438\u0435, \u043F\u0430\u0442\u0440\u043E\u043D\u044B \u0438 \u0433\u0440\u0430\u043D\u0430\u0442\u044B (1\u20133 \u2014 \u043E\u0440\u0443\u0436\u0438\u0435, 4 \u0438\u043B\u0438 G \u2014 \u0433\u0440\u0430\u043D\u0430\u0442\u0430)"));
+}
+
+void State_Game::ShowMessage(const sf::String &i_text) {
+    m_message = i_text;
+    m_messageTime = 2.5f;
+}
+
+void State_Game::DrawMessage(sf::RenderWindow &i_window, Window &i_wind) {
+    if (m_messageTime <= 0.f || !m_hudFont || m_message.isEmpty()) { return; }
+    const sf::Vector2f size(i_window.getSize());
+    const float scale = size.y / 1080.f;
+    i_window.setView(*i_wind.GetUIView());
+    m_hudText.setString(m_message);
+    m_hudText.setCharacterSize(static_cast<unsigned int>(28 * scale));
+    const float alpha = std::min(1.f, m_messageTime / 0.4f);
+    m_hudText.setFillColor(sf::Color(228, 221, 201, static_cast<sf::Uint8>(235 * alpha)));
+    m_hudText.setOutlineColor(sf::Color(0, 0, 0, static_cast<sf::Uint8>(200 * alpha)));
+    m_hudText.setOutlineThickness(2.f * scale);
+    const sf::FloatRect bounds = m_hudText.getLocalBounds();
+    m_hudText.setOrigin(bounds.left + bounds.width * 0.5f, 0.f);
+    const sf::Vector2f centre = i_window.mapPixelToCoords(sf::Vector2i(int(size.x * 0.5f), int(size.y * 0.72f)),
+                                                         *i_wind.GetUIView());
+    m_hudText.setPosition(centre);
+    i_window.draw(m_hudText);
+    m_hudText.setOutlineThickness(0.f);
+    m_hudText.setOrigin(0.f, 0.f);
 }
 
 void State_Game::AimHold(EventDetails *i_details) {
@@ -744,6 +807,11 @@ void State_Game::AimRelease(EventDetails *i_details) {
 
 void State_Game::ThrowGrenade(EventDetails *) {
     if (auto *weapons = m_stateManager->GetSharedContext()->m_systemManager->GetSystem<S_Weapon>(System::Weapon)) {
+        if (weapons->GrenadeCount() <= 0) {
+            ShowMessage(Utf8(u8"\u041D\u0435\u0442 \u0433\u0440\u0430\u043D\u0430\u0442 \u2014 \u043D\u0430\u0439\u0434\u0438\u0442\u0435 \u0438\u0445 \u0438\u043B\u0438 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 ") +
+                        sf::String(KeyOf(*m_stateManager->GetSharedContext()->m_eventManager, "Game_TestKit")) + Utf8(u8" (\u0442\u0435\u0441\u0442\u043E\u0432\u044B\u0439 \u043D\u0430\u0431\u043E\u0440)"));
+            return;
+        }
         weapons->ThrowGrenade(m_player);
     }
 }
@@ -770,12 +838,13 @@ namespace {
         {u8"\u041E\u0433\u043E\u043D\u044C / \u0443\u0434\u0430\u0440 (\u0443\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0442\u044C \u2014 \u043E\u0447\u0435\u0440\u0435\u0434\u044C)", "Game_Fire|Game_FireKey", "Pad_Attack"},
         {u8"\u041F\u0440\u0438\u0446\u0435\u043B\u0438\u0442\u044C\u0441\u044F (\u0443\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0442\u044C / \u043F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0438\u0442\u044C)", "Game_AimHold|Key_T", "Pad_Aim"},
         {u8"\u041F\u0435\u0440\u0435\u0437\u0430\u0440\u044F\u0434\u043A\u0430", "Game_Reload", "Pad_Reload"},
-        {u8"\u0411\u0440\u043E\u0441\u0438\u0442\u044C \u0433\u0440\u0430\u043D\u0430\u0442\u0443", "Game_Throw", "Pad_Throw"},
+        {u8"\u0411\u0440\u043E\u0441\u0438\u0442\u044C \u0433\u0440\u0430\u043D\u0430\u0442\u0443", "Game_Throw|Game_Weapon4", "Pad_Throw"},
         {u8"\u0421\u043C\u0435\u043D\u0438\u0442\u044C \u043E\u0440\u0443\u0436\u0438\u0435", "Game_NextWeapon|wheel|slots", "Pad_NextWeapon"},
         {u8"\u041F\u0440\u0438\u0441\u0435\u0441\u0442\u044C", "Key_LeftControl", "Pad_Crouch"},
         {u8"\u0412\u0437\u0430\u0438\u043C\u043E\u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435", "Key_E", "Pad_Interact"},
         {u8"\u0424\u043E\u043D\u0430\u0440\u0438\u043A", "Game_Flashlight", "Pad_Flashlight"},
         {u8"\u041F\u0430\u0443\u0437\u0430", "Key_P", "Pad_Pause"},
+        {u8"\u0422\u0435\u0441\u0442\u043E\u0432\u044B\u0439 \u043D\u0430\u0431\u043E\u0440: \u0432\u0441\u0451 \u043E\u0440\u0443\u0436\u0438\u0435 \u0438 \u0433\u0440\u0430\u043D\u0430\u0442\u044B", "Game_TestKit", ""},
         {u8"\u042D\u0442\u043E \u043C\u0435\u043D\u044E", "Game_Controls", ""}
     };
     constexpr char LegendTitle[] = u8"\u0423\u041F\u0420\u0410\u0412\u041B\u0415\u041D\u0418\u0415";
@@ -783,7 +852,7 @@ namespace {
     constexpr char LegendPad[] = u8"\u0413\u0435\u0439\u043C\u043F\u0430\u0434";
     constexpr char LegendStick[] = u8"\u041B\u0435\u0432\u044B\u0439 \u0441\u0442\u0438\u043A";
     constexpr char LegendWheel[] = u8"\u043A\u043E\u043B\u0435\u0441\u043E";
-    constexpr char LegendHint[] = u8"F1 \u2014 \u0443\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435";
+    constexpr char LegendHint[] = u8" \u2014 \u0443\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435";
     constexpr char LegendFooter[] = u8"\u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u043A\u043B\u0430\u0432\u0438\u0448\u0438: \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u2192 \u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u0432 \u0433\u043B\u0430\u0432\u043D\u043E\u043C \u043C\u0435\u043D\u044E";
 
     std::string KeyOf(const EventManager &i_events, const std::string &i_binding) {
@@ -822,7 +891,7 @@ void State_Game::DrawControlsLegend(sf::RenderWindow &i_window, Window &i_wind) 
     i_window.setView(*i_wind.GetUIView());
     if (!m_showControls) {
         if (m_controlsHint <= 0.f) { return; }
-        m_hudText.setString(Utf8(LegendHint));
+        m_hudText.setString(sf::String(KeyOf(*events, "Game_Controls")) + Utf8(LegendHint));
         m_hudText.setCharacterSize(static_cast<unsigned int>(22 * scale));
         m_hudText.setFillColor(sf::Color(dim.r, dim.g, dim.b, static_cast<sf::Uint8>(std::min(1.f, m_controlsHint) * 200)));
         m_hudText.setOrigin(0.f, 0.f);

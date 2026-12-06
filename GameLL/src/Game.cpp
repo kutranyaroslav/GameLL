@@ -1,5 +1,6 @@
 #include "Game.h"
 #include <filesystem>
+#include "MapGenerator.h"
 #include "S_Sound.h"
 #include "S_Interaction.h"
 #include "S_Lighting.h"
@@ -311,7 +312,12 @@ void Game::RestartClock() {
 
 bool Game::SetStartMap(const std::string &i_name) {
     if (i_name.empty() || i_name.find_first_of("/\\.") != std::string::npos) { return false; }
-    if (!std::filesystem::exists(Utils::GetWorkingDirectory() + "Assets/maps/" + i_name + ".map")) { return false; }
+    if (i_name != MapGenerator::RandomMapName &&
+        !std::filesystem::exists(Utils::GetWorkingDirectory() + "Assets/maps/" + i_name + ".map")) { return false; }
     m_world.SetStartMap(i_name);
     return true;
+}
+
+void Game::SetMapSeed(std::uint32_t i_seed) {
+    m_world.SetSeed(i_seed);
 }

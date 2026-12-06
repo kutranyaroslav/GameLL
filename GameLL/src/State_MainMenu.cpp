@@ -6,21 +6,25 @@
 #include "Settings.h"
 #include "Gamepad.h"
 #include <cstring>
+#include "Utilitites.h"
+#include "World.h"
+#include "MapGenerator.h"
+#include <filesystem>
 #include <algorithm>
 #include <SFML/Audio/Listener.hpp>
 
 namespace {
     // The first mainRows rows belong to the main page, the rest to Settings.
-    enum Row { NewGame, Continue, SettingsPage, Quit, Fullscreen, Sound, VSync, ImageStyle, ControlsPage, Editor, Back, RowCount };
+    enum Row { NewGame, MapChoice, Continue, SettingsPage, Quit, Fullscreen, Sound, VSync, ImageStyle, ControlsPage, Editor, Back, RowCount };
 
-    constexpr int mainRows = 4;
+    constexpr int mainRows = 5;
     constexpr const char *elements[] = {
-        "Play", "Continue", "Settings", "Quit", "Fullscreen", "Sound", "VSync", "ImageStyle", "Controls", "Developement",
+        "Play", "Map", "Continue", "Settings", "Quit", "Fullscreen", "Sound", "VSync", "ImageStyle", "Controls", "Developement",
         "Back"
     };
     static_assert(sizeof(elements) / sizeof(elements[0]) == RowCount, "one element per row");
     constexpr const char *bindings[] = {
-        "MainMenu_Play", "MainMenu_Continue", "MainMenu_Settings", "MainMenu_Quit",
+        "MainMenu_Play", "MainMenu_Map", "MainMenu_Continue", "MainMenu_Settings", "MainMenu_Quit",
         "MainMenu_Fullscreen", "MainMenu_Sound", "MainMenu_VSync", "MainMenu_ImageStyle", "MainMenu_Controls", "MainMenu_Dev",
         "MainMenu_Back", "Key_Up", "Key_Down", "Key_Left", "Key_Right", "MainMenu_Accept", "Key_Escape", "Pad_Accept",
         "Pad_Back", "Mouse_Left"
@@ -112,10 +116,36 @@ void State_MainMenu::SetPage(bool settings) {
         if (!option) { continue; }
         option->SetState(GUI_ElementState::Neutral);
         option->SetActive((i >= mainRows) == settings);
-        option->SetAvailable((i != Continue || running) && (i != NewGame || !running));
+        option->SetAvailable((i != Continue || running) && (i != NewGame || !running) && (i != MapChoice || !running));
     }
     Select(settings ? Fullscreen : (running ? Continue : NewGame));
     if (settings) { RefreshSettings(); }
+    RefreshMap();
+}
+
+std::vector<std::string> State_MainMenu::AvailableMaps() {
+    std::vector<std::string> maps;
+    std::error_code error;
+    const std::filesystem::path folder(Utils::GetWorkingDirectory() + "Assets/maps");
+    for (std::filesystem::directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
+        if (it->path().extension() == ".map") { maps.push_back(it->path().stem().string()); }
+    }
+    // The random map is generated when a game starts, whether or not one was made before.
+    if (std::find(maps.begin(), maps.end(), MapGenerator::RandomMapName) == maps.end()) {
+        maps.emplace_back(MapGenerator::RandomMapName);
+    }
+    std::sort(maps.begin(), maps.end());
+    return maps;
+}
+
+void State_MainMenu::RefreshMap() {
+    if (!m_options[MapChoice]) { return; }
+    const std::string &map = m_stateManager->GetSharedContext()->m_world->GetStartMap();
+    if (map == MapGenerator::RandomMapName) {
+        m_options[MapChoice]->SetSuffix(u8"   [\u0421\u043B\u0443\u0447\u0430\u0439\u043D\u0430\u044F]");
+    } else {
+        m_options[MapChoice]->SetSuffix("   [" + map + "]");
+    }
 }
 
 void State_MainMenu::Select(int index) {
@@ -257,6 +287,17 @@ void State_MainMenu::RunSelection(int index) {
         case NewGame:
         case Continue: m_stateManager->SwitchTo(StateType::Game);
             break;
+        case MapChoice: {
+            // Cycles the maps in Assets/maps; the next new game starts on it.
+            const auto maps = AvailableMaps();
+            if (maps.empty()) { break; }
+            World *world = m_stateManager->GetSharedContext()->m_world;
+            auto at = std::find(maps.begin(), maps.end(), world->GetStartMap());
+            const std::size_t next = at == maps.end() ? 0 : (static_cast<std::size_t>(at - maps.begin()) + 1) % maps.size();
+            world->SetStartMap(maps[next]);
+            RefreshMap();
+            break;
+        }
         case SettingsPage: SetPage(true);
             break;
         case Quit: window->Close();

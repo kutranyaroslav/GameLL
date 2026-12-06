@@ -42,6 +42,9 @@ public :
 
     // Starts new games on Assets/maps/<name>.map. False if there is no such file.
     bool SetStartMap(const std::string &i_name);
+
+    // Seed for the RANDOM map, so a generated layout can be played again.
+    void SetMapSeed(std::uint32_t i_seed);
     // True while a smoke script still has steps left.
     bool IsSmokeRunning() const { return m_smokeActive; }
 

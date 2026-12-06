@@ -29,7 +29,7 @@ namespace {
     }
 
     // Layout in the 1920x1080 design space of the UI view.
-    constexpr float Left = 160.f, Top = 90.f, RowHeight = 36.f;
+    constexpr float Left = 160.f, Top = 90.f, RowHeight = 34.f;
     constexpr float KeyColumn = 820.f, PadColumn = 1260.f, Right = 1760.f;
     constexpr float FirstRow = Top + 100.f;
 }
@@ -50,10 +50,12 @@ const std::vector<ControlsMenu::Action> &ControlsMenu::Actions() {
         {u8"\u041E\u0440\u0443\u0436\u0438\u0435 1", "Game_Weapon1", nullptr, nullptr, nullptr, nullptr},
         {u8"\u041E\u0440\u0443\u0436\u0438\u0435 2", "Game_Weapon2", nullptr, nullptr, nullptr, nullptr},
         {u8"\u041E\u0440\u0443\u0436\u0438\u0435 3", "Game_Weapon3", nullptr, nullptr, nullptr, nullptr},
+        {u8"\u0413\u0440\u0430\u043D\u0430\u0442\u0430 (\u043A\u043B\u0430\u0432\u0438\u0448\u0430 4)", "Game_Weapon4", nullptr, nullptr, nullptr, nullptr},
         {u8"\u041F\u0440\u0438\u0441\u0435\u0441\u0442\u044C", "Key_LeftControl", nullptr, "Pad_Crouch", nullptr, nullptr},
         {u8"\u0412\u0437\u0430\u0438\u043C\u043E\u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435", "Key_E", nullptr, "Pad_Interact", nullptr, nullptr},
         {u8"\u0424\u043E\u043D\u0430\u0440\u0438\u043A", "Game_Flashlight", nullptr, "Pad_Flashlight", nullptr, nullptr},
         {u8"\u041F\u0430\u0443\u0437\u0430", "Key_P", nullptr, "Pad_Pause", nullptr, nullptr},
+        {u8"\u0422\u0435\u0441\u0442\u043E\u0432\u044B\u0439 \u043D\u0430\u0431\u043E\u0440 (\u043E\u0440\u0443\u0436\u0438\u0435, \u043F\u0430\u0442\u0440\u043E\u043D\u044B, \u0433\u0440\u0430\u043D\u0430\u0442\u044B)", "Game_TestKit", nullptr, nullptr, nullptr, nullptr},
         {u8"\u041F\u043E\u0434\u0441\u043A\u0430\u0437\u043A\u0430 \u043F\u043E \u0443\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u044E", "Game_Controls", nullptr, nullptr, nullptr, nullptr},
     };
     return actions;

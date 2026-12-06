@@ -3,6 +3,7 @@
 #include <istream>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 // How a firearm behaves. One line per weapon in nav/Weapons.cfg, keyed by the
 // weapon's item id in Items.cfg; see that file for what each field does.
@@ -52,6 +53,10 @@ public:
 
     std::size_t Size() const { return m_weapons.size(); }
 
+    // Firearms (not thrown) in the order of the file: number key 1 selects the first.
+    std::vector<const WeaponDef *> Firearms() const;
+
 private:
     std::unordered_map<std::string, WeaponDef> m_weapons;
+    std::vector<std::string> m_order;
 };

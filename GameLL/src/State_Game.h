@@ -50,7 +50,15 @@ public:
     void Reload(EventDetails *i_details);
     void NextWeapon(EventDetails *i_details);
     void WeaponWheel(EventDetails *i_details);
-    void WeaponSlot(EventDetails *i_details);    // Game_Weapon1..3
+    void WeaponSlot(EventDetails *i_details);    // Game_Weapon1..3 select a firearm, Game_Weapon4 throws
+
+    // Gives every weapon, ammunition and grenades, so each feature can be tried at once.
+    void GiveTestKit(EventDetails *i_details);
+
+    // A short line in the middle of the screen ("No grenades", ...).
+    void ShowMessage(const sf::String &i_text);
+
+    void DrawMessage(sf::RenderWindow &i_window, Window &i_wind);
     void AimHold(EventDetails *i_details);       // hold-to-aim, as opposed to the T toggle
     void AimRelease(EventDetails *i_details);
     void ToggleControls(EventDetails *i_details);
@@ -75,14 +83,17 @@ private:
         {"Game_NextWeapon", &State_Game::NextWeapon}, {"Pad_NextWeapon", &State_Game::NextWeapon},
         {"Game_WeaponWheel", &State_Game::WeaponWheel},
         {"Game_Weapon1", &State_Game::WeaponSlot}, {"Game_Weapon2", &State_Game::WeaponSlot},
-        {"Game_Weapon3", &State_Game::WeaponSlot},
+        {"Game_Weapon3", &State_Game::WeaponSlot}, {"Game_Weapon4", &State_Game::WeaponSlot},
+        {"Game_TestKit", &State_Game::GiveTestKit},
         {"Game_AimHold", &State_Game::AimHold}, {"Game_AimRelease", &State_Game::AimRelease},
         {"Game_Controls", &State_Game::ToggleControls},
         {"Game_Flashlight", &State_Game::ToggleFlashlight}, {"Pad_Flashlight", &State_Game::ToggleFlashlight},
         {"Game_Throw", &State_Game::ThrowGrenade}, {"Pad_Throw", &State_Game::ThrowGrenade},
     };
     bool m_showControls = false;
-    float m_controlsHint = 6.f; // seconds the "F1: controls" hint stays up
+    float m_controlsHint = 6.f; // seconds the "H: controls" hint stays up
+    sf::String m_message;
+    float m_messageTime = 0.f;  // seconds left on screen
     sf::Font *m_hudFont = nullptr;
     sf::Text m_hudText;
     sf::VertexArray m_hudShapes{sf::Triangles};
