@@ -410,7 +410,15 @@ bool S_Weapon::StartReload(const EntityId &i_entity) {
     weapon->m_reloadLeft = weapon->m_reloadTotal = std::max(0.05f, def->m_reloadTime);
     if (auto *position = entities->GetComponent<C_Position>(i_entity, Component::Position)) {
         PlaySound(def->m_reloadSound, position->GetPosition(), position->getElevation());
+        if (auto* state = entities->GetComponent<C_State>(i_entity, Component::State)) {
+            Message m((MessageType)EntityMessage::Switch_State);
+            m.m_receiver = i_entity;
+            m.m_int = (int)EntityState::Reload;
+            m.m_oldState = (int)EntityState::Targeting;
+            m_systemMgr->GetMessageHandler()->Dispatch(m);
+        }
     }
+
     return true;
 }
 
@@ -430,6 +438,12 @@ void S_Weapon::FinishReload(const EntityId &i_entity, C_Weapon *i_weapon) {
         context->m_inventoryManager->RemoveItem(ammo, taken);
     }
     i_weapon->SetRounds(itemId, rounds + taken);
+    if (auto* state = m_systemMgr->GetEntityManager()->GetComponent<C_State>(i_entity, Component::State)) {
+        Message m((MessageType)EntityMessage::Switch_State);
+        m.m_receiver = i_entity;
+        m.m_int = (int)state->GetOldState();
+        m_systemMgr->GetMessageHandler()->Dispatch(m);
+    }
 }
 
 std::vector<Items::ItemId> S_Weapon::OwnedWeapons() {

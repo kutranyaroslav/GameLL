@@ -29,6 +29,10 @@ void S_Movement::Update(float i_dT) {
             movable->SetVelocity({0.f, 0.f});
             movable->SetAcceleration({0.f, 0.f});
             continue;
+        }else if (state && state->GetState() == EntityState::Reload) {
+            movable->SetVelocity({0.f, 0.f});
+            movable->SetAcceleration({0.f,0.f});
+            continue;
         }
         const sf::Vector2f input = movable->GetAcceleration();
 

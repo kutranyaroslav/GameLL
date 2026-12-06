@@ -107,10 +107,12 @@ void S_SheetAnimation::Notify(const Message &i_message) {
                     sheet->SetStateAnimation(EntityState::Dying, "Dying", true, false);
                     break;
                 }
+                case EntityState::Reload: {
+                    sheet->SetStateAnimation(EntityState::Reload, "Reload", true, false);
+                    break;
+                }
                 case EntityState::Attack_Crouch: {
-                    if (!sheet->SetStateAnimation(EntityState::Attack_Crouch, "Attack_Crouch", true, true)) {
-                        printf("debug");
-                    }
+                    sheet->SetStateAnimation(EntityState::Attack_Crouch, "Attack_Crouch", true, true);
                     break;
                 }
                 case EntityState::Attack_Gun: {

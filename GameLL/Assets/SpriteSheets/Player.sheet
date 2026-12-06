@@ -28,7 +28,7 @@
 5 Run 0 14 0.02 -1 -1 0
 5 Strafe_Left 0 14 0.2 -1 -1 0
 5 Strafe_Right 0 14 0.2 -1 -1 0
-5 Reload 0 14 0.2 -1 -1 0
+5 Reload 0 14 0.1 -1 -1 0
 5 Hurt 0 14 0.2 -1 -1 0
 5 Targeting 0 0 0.2 -1 -1 1
 5 Targeting_Run 0 14 0.05 -1 -1 1
