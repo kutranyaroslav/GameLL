@@ -8,18 +8,24 @@
 | Aim | Hold right mouse, or T to toggle | RB (toggle) |
 | Fire, or melee when not aiming | Left mouse or F (hold for automatic weapons) | X |
 | Reload | R | Y |
-| Throw a grenade | G (toward the reticle while aiming, ahead otherwise) | RS (click the right stick) |
-| Switch weapon | Q, mouse wheel, or 1 / 2 / 3 | LB |
+| Throw a grenade | G or 4 (toward the reticle while aiming, ahead otherwise) | RS (click the right stick) |
+| Pistol / shotgun / SMG | 1 / 2 / 3 (the number keys above the letters) | |
+| Next weapon | Q or mouse wheel | LB |
 | Crouch (toggle) | Left Ctrl | B |
 | Interact, pick up, open | E | A |
 | Flashlight (on by default) | L | Back |
-| Controls overlay | F1 | |
+| Controls overlay | H | |
+| Test kit: every weapon, ammunition and grenades | K | |
 | Pause | P | Start |
 | Main menu | Esc | B on the pause screen |
-| Fullscreen | F5 | |
+| Fullscreen | Alt+Enter | |
 
 Menus work with the arrow keys and Enter, the mouse, or the gamepad's stick, A
-and B. In a game, **F1** shows the keys that are bound right now.
+and B. In a game, **H** shows the keys that are bound right now. No action uses the
+function keys or the numpad.
+
+When an action cannot happen, a line in the middle of the screen says why: no
+grenades (and which key gives the test kit), or a weapon you do not carry yet.
 
 ## Changing controls in the game
 

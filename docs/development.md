@@ -106,7 +106,8 @@ GameLL --smoke "game:120,press:Player_Moveright:60,hurt:30:20,shot:after.png:1"
 ```
 
 A crash, a sanitizer error, or the game closing before the last step (exit code
-3) fails the run.
+3) fails the run. A script with a matching `.args` file gets those command-line
+options (for example `--map DEMO`).
 
 ## Tools
 
@@ -115,6 +116,7 @@ A crash, a sanitizer error, or the game closing before the last step (exit code
   project falls behind.
 - `python3 tools/generate_weapon_sounds.py`: rebuilds the synthesised weapon and
   impact sounds. Replace any `.wav` with a recording of the same name to upgrade it.
+- The facility pack's art scripts are described in [Facility pack](facility-pack.md#changing-the-art).
 
 ## Continuous integration
 

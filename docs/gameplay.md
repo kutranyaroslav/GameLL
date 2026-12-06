@@ -1,5 +1,16 @@
 # Gameplay
 
+## Trying every feature
+
+- **K** gives a test kit: the pistol, shotgun and SMG, 24 shells, 90 rounds of 9mm
+  and 6 grenades. Then 1 / 2 / 3 switch weapons and G or 4 throws a grenade.
+- Weapons, ammunition and grenades also lie on the floor as pickups (a small icon
+  with a faint glow): walk up to one and press E (gamepad A).
+- The main menu's **Карта** row picks the map the next new game starts on: every
+  map in `Assets/maps`, and **Случайная** (random), a new facility each game
+  (needs the facility pack). From the command line: `GameLL --map DEMO`,
+  `GameLL --map RANDOM --seed 1234` (the same seed gives the same map).
+
 ## Weapons
 
 Aim first, then fire: shots need the aiming stance (hold right mouse or press T),
@@ -14,7 +25,7 @@ the magazine or the reload.
 | **Пистолет** (pistol) | Semi-automatic: one shot per click, as fast as you click (about 3.5 a second). Accurate; 12 rounds. | Unlimited reserve |
 | **Дробовик** (shotgun) | Seven pellets in a 16° cone. Devastating up close, weak past mid range. Slow pump action; 6 shells, 2.4 s reload. | Shotgun shells |
 | **ПП** (SMG) | Fully automatic: hold fire. About 12 rounds a second; the spread grows a lot while moving, so stop to shoot. 30 rounds. | 9mm rounds |
-| **Граната** (frag grenade) | Thrown with G, not equipped: lands on the reticle (up to 260 units away), bounces and stops, and explodes 2.2 s after the throw (its red light blinks faster as the fuse runs out). The blast reaches 110 units and is strongest at the centre; walls give cover, and it hurts you too. | One grenade from the inventory per throw (they stack to 6) |
+| **Граната** (frag grenade) | Thrown with G or 4, not equipped: lands on the reticle (up to 260 units away), bounces and stops, and explodes 2.2 s after the throw (its red light blinks faster as the fuse runs out). The blast reaches 110 units and is strongest at the centre; walls give cover, and it hurts you too. | One grenade from the inventory per throw (they stack to 6) |
 
 - An empty magazine reloads by itself when you have ammunition. R reloads early,
   keeping the rounds you have. Without ammunition the gun clicks dry.
