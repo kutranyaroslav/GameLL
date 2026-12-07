@@ -96,6 +96,9 @@ public:
     CombatEffects &GetEffects() { return m_effects; }
 
     const WeaponCatalog &GetCatalog() const { return m_catalog; }
+    // The firearm rules for the entity's selected item, or nullptr if it has none.
+    const WeaponDef *SelectedWeapon(const EntityId &i_entity, C_Weapon *i_weapon, Items::ItemId *o_item = nullptr);
+
 
 private:
     void HandleMeleeAttack(const EntityId &i_sender);
@@ -104,8 +107,6 @@ private:
 
     void HandleCrouchAttack(const EntityId &i_sender);
 
-    // The firearm rules for the entity's selected item, or nullptr if it has none.
-    const WeaponDef *SelectedWeapon(const EntityId &i_entity, C_Weapon *i_weapon, Items::ItemId *o_item = nullptr);
 
     // Ammunition left outside the magazine; -1 when unlimited.
     int Reserve(const WeaponDef &i_def);

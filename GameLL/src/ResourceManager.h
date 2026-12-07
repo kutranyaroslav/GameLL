@@ -25,6 +25,10 @@ public:
     }
 
     bool RequireResource(const std::string &i_id) {
+        if (i_id == "WeaponDefaultSingleShot") {
+            printf("debug");
+        }
+
         auto res = Find(i_id);
         if (res) {
             ++res->second;

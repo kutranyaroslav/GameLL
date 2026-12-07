@@ -1,6 +1,8 @@
 #include "State_Game.h"
 #include "Gamepad.h"
+#include "SoundProps.h"
 #include "MapGenerator.h"
+#include "SoundManager.h"
 #include <random>
 #include <chrono>
 #include <cstring>
