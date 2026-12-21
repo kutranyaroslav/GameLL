@@ -1,0 +1,20 @@
+const fs=require('fs'),path=require('path');
+const base=path.resolve(process.argv[2]);
+global.THREE=require('three');
+global.appVersion=JSON.parse(fs.readFileSync(path.join(base,'package.json'))).version;
+global.Canvas={};global.Texture={all:[]};global.OutlinerNode={uuids:{}};
+global.Image=class{};global.window=global;
+global.FileReader=class{async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend?.({target:this});}};
+const fixture=fs.readFileSync('Assets/Models/crate.glb');
+const jsonSize=fixture.readUint32LE(12),g=JSON.parse(fixture.subarray(20,20+jsonSize)),source=g.bufferViews[0];
+const png=fixture.subarray(28+jsonSize,28+jsonSize+source.byteLength);
+global.document={createElement:()=>({getContext:()=>({drawImage(){}}),toBlob:cb=>cb(new Blob([png],{type:'image/png'}))})};
+require(path.join(base,'js/lib/GLTFExporter.js'));
+const scene=new THREE.Scene(),root=new THREE.Group(),arm=new THREE.Group();
+root.name='root';arm.name='spine';arm.position.set(0,8,0);
+const texture=new THREE.Texture({width:4,height:4});texture.flipY=false;
+const mesh=new THREE.Mesh(new THREE.BoxGeometry(6,12,4),new THREE.MeshBasicMaterial({map:texture,color:0x68b0a4}));
+mesh.position.set(0,6,0);arm.add(mesh);root.add(arm);scene.add(root);scene.updateMatrixWorld(true);
+const track=new THREE.QuaternionKeyframeTrack(arm.uuid+'.quaternion',[0,.5,1],[0,0,0,1,0,0,Math.sin(.4),Math.cos(.4),0,0,0,1]);
+new THREE.GLTFExporter().parse(scene,bytes=>fs.writeFileSync('Assets/Models/exporter.glb',Buffer.from(bytes)),{
+ animations:[new THREE.AnimationClip('idle',1,[track])],onlyVisible:false,trs:true,binary:true,truncateDrawRange:false,forcePowerOfTwoTextures:true,scale_factor:1/16,embedImages:true,exportFaceColors:false});

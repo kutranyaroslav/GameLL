@@ -1,3 +1,6 @@
+#ifdef GAMELL_ENABLE_3D
+#include "Model3D/ECS.h"
+#endif
 #include "S_Renderer.h"
 #include <cmath>
 #include "C_Interactable.h"
@@ -12,6 +15,12 @@ S_Renderer::S_Renderer(SystemManager *i_systemMgr) : S_Base(System::Renderer, i_
     req.turnOnBit((unsigned int) Component::SpriteSheet);
     m_requiredComponents.push_back(req);
     req.Clear();
+#ifdef GAMELL_ENABLE_3D
+    req.turnOnBit(unsigned(Component::Position));
+    req.turnOnBit(unsigned(Component::Model3D));
+    m_requiredComponents.push_back(req);
+#endif
+
     m_systemMgr->GetMessageHandler()->Subscribe(EntityMessage::Direction_Changed, this);
 }
 
@@ -91,44 +100,37 @@ void S_Renderer::Render(
         auto *component = entities->GetComponent<C_SpriteSheet>(
             entity, Component::SpriteSheet);
 
-        if (!position || !component) {
-            continue;
-        }
-
-        SpriteSheet *sheet = component->GetSpriteSheet();
-        if (!sheet) {
-            continue;
-        }
-
-        // Actual bounds include the sprite's origin, scale and rotation.
-        if (!visible.intersects(sheet->GetSprite()->getGlobalBounds())) {
-            continue;
-        }
-
+        if (!position) { continue; }
+        SpriteSheet *sheet = component ? component->GetSpriteSheet() : nullptr;
         bool useParts = true;
-
-        auto *interaction = entities->GetComponent<C_Interactable>(
-            entity, Component::Interactable);
-
-        if (interaction &&
-            interaction->GetType() == InteractionType::Door) {
-            useParts = !interaction->GetDoorOpened();
-        }
-        // A soft contact shadow under characters and items grounds them in the
-        // scene instead of letting them float over the floor.
-        if (m_contactShadows && position->getElevation() == layer &&
-            !(interaction && interaction->GetType() == InteractionType::Door)) {
-            if (auto *body = entities->GetComponent<C_Collidable>(entity, Component::Collidable)) {
-                const sf::FloatRect box = body->GetCollidable();
-                DrawContactShadow(target, {box.left + box.width * 0.5f, box.top + box.height - 1.f}, box.width * 0.62f);
+        bool rendered = false;
+#ifdef GAMELL_ENABLE_3D
+        auto *model = entities->GetComponent<C_Model3D>(entity, Component::Model3D);
+        if (model && model->enabled && model->pose) {
+            if (position->getElevation() != layer ||
+                !visible.intersects(model->style.bounds(position->GetPosition()))) { continue; }
+            if (m_contactShadows && model->shadow > 0) {
+                DrawContactShadow(target, position->GetPosition() + model->style.offset,
+                                  model->style.scale * model->shadow);
             }
+            rendered = DrawModel(target, position->GetPosition(), model->style, model->draws());
+            if (rendered && model->debug) { model->debugDraw(target, position->GetPosition()); }
         }
-        sheet->DrawOnLayer(
-            target,
-            position->getElevation(),
-            layer,
-            useParts
-        );
+#endif
+        if (!rendered) {
+            if (!sheet || !visible.intersects(sheet->GetSprite()->getGlobalBounds())) { continue; }
+            auto *interaction = entities->GetComponent<C_Interactable>(entity, Component::Interactable);
+            const bool door = interaction && interaction->GetType() == InteractionType::Door;
+            if (door) { useParts = !interaction->GetDoorOpened(); }
+            if (m_contactShadows && position->getElevation() == layer && !door) {
+                if (auto *body = entities->GetComponent<C_Collidable>(entity, Component::Collidable)) {
+                    const auto box = body->GetCollidable();
+                    DrawContactShadow(target, {box.left + box.width * 0.5f, box.top + box.height - 1.f},
+                                      box.width * 0.62f);
+                }
+            }
+            sheet->DrawOnLayer(target, position->getElevation(), layer, useParts);
+        }
         auto *collidable = entities->GetComponent<C_Collidable>(entity, Component::Collidable);
         auto *health = entities->GetComponent<C_HP>(entity, Component::HP);
         //for rendering hitboxes
@@ -242,3 +244,10 @@ void S_Renderer::DrawContactShadow(sf::RenderTarget &i_target, sf::Vector2f i_fe
     }
     i_target.draw(m_shadow, sf::BlendAlpha);
 }
+
+#ifdef GAMELL_ENABLE_3D
+bool S_Renderer::DrawModel(sf::RenderTarget &target, sf::Vector2f anchor, const model3d::Style &style,
+                           const std::vector<model3d::Draw> &parts) {
+    return m_models.draw(target, anchor, style, parts);
+}
+#endif

@@ -150,6 +150,10 @@
     <ClCompile Include="src\Map.cpp" />
     <ClCompile Include="src\MapGenerator.cpp" />
     <ClCompile Include="src\Materials\Materials.cpp" />
+    <ClCompile Include="src\Model3D\Animation.cpp" />
+    <ClCompile Include="src\Model3D\ECS.cpp" />
+    <ClCompile Include="src\Model3D\Import.cpp" />
+    <ClCompile Include="src\Model3D\Renderer.cpp" />
     <ClCompile Include="src\Observer.cpp" />
     <ClCompile Include="src\Player.cpp" />
     <ClCompile Include="src\PostProcessor.cpp" />
@@ -258,6 +262,11 @@
     <ClInclude Include="src\Map.h" />
     <ClInclude Include="src\MapGenerator.h" />
     <ClInclude Include="src\Materials\Materials.h" />
+    <ClInclude Include="src\Model3D\Animation.h" />
+    <ClInclude Include="src\Model3D\ECS.h" />
+    <ClInclude Include="src\Model3D\Model.h" />
+    <ClInclude Include="src\Model3D\Profile.h" />
+    <ClInclude Include="src\Model3D\Renderer.h" />
     <ClInclude Include="src\Observer.h" />
     <ClInclude Include="src\Player.h" />
     <ClInclude Include="src\PostProcessor.h" />

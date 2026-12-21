@@ -5,6 +5,10 @@
 #include "C_SpriteSheet.h"
 
 
+#ifdef GAMELL_ENABLE_3D
+#include "Model3D/Renderer.h"
+#endif
+
 class S_Renderer : public S_Base {
 public:
     S_Renderer(SystemManager *i_systemMgr);
@@ -40,7 +44,14 @@ public:
     // Soft shadows under characters and items (on by default).
     void SetContactShadows(bool i_on) { m_contactShadows = i_on; }
 
+#ifdef GAMELL_ENABLE_3D
+    bool DrawModel(sf::RenderTarget &target, sf::Vector2f anchor, const model3d::Style &style,
+                   const std::vector<model3d::Draw> &parts);
+#endif
 private:
+#ifdef GAMELL_ENABLE_3D
+    model3d::Renderer m_models;
+#endif
     void DrawContactShadow(sf::RenderTarget &i_target, sf::Vector2f i_feet, float i_radiusX);
 
     bool m_contactShadows = true;

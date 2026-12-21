@@ -93,6 +93,11 @@ private:
 
     void DeleteSelectedEntity(EventDetails *);
 
+#ifdef GAMELL_ENABLE_3D
+    unsigned m_inspectorKeys = 0;
+    unsigned m_nodePage = 0;
+    void InspectModel(sf::RenderTarget &target, sf::Font &font, unsigned textSize);
+#endif
     bool m_editEntities = false;
     bool m_dragging = false;
     int m_selectedEntity = -1;

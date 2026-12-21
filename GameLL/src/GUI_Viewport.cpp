@@ -280,6 +280,9 @@ void GUI_Viewport::DrawOverlay(sf::RenderTarget *i_target) {
                 label.setOrigin(text.left + text.width * .5f, text.top + text.height * .5f);
                 label.setPosition(bounds.left + bounds.width * .5f, bounds.top + bounds.height * .5f);
                 i_target->draw(label);
+#ifdef GAMELL_ENABLE_3D
+                InspectModel(*i_target, *font, hint.getCharacterSize());
+#endif
             }
         }
     } else if (m_hoverTilePos.x != -1 && m_hoverTilePos.y != -1) {
@@ -527,3 +530,87 @@ void GUI_Viewport::EraseHoveredTile(EventDetails *) {
 
     map->RemoveTile(x, y, layer);
 }
+
+#ifdef GAMELL_ENABLE_3D
+#include "Model3D/ECS.h"
+#include <filesystem>
+#include <iomanip>
+
+void GUI_Viewport::InspectModel(sf::RenderTarget &target, sf::Font &font, unsigned textSize) {
+    auto *entities = m_context->m_entityManager;
+    auto *c = entities->GetComponent<C_Model3D>(m_selectedEntity, Component::Model3D);
+    if (!c) { return; }
+    auto *system = m_context->m_systemManager->GetSystem<S_Model3DAnimation>(System::Model3DAnimation);
+    namespace fs = std::filesystem;
+    unsigned now = 0;
+    if (GetWindow()->GetRenderWindow()->hasFocus()) {
+        for (int i = 0; i < 10; ++i) {
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key(sf::Keyboard::F1 + i))) { now |= 1u << i; }
+        }
+    }
+    const unsigned changed = now & ~m_inspectorKeys;
+    m_inspectorKeys = now;
+    auto pressed = [changed](int key) { return (changed & (1u << (key - 1))) != 0; };
+    if (pressed(1)) {
+        const auto dir = fs::path(Utils::GetWorkingDirectory()) / "Assets/Models";
+        std::error_code error;
+        std::vector<std::string> files;
+        for (fs::directory_iterator it(dir, error), end; !error && it != end; it.increment(error)) {
+            const auto &p = it->path();
+            if (p.extension() == ".glb" || p.extension() == ".gltf") { files.push_back(p.filename().string()); }
+        }
+        std::sort(files.begin(), files.end());
+        if (!files.empty()) {
+            auto next = std::upper_bound(files.begin(), files.end(), c->file);
+            c->open(system->models, next == files.end() ? files.front() : *next);
+            m_nodePage = 0;
+        }
+    }
+    if (pressed(2)) { c->style.scale = std::max(2.f, c->style.scale - 2); }
+    if (pressed(3)) { c->style.scale = std::min(256.f, c->style.scale + 2); }
+    if (pressed(4)) { c->style.rotation = std::fmod(c->style.rotation + 15.f, 360.f); }
+    if (pressed(8)) { c->debug = !c->debug; }
+    const bool hybrid = entities->HasComponent(m_selectedEntity, Component::SpriteSheet);
+    if (pressed(9) && hybrid) { c->enabled = !c->enabled; }
+    if (pressed(10)) { ++m_nodePage; }
+    std::ostringstream text;
+    text << std::fixed << std::setprecision(2) << "F1  " << c->file << "     " << (c->enabled ? "3D" : "2D")
+         << "\nF2/F3  Scale " << c->style.scale << "    F4  Yaw " << c->style.rotation;
+    if (c->pose) {
+        auto &pose = *c->pose;
+        const auto &clips = pose.asset->clips;
+        if (pressed(5)) {
+            int index = pose.asset->clip(c->preview) + 1;
+            c->preview = index < int(clips.size()) ? clips[index].name : "";
+            pose.paused = false;
+        }
+        if (pressed(6)) { pose.paused = !pose.paused; }
+        if (pressed(7)) { pose.speed = pose.speed >= 2 ? .25f : pose.speed * 2; }
+        text << "\nF5  " << (c->preview.empty() ? "Auto" : c->preview)
+             << "    F6  " << (pose.paused ? "Play" : "Pause") << "    F7  " << pose.speed << "x"
+             << "\nF8  Bones " << (c->debug ? "on" : "off") << (hybrid ? "    F9  2D / 3D" : "");
+        std::vector<std::string> names;
+        auto list = [&](const model3d::Pose &model, const std::string &prefix) {
+            for (auto &node : model.asset->nodes) {
+                if (!node.name.empty()) { names.push_back(prefix + node.name); }
+            }
+        };
+        list(pose, "");
+        if (c->weaponPose) { list(*c->weaponPose, "weapon / "); }
+        const unsigned pages = std::max(1u, (unsigned(names.size()) + 7) / 8);
+        m_nodePage %= pages;
+        text << "\nF10  Nodes & sockets   " << m_nodePage + 1 << "/" << pages;
+        for (unsigned i = m_nodePage * 8; i < names.size() && i < (m_nodePage + 1) * 8; ++i) {
+            text << "\n   " << names[i];
+        }
+    } else { text << "\nLoad failed. F1 selects the next file."; }
+    sf::Text label(text.str(), font, textSize);
+    const auto size = label.getLocalBounds();
+    sf::RectangleShape panel({size.width + 26, size.height + 28});
+    panel.setPosition(GetGlobalPosition() + sf::Vector2f(8, textSize * 2.4f));
+    panel.setFillColor(sf::Color(13, 19, 26, 228));
+    label.setPosition(panel.getPosition() + sf::Vector2f(12, 9));
+    target.draw(panel);
+    target.draw(label);
+}
+#endif

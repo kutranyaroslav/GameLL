@@ -1,3 +1,6 @@
+#ifdef GAMELL_ENABLE_3D
+#include "Model3D/ECS.h"
+#endif
 #include "EntityManagerNew.h"
 #include "SystemManager.h"
 #include "C_SpriteSheet.h"
@@ -21,6 +24,9 @@ EntityManagerNew::EntityManagerNew(SystemManager *i_systemMgr, TextureManager *i
                                                                          m_textureManager(i_textureMgr),
                                                                          m_inventoryManager(i_inventoryMgr),
                                                                          m_idCounter(0) {
+#ifdef GAMELL_ENABLE_3D
+    AddComponentType<C_Model3D>(Component::Model3D);
+#endif
     AddComponentType<C_Position>(Component::Position);
     AddComponentType<C_SpriteSheet>(Component::SpriteSheet);
     AddComponentType<C_State>(Component::State);
@@ -87,6 +93,13 @@ int EntityManagerNew::AddEntity(const std::string &i_file) {
             C_Base *component = GetComponent<C_Base>(entityId, (Component) c_id);
             if (!component) { continue; }
             keystream >> *component;
+#ifdef GAMELL_ENABLE_3D
+            if (auto *model = dynamic_cast<C_Model3D *>(component)) {
+                auto *system = m_systems->GetSystem<S_Model3DAnimation>(System::Model3DAnimation);
+                model->open(system->models, model->file);
+            }
+#endif
+
             if (component->getComponentType() == Component::SpriteSheet) {
                 C_SpriteSheet *sheet = (C_SpriteSheet *) component;
                 sheet->Create(m_textureManager);
