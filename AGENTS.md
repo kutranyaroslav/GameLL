@@ -2,6 +2,8 @@
 
 2D top-down game engine, C++17 on SFML 2.6.1 (static linking), Windows only.
 
+`docs/PROJECT_BRIEF.md` says what we are building and where it stands; `docs/WORKING_AGREEMENT.md` says how we work and what a finished change looks like. Repeatable recipes live in `.agents/skills/`.
+
 ## Build and test
 
 - **Visual Studio 2022:** `GameLL.sln`, x64 Debug/Release only. SFML is expected at `C:\SFML-2.6.1`.
