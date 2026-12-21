@@ -306,3 +306,75 @@ TEST_F(WeaponFlowTest, TheBlastHurtsWhatIsInsideItsRadiusAfterTheFuse) {
     EXPECT_LT(m_entities.GetComponent<C_HP>(m_player, Component::HP)->GetHealth(), 100);
     EXPECT_GT(m_weapons->GetEffects().SmokeCount(), 0u); // the flash is over, the smoke lingers
 }
+
+#ifdef GAMELL_ENABLE_3D
+#include "Model3D/ECS.h"
+
+TEST_F(WeaponFlowTest, ModelSocketsFollowAimAndInventory) {
+    ASSERT_TRUE(m_entities.AddComponent(m_player, Component::Model3D));
+    auto *c = m_entities.GetComponent<C_Model3D>(m_player, Component::Model3D);
+    auto *system = m_systems.GetSystem<S_Model3DAnimation>(System::Model3DAnimation);
+    std::stringstream config("agent.glb 32 0 32 0 weapon.WeaponDefault=pistol.glb weapon.Shotgun=rifle.glb");
+    c->ReadIn(config);
+    ASSERT_TRUE(c->open(system->models, c->file));
+    auto *state = m_entities.GetComponent<C_State>(m_player, Component::State);
+    state->SetState(EntityState::Targeting);
+    Equip("WeaponDefault");
+    system->Update(.15f);
+    sf::Vector2f gun, hand;
+    ASSERT_TRUE(system->TryGetAttachmentWorldPosition(m_player, "muzzle", gun));
+    ASSERT_TRUE(system->TryGetAttachmentWorldPosition(m_player, "weapon_socket", hand));
+    EXPECT_NEAR(gun.x - hand.x, .54f * 32, .1f);
+    EXPECT_TRUE(m_weapons->TryFire(m_player));
+    EXPECT_GT(c->pose->recoil, 0);
+    EXPECT_EQ(Rounds(), 11);
+    Equip("Shotgun");
+    system->Update(.1f);
+    sf::Vector2f other;
+    ASSERT_TRUE(system->TryGetAttachmentWorldPosition(m_player, "muzzle", other));
+    EXPECT_EQ(c->equipped, "Shotgun");
+    EXPECT_NE(gun, other);
+    c->enabled = false;
+    EXPECT_FALSE(system->TryGetAttachmentWorldPosition(m_player, "muzzle", other));
+    system->legacyAttachment = [](EntityId, const std::string &, sf::Vector2f &out) {
+        out = {9, 8};
+        return true;
+    };
+    ASSERT_TRUE(system->TryGetAttachmentWorldPosition(m_player, "muzzle", other));
+    EXPECT_EQ(other, sf::Vector2f(9, 8));
+}
+#endif
+
+#ifdef GAMELL_ENABLE_3D
+#include "C_Interactable.h"
+TEST_F(WeaponFlowTest, ModelMuzzleBeyondClosedDoorDoesNotBypassCover) {
+    Equip("WeaponDefault");
+    auto *system = m_systems.GetSystem<S_Model3DAnimation>(System::Model3DAnimation);
+    ASSERT_TRUE(m_entities.AddComponent(m_player, Component::Model3D));
+    auto *model = m_entities.GetComponent<C_Model3D>(m_player, Component::Model3D);
+    std::stringstream config("agent.glb 32 0 32 0 weapon.WeaponDefault=pistol.glb");
+    model->ReadIn(config);
+    ASSERT_TRUE(model->open(system->models, model->file));
+    auto victim = SpawnZombie(m_entities, {100, 0});
+    Bitmask mask;
+    for (auto component : {Component::Type, Component::Position, Component::Collidable, Component::Interactable}) {
+        mask.turnOnBit(unsigned(component));
+    }
+    auto door = m_entities.AddEntity(mask);
+    m_entities.GetComponent<C_Type>(door, Component::Type)->SetType(EntityType::Door);
+    m_entities.GetComponent<C_Collidable>(door, Component::Collidable)->SetCollidable({10, -70, 5, 140});
+    ASSERT_TRUE(m_weapons->TryFire(m_player));
+    sf::Vector2f muzzle;
+    ASSERT_TRUE(system->TryGetAttachmentWorldPosition(m_player, "muzzle", muzzle));
+    EXPECT_GT(muzzle.x, 15);
+    std::vector<CombatEffects::Light> lights;
+    m_weapons->GetEffects().CollectLights(lights);
+    ASSERT_FALSE(lights.empty());
+    EXPECT_NEAR(lights.front().m_position.x, 10.f, .001f);
+    EXPECT_EQ(m_entities.GetComponent<C_HP>(victim, Component::HP)->GetHealth(), 100);
+    Run(.4f);
+    m_entities.GetComponent<C_Interactable>(door, Component::Interactable)->SetDoorOpened(true);
+    ASSERT_TRUE(m_weapons->TryFire(m_player));
+    EXPECT_EQ(m_entities.GetComponent<C_HP>(victim, Component::HP)->GetHealth(), 80);
+}
+#endif

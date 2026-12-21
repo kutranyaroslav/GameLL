@@ -4,6 +4,9 @@
 
 #include "dev/Profiler.h"
 #include "S_Weapon.h"
+#ifdef GAMELL_ENABLE_3D
+#include "Model3D/ECS.h"
+#endif
 
 #include "C_Collidable.h"
 #include "C_SpriteSheet.h"
@@ -336,8 +339,12 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
             );
 
     const sf::Vector2f body = position->GetPosition();
+    const sf::Vector2f toAim = aimPoint - body;
+    if (toAim.x == 0.f && toAim.y == 0.f) { return false; }
+    const float aimAngle = std::atan2(toAim.y, toAim.x);
+    sf::Vector2f muzzle = body + weapon->MuzzleOffset(aimAngle);
 
-    sf::Vector2f muzzle = body;
+
 
     C_Skeleton *skeleton = entities->GetComponent<C_Skeleton>(
         i_entity, Component::Skeleton
@@ -448,6 +455,22 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
             }
         }
     }
+#ifdef GAMELL_ENABLE_3D
+    if (auto *models = m_systemMgr->GetSystem<S_Model3DAnimation>(System::Model3DAnimation)) {
+        models->prepareShot(i_entity, def->m_item, toAim);
+        sf::Vector2f point;
+        if (models->TryGetAttachmentWorldPosition(i_entity, "muzzle", point)) {
+            // Clip visual effects to cover. The damage ray still starts at the body.
+            auto block = Ballistics::TraceTiles(body, point, float(Sheet::Tile_Size), solidTile);
+            for (const auto &door : doors) {
+                auto hit = Ballistics::SegmentVersusRect(body, point, door);
+                if (hit.m_hit && (!block.m_hit || hit.m_fraction < block.m_fraction)) { block = hit; }
+            }
+            muzzle = block.m_hit ? block.m_point : point;
+        }
+    }
+#endif
+    auto *npcs = m_systemMgr->GetSystem<S_NPC>(System::NPC);
 
     // -----------------------------------------
     // Spread and pellets
@@ -779,6 +802,12 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
     }
 
     return true;
+}
+
+void S_Weapon::SetTriggerHeld(const EntityId &i_entity, bool i_held) {
+    if (auto *weapon = m_systemMgr->GetEntityManager()->GetComponent<C_Weapon>(i_entity, Component::Weapon)) {
+        weapon->m_triggerHeld = i_held;
+    }
 }
 
 bool S_Weapon::StartReload(const EntityId &i_entity) {

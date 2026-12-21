@@ -7,6 +7,10 @@
 #include <cmath>
 
 
+#ifdef GAMELL_ENABLE_3D
+#include "Model3D/Renderer.h"
+#endif
+
 class World;
 class C_Position;
 class S_Renderer : public S_Base {
@@ -45,6 +49,10 @@ public:
     // Soft shadows under characters and items (on by default).
     void SetContactShadows(bool i_on) { m_contactShadows = i_on; }
 
+#ifdef GAMELL_ENABLE_3D
+    bool DrawModel(sf::RenderTarget &target, sf::Vector2f anchor, const model3d::Style &style,
+                   const std::vector<model3d::Draw> &parts);
+#endif
 private:
     // Only valid inside a synchronous RenderWorld/Render call. Never shared with jobs.
     struct Command {
@@ -58,6 +66,10 @@ private:
     std::vector<std::vector<Command>> m_layers;
     std::vector<sf::Vertex> m_vertices;
     void DrawContactShadow(sf::RenderTarget &i_target, sf::Vector2f i_feet, float i_radiusX, bool packed);
+#ifdef GAMELL_ENABLE_3D
+    model3d::Renderer m_models;
+#endif
+    void DrawContactShadow(sf::RenderTarget &i_target, sf::Vector2f i_feet, float i_radiusX);
 
     bool m_contactShadows = true;
     sf::VertexArray m_shadow;

@@ -7,7 +7,8 @@ namespace Items {
 
     constexpr ItemId INVALID_ITEM_ID = 0;
 
-    enum ItemCategory {
+    // A fixed underlying type also represents unknown IDs from item data.
+    enum ItemCategory : std::uint32_t {
         Consumable,
         Ammo,
         Weapon,

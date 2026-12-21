@@ -1,5 +1,8 @@
 #include "dev/Profiler.h"
 #include "SystemManager.h"
+#ifdef GAMELL_ENABLE_3D
+#include "Model3D/ECS.h"
+#endif
 #include "EntityManagerNew.h"
 #include "S_Base.h"
 #include "S_Movement.h"
@@ -18,6 +21,9 @@
 #include "S_SkeletonAnimation.h"
 
 SystemManager::SystemManager() : m_entityManager(nullptr), m_context(nullptr) {
+#ifdef GAMELL_ENABLE_3D
+    m_systems[System::Model3DAnimation] = new S_Model3DAnimation(this);
+#endif
     m_systems[System::Control] = new S_Control(this);
     m_systems[System::Movement] = new S_Movement(this);
     m_systems[System::State] = new S_State(this);

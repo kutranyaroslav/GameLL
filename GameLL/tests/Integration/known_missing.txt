@@ -1,17 +1,9 @@
 # Known gaps checked by ContentTests.cpp. Each line is one broken reference.
 # These files are not in the repository (art, or configs that were never committed).
 # Remove a line once the file is added; the test fails until you do.
-entity: Note (MAP1.map)
-entity: Spanner (MAP1.map)
-entity: Zombie1 (MAP1.map)
-entity: Zombie2 (MAP1.map)
-entity: Zombie3 (MAP1.map)
-entity: Zombie4 (MAP1.map)
-entity: Zombie5 (MAP1.map)
 file in audios.cfg: Assets/Sounds/Interaction/Doors/DoorBunker1_Close.mp3
 file in audios.cfg: Assets/Sounds/Interaction/Doors/doorbunkertest.mp3
 file in audios.cfg: Assets/Sounds/Interaction/Weapon/MeleeAttackDefault/MeleeAttack.mp3
-file in audios.cfg: Assets/Sounds/Interaction/Weapon/WeaponDefault/SignleShotWeaponDefault.mp3
 file in audios.cfg: Assets/Sounds/NPC/Zombies/Die/ZombieDie.mp3
 file in audios.cfg: Assets/Sounds/NPC/Zombies/Hurt/ZombieHurt.mp3
 file in textures.cfg: /Assets/Hud/Icons/AidKit.png
