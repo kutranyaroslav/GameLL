@@ -39,6 +39,13 @@ The process both people and AI agents follow on this repository.
 6. **Data and code travel together.** A change that expects a new field in an
    `.entity`, `.material` or `.cfg` file includes that file in the same commit.
 
+## Specs come first for anything non-trivial
+
+A new system or component, a file-format change, or a feature touching more than
+two or three files starts with a one-page spec in `specs/`, approved before any
+code is written. A one-line fix does not. See `docs/SPEC_DRIVEN_DEVELOPMENT.md`.
+When a change has a spec, link it in the pull request body.
+
 ## What to hand to an agent, and what not to
 
 Good: a bug with a reproduction, a self-contained feature in one system, a test
