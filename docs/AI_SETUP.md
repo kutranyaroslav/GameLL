@@ -5,6 +5,11 @@ project is already in this repository — the steps below just point Codex at it
 
 You need a ChatGPT Plus subscription. No API key, no extra billing.
 
+**Reading this from inside the repository?** Then step 2 is already done — go to
+step 3. Nothing in this file gets pasted into a chat; it is a checklist for you.
+The only text you paste anywhere is the block in step 4, and it goes into the
+project's instructions field.
+
 ---
 
 ## 1. Install the ChatGPT desktop app
@@ -12,12 +17,35 @@ You need a ChatGPT Plus subscription. No API key, no extra billing.
 Download from **chatgpt.com/download**, install, and sign in with your ChatGPT
 account. In the sidebar, choose **Codex** — that is the coding surface.
 
-## 2. Get this branch
+## 2. Get these files into your clone
 
-Make sure your local clone has `AGENTS.md`, `docs/` and `.agents/skills/` in it.
-Either merge the pull request that adds them, or check the branch out directly.
+Everything after this depends on `AGENTS.md`, `docs/` and `.agents/skills/`
+being on disk. Check:
 
-Everything after this depends on those files being on disk.
+```bash
+ls AGENTS.md docs .agents/skills
+```
+
+If they are there, go to step 3.
+
+**If they are not,** the simplest route is to merge the pull request that adds
+them, then:
+
+```bash
+git checkout main
+git pull
+```
+
+Or, to try them before merging, take the branch straight from the fork:
+
+```bash
+git remote add bohdan https://github.com/bpidlisnyy/GameLL.git
+git fetch bohdan docs/agents-md
+git checkout -b docs/agents-md bohdan/docs/agents-md
+```
+
+Merging is better once you are happy with it: on `main` the files are there for
+everyone, on every branch, and you stop thinking about them.
 
 ## 3. Create a project and attach the folder
 

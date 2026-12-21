@@ -11,8 +11,37 @@ SFML 2.6.1, Windows only. The engine is the point as much as the game: an
 entity-component-system, a state stack, a tile map with elevation layers, and an
 in-game map editor (`dev/State_Developement`) used to build the levels.
 
-TODO (maintainers): the game itself — genre, setting, the experience a player
-should have, and what counts as a first playable milestone.
+The game is a top-down survival horror. What the repository already commits to:
+
+- **Zombies as the enemy** (`Assets/Sounds/NPC/Zombies/`), handled by `S_NPC` with
+  health and weapon systems behind them.
+- **A ship or station setting** — the tileset is `ShipsBottom`, `ShipsTop`,
+  `ShipsRight`, `ShipsLeft`, with walls, floors and columns.
+- **Save rooms.** `InteractionType::SavePoint` exists and the save room has its own
+  music (`SaveroomBg`), against a main menu theme that is literally named for
+  suspense and tension.
+- **Scarcity.** `WeaponDefault` carries 20 rounds, aid kits stack to 3, and
+  `AidKit` / `AidKitBoost` are separate tiers.
+- **Key items and notes drive progress.** A `Spanner` and a `Screwdriver` are key
+  items; doors track whether they were opened with a key; notes carry text ids
+  such as `maintenance_text`. That is a maintenance-puzzle spine, not a shooter's.
+- **The verbs are horror verbs.** `EntityState` has aiming (`Targeting`,
+  `Targeting_Run`), strafing, crouching, reloading, melee and gun attacks — not
+  free-running twin-stick movement.
+- **Interaction is the main loop beside combat:** doors, levers, terminals,
+  elevators, examine, pick up, read.
+
+This section is read out of the code and the assets, not from anyone's notes.
+Correct anything that is wrong — it is what every agent will take as the goal.
+
+Open questions for the maintainers:
+
+1. What is the story, and where does the player start and finish in the first
+   chapter?
+2. What is the first playable milestone — which rooms, which enemies, which
+   items, and what does the player have to do to finish it?
+3. Is this aimed at a release, a portfolio piece, or an engine-learning project?
+   It changes what "good enough" means for everything else.
 
 ## Where it stands
 
@@ -30,7 +59,26 @@ Known weak spots, in rough order of how much they cost:
   ~25 fps on a VM until it was cut back.
 - No CI: nothing builds or runs the tests except a person.
 
-TODO (maintainers): which of these to fix, and in what order.
+Proposed order, for the maintainers to confirm or rearrange:
+
+1. **Continuous integration.** Nothing but a person currently builds this or runs
+   the tests, so a broken `main` is only found by whoever pulls next. A workflow
+   that builds and runs `GameLLUnitTests` on every push makes every other item
+   here safer to attempt. It needs SFML on the runner, so it is a day's work
+   rather than an afternoon's.
+2. **Sweep the uninitialised-member pattern.** It has produced at least one real
+   crash and the same shape recurs. A pass over every constructor, initialising
+   every member, is mechanical, low-risk, and closes a whole class of bug.
+3. **Ownership, one subsystem at a time.** Raw `new`/`delete` throughout is the
+   deepest problem, but a global rewrite would be unreviewable. Take one owner at
+   a time — tiles, then systems, then GUI elements — behind the tests.
+4. **A frame budget rule rather than a one-off fix.** The bloom chain has been cut
+   back, but nothing stops the next full-screen pass. Decide a budget, and make
+   adding a pass a decision rather than a detail.
+
+What is deliberately not on this list: reformatting the codebase, renaming for
+consistency, and replacing the hand-written parsers. Each is defensible and none
+of them makes the game better this month.
 
 ## Who does what
 
