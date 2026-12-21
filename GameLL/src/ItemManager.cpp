@@ -1,4 +1,5 @@
 // ItemManager.cpp
+#include "dev/Profiler.h"
 #include "ItemManager.h"
 #include "Utilitites.h"
 #include <fstream>
@@ -11,6 +12,7 @@ ItemManager::ItemManager() {
 
 // row format: id "Name" icon maxStack category keyItem(0/1) useAmount ["Description"] [slotWidth]
 void ItemManager::LoadItems(const std::string &i_file) {
+    GAMELL_PROFILE_SCOPE("ItemManager::LoadItems");
     std::string path = Utils::GetWorkingDirectory() + "nav/" + i_file;
     std::ifstream in(path);
     if (!in.is_open()) {

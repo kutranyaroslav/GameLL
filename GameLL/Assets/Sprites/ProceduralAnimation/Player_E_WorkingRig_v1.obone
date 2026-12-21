@@ -1,0 +1,2227 @@
+{
+  "format": "openbone",
+  "version": 1,
+  "name": "Untitled",
+  "width": 800,
+  "height": 600,
+  "originX": 400,
+  "originY": 450,
+  "background": null,
+  "fps": 30,
+  "skeleton": {
+    "bones": [
+      {
+        "id": "bone_jiw8z0b",
+        "name": "root",
+        "parent": null,
+        "length": 0,
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "shearX": 0,
+        "shearY": 0,
+        "inherit": "normal"
+      },
+      {
+        "id": "bone_cjswa0k",
+        "name": "Pelvis",
+        "parent": "bone_jiw8z0b",
+        "length": 9.97,
+        "x": 0,
+        "y": 0,
+        "rotation": 90,
+        "scaleX": 1,
+        "scaleY": 1,
+        "shearX": 0,
+        "shearY": 0,
+        "inherit": "normal"
+      },
+      {
+        "id": "bone_rjpa50l",
+        "name": "Torso",
+        "parent": "bone_jiw8z0b",
+        "length": 9.24,
+        "x": 0,
+        "y": 9.97,
+        "rotation": 90,
+        "scaleX": 1,
+        "scaleY": 1,
+        "shearX": 0,
+        "shearY": 0,
+        "inherit": "normal"
+      },
+      {
+        "id": "bone_vic2k0m",
+        "name": "Head",
+        "parent": "bone_rjpa50l",
+        "length": 5.02,
+        "x": 9.24,
+        "y": 0,
+        "rotation": -20.55,
+        "scaleX": 1,
+        "scaleY": 1,
+        "shearX": 0,
+        "shearY": 0,
+        "inherit": "normal"
+      },
+      {
+        "id": "bone_3dpgs0s",
+        "name": "Weapon",
+        "parent": "bone_rjpa50l",
+        "length": 13.38,
+        "x": 7.74,
+        "y": -4.05,
+        "rotation": -86.8,
+        "scaleX": 1,
+        "scaleY": 1,
+        "shearX": 0,
+        "shearY": 0,
+        "inherit": "normal"
+      },
+      {
+        "id": "bone_bqvc50t",
+        "name": "Muzzle",
+        "parent": "bone_3dpgs0s",
+        "length": 0,
+        "x": 13.38,
+        "y": 0,
+        "rotation": -3.2,
+        "scaleX": 1,
+        "scaleY": 1,
+        "shearX": 0,
+        "shearY": 0,
+        "inherit": "normal"
+      },
+      {
+        "id": "bone_va4xn0w",
+        "name": "GripL",
+        "parent": "bone_3dpgs0s",
+        "length": 0,
+        "x": 6.22,
+        "y": -1.85,
+        "rotation": -3.2,
+        "scaleX": 1,
+        "scaleY": 1,
+        "shearX": 0,
+        "shearY": 0,
+        "inherit": "normal"
+      },
+      {
+        "id": "bone_kw1910y",
+        "name": "GripR",
+        "parent": "bone_3dpgs0s",
+        "length": 0,
+        "x": -1.01,
+        "y": -0.32,
+        "rotation": -3.2,
+        "scaleX": 1,
+        "scaleY": 1,
+        "shearX": 0,
+        "shearY": 0,
+        "inherit": "normal"
+      },
+      {
+        "id": "bone_copn30z",
+        "name": "UpperArmR",
+        "parent": "bone_rjpa50l",
+        "length": 7.4,
+        "x": 9.24,
+        "y": 5.39,
+        "rotation": -148.95,
+        "scaleX": 1,
+        "scaleY": 1,
+        "shearX": 0,
+        "shearY": 0,
+        "inherit": "normal"
+      },
+      {
+        "id": "bone_xxc2j10",
+        "name": "ForeArmR",
+        "parent": "bone_copn30z",
+        "length": 5.71,
+        "x": 7.4,
+        "y": 0,
+        "rotation": 94.74,
+        "scaleX": 1,
+        "scaleY": 1,
+        "shearX": 0,
+        "shearY": 0,
+        "inherit": "normal"
+      },
+      {
+        "id": "bone_hfp6z11",
+        "name": "UpperArmL",
+        "parent": "bone_rjpa50l",
+        "length": 2.57,
+        "x": 12,
+        "y": -4.89,
+        "rotation": -130.36,
+        "scaleX": 1,
+        "scaleY": 1,
+        "shearX": 0,
+        "shearY": 0,
+        "inherit": "normal"
+      },
+      {
+        "id": "bone_1e5kt12",
+        "name": "ForeArmL",
+        "parent": "bone_hfp6z11",
+        "length": 2.84,
+        "x": 2.57,
+        "y": 0,
+        "rotation": -0.22,
+        "scaleX": 1,
+        "scaleY": 1,
+        "shearX": 0,
+        "shearY": 0,
+        "inherit": "normal"
+      },
+      {
+        "id": "bone_h12uc19",
+        "name": "UpperLegR",
+        "parent": "bone_cjswa0k",
+        "length": 9.07,
+        "x": 9.06,
+        "y": 3.89,
+        "rotation": -176.92,
+        "scaleX": 1,
+        "scaleY": 1,
+        "shearX": 0,
+        "shearY": 0,
+        "inherit": "normal"
+      },
+      {
+        "id": "bone_934u51a",
+        "name": "LowerLegR",
+        "parent": "bone_h12uc19",
+        "length": 8.59,
+        "x": 9.07,
+        "y": 0,
+        "rotation": -49,
+        "scaleX": 1,
+        "scaleY": 1,
+        "shearX": 0,
+        "shearY": 0,
+        "inherit": "normal"
+      },
+      {
+        "id": "bone_deh7t1b",
+        "name": "FootR",
+        "parent": "bone_934u51a",
+        "length": 6.24,
+        "x": 8.59,
+        "y": 0,
+        "rotation": 76.45,
+        "scaleX": 1,
+        "scaleY": 1,
+        "shearX": 0,
+        "shearY": 0,
+        "inherit": "normal"
+      },
+      {
+        "id": "bone_yjy4604",
+        "name": "UpperLegL",
+        "parent": "bone_cjswa0k",
+        "length": 5.74,
+        "x": 11.22,
+        "y": -1.52,
+        "rotation": -138.58,
+        "scaleX": 1,
+        "scaleY": 1,
+        "shearX": 0,
+        "shearY": 0,
+        "inherit": "normal"
+      },
+      {
+        "id": "bone_rgxy205",
+        "name": "LowerLegL",
+        "parent": "bone_yjy4604",
+        "length": 8.31,
+        "x": 5.74,
+        "y": 0,
+        "rotation": -45.06,
+        "scaleX": 1,
+        "scaleY": 1,
+        "shearX": 0,
+        "shearY": 0,
+        "inherit": "normal"
+      },
+      {
+        "id": "bone_mypjz06",
+        "name": "FootL",
+        "parent": "bone_rgxy205",
+        "length": 4.58,
+        "x": 8.3,
+        "y": 0.1,
+        "rotation": 87.34,
+        "scaleX": 1,
+        "scaleY": 1,
+        "shearX": 0,
+        "shearY": 0,
+        "inherit": "normal"
+      },
+      {
+        "id": "bone_m9b7j08",
+        "name": "FootTargetR",
+        "parent": "bone_jiw8z0b",
+        "length": 1,
+        "x": -9.5,
+        "y": -5.9,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "shearX": 0,
+        "shearY": 0,
+        "inherit": "normal"
+      },
+      {
+        "id": "bone_7p33r09",
+        "name": "FootTargetL",
+        "parent": "bone_jiw8z0b",
+        "length": 1,
+        "x": 4.89,
+        "y": -1.37,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "shearX": 0,
+        "shearY": 0,
+        "inherit": "normal"
+      }
+    ],
+    "slots": [
+      {
+        "id": "slot_qc5tt0h",
+        "name": "LowerBodyE",
+        "bone": "bone_cjswa0k",
+        "color": "#ffffff",
+        "attachment": "LowerBodyE",
+        "blend": "normal"
+      },
+      {
+        "id": "slot_cspvw0f",
+        "name": "UpperBodyE",
+        "bone": "bone_rjpa50l",
+        "color": "#ffffff",
+        "attachment": "UpperBodyE",
+        "blend": "normal"
+      },
+      {
+        "id": "slot_osddc0d",
+        "name": "WeaponE",
+        "bone": "bone_3dpgs0s",
+        "color": "#ffffff",
+        "attachment": "WeaponE",
+        "blend": "normal"
+      },
+      {
+        "id": "slot_s5wlw0h",
+        "name": "UpperArmR",
+        "bone": "bone_xxc2j10",
+        "color": "#ffffff",
+        "attachment": "UpperArmR",
+        "blend": "normal"
+      }
+    ],
+    "skins": [
+      {
+        "id": "skin_default",
+        "name": "default",
+        "attachments": {
+          "slot_osddc0d": {
+            "WeaponE": {
+              "type": "region",
+              "name": "WeaponE",
+              "image": "img_mh8au0c",
+              "x": 3,
+              "y": -1,
+              "rotation": -3,
+              "scaleX": 1,
+              "scaleY": 1,
+              "width": 28,
+              "height": 7,
+              "color": "#ffffff"
+            }
+          },
+          "slot_s5wlw0h": {
+            "UpperArmR": {
+              "type": "region",
+              "name": "UpperArmR",
+              "image": "img_ln88a0g",
+              "x": 3,
+              "y": -1,
+              "rotation": -35,
+              "scaleX": 1,
+              "scaleY": 1,
+              "width": 6,
+              "height": 3,
+              "color": "#ffffff"
+            }
+          },
+          "slot_cspvw0f": {
+            "UpperBodyE": {
+              "type": "mesh",
+              "name": "UpperBodyE",
+              "image": "img_muv9m0e",
+              "vertices": [
+                15.469194561463231,
+                2.5779445290765834,
+                14.253657317794719,
+                -4.315709742008872,
+                6.144465803040751,
+                -9.993826769425816,
+                3.1900425440041262,
+                -9.472882236425026,
+                4.405579787672639,
+                -2.5792279653395687,
+                0.4663487756238065,
+                -1.8846352546718474,
+                -1.967129950412028,
+                1.5907325373655667,
+                1.2180227992809014,
+                8.137090453117164,
+                5.330901988996665,
+                8.42730549546165,
+                10.254940754057705,
+                7.559064607127,
+                9.47382448439387,
+                0.9695951767960209,
+                1.8415643985492562,
+                2.315368553714731
+              ],
+              "uvs": [
+                0.2903225806451613,
+                0.18181818181818182,
+                0.5161290322580645,
+                0.18181818181818182,
+                0.7419354838709677,
+                0.3939393939393939,
+                0.7419354838709677,
+                0.48484848484848486,
+                0.5161290322580645,
+                0.48484848484848486,
+                0.5161290322580645,
+                0.6060606060606061,
+                0.41935483870967744,
+                0.696969696969697,
+                0.1935483870967742,
+                0.6363636363636364,
+                0.16129032258064516,
+                0.5151515151515151,
+                0.16129032258064516,
+                0.36363636363636365,
+                0.375,
+                0.3522727272727273,
+                0.375,
+                0.5871212121212122
+              ],
+              "triangles": [
+                2,
+                1,
+                4,
+                3,
+                2,
+                4,
+                1,
+                0,
+                10,
+                4,
+                1,
+                10,
+                0,
+                9,
+                10,
+                9,
+                8,
+                10,
+                5,
+                4,
+                11,
+                6,
+                5,
+                11,
+                7,
+                6,
+                11,
+                8,
+                7,
+                11,
+                4,
+                10,
+                11,
+                10,
+                8,
+                11
+              ],
+              "hull": 10,
+              "color": "#ffffff",
+              "weights": [
+                [
+                  {
+                    "bone": "bone_vic2k0m",
+                    "x": 4.927885287001864,
+                    "y": 4.600501002902783,
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_vic2k0m",
+                    "x": 6.209539841386746,
+                    "y": -2.2811675159394635,
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_1e5kt12",
+                    "x": 5.115445859815425,
+                    "y": -1.1370510899772306,
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_1e5kt12",
+                    "x": 6.641668647104229,
+                    "y": -3.7198100805840646,
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_xxc2j10",
+                    "x": 4.248612784701232,
+                    "y": -1.2073581591496438,
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_rjpa50l",
+                    "x": 0.4663487756238087,
+                    "y": -1.8846352546718474,
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_rjpa50l",
+                    "x": -1.967129950412028,
+                    "y": 1.5907325373655663,
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_copn30z",
+                    "x": 5.455657886760719,
+                    "y": -6.4911032335874745,
+                    "weight": 0.5
+                  },
+                  {
+                    "bone": "bone_xxc2j10",
+                    "x": -6.308233975044239,
+                    "y": 2.474079941817388,
+                    "weight": 0.5
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_copn30z",
+                    "x": 1.782393405644271,
+                    "y": -4.6183704571967334,
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_copn30z",
+                    "x": -1.9882904614366517,
+                    "y": -1.3347835199380773,
+                    "weight": 0.5
+                  },
+                  {
+                    "bone": "bone_rjpa50l",
+                    "x": 10.254940754057712,
+                    "y": 7.5590646071270005,
+                    "weight": 0.5
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_rjpa50l",
+                    "x": 9.473824484393871,
+                    "y": 0.969595176796021,
+                    "weight": 0.5
+                  },
+                  {
+                    "bone": "bone_vic2k0m",
+                    "x": -0.121406457744893,
+                    "y": 0.989974327134802,
+                    "weight": 0.5
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_copn30z",
+                    "x": 7.924220934375432,
+                    "y": -1.1819181285123737,
+                    "weight": 0.5
+                  },
+                  {
+                    "bone": "bone_xxc2j10",
+                    "x": -1.2211945133671875,
+                    "y": -0.42476112235646646,
+                    "weight": 0.5
+                  }
+                ]
+              ]
+            }
+          },
+          "slot_qc5tt0h": {
+            "LowerBodyE": {
+              "type": "mesh",
+              "name": "LowerBodyE",
+              "image": "img_37pq30g",
+              "vertices": [
+                14,
+                7,
+                14,
+                -4,
+                9,
+                -8,
+                1,
+                -7,
+                1,
+                -11,
+                -4,
+                -12,
+                -5,
+                -2,
+                6,
+                -2,
+                7,
+                0,
+                -3,
+                1,
+                -6,
+                6,
+                -13,
+                4,
+                -13,
+                9,
+                -9,
+                12,
+                -4,
+                12,
+                1,
+                6,
+                -6.078,
+                9.502,
+                -0.106,
+                3.484,
+                9.022,
+                4.037,
+                11.143,
+                -1.496,
+                6.809,
+                -5.368,
+                -1.673,
+                -4.815
+              ],
+              "uvs": [
+                0.26667,
+                0.08824,
+                0.63333,
+                0.08824,
+                0.76667,
+                0.23529,
+                0.73333,
+                0.47059,
+                0.86667,
+                0.47059,
+                0.9,
+                0.61765,
+                0.56667,
+                0.64706,
+                0.56667,
+                0.32353,
+                0.5,
+                0.29412,
+                0.46667,
+                0.58824,
+                0.3,
+                0.67647,
+                0.36667,
+                0.88235,
+                0.2,
+                0.88235,
+                0.1,
+                0.76471,
+                0.1,
+                0.61765,
+                0.3,
+                0.47059,
+                0.18325,
+                0.67875,
+                0.38388,
+                0.50312,
+                0.36544,
+                0.23464,
+                0.54985,
+                0.17226,
+                0.67894,
+                0.29972,
+                0.6605,
+                0.54922
+              ],
+              "triangles": [
+                4,
+                3,
+                5,
+                11,
+                10,
+                12,
+                12,
+                10,
+                16,
+                13,
+                12,
+                16,
+                14,
+                13,
+                16,
+                10,
+                15,
+                16,
+                15,
+                14,
+                16,
+                7,
+                8,
+                17,
+                8,
+                15,
+                17,
+                10,
+                9,
+                17,
+                15,
+                10,
+                17,
+                0,
+                15,
+                18,
+                15,
+                8,
+                18,
+                2,
+                1,
+                19,
+                8,
+                7,
+                19,
+                1,
+                0,
+                19,
+                0,
+                18,
+                19,
+                18,
+                8,
+                19,
+                7,
+                3,
+                20,
+                2,
+                19,
+                20,
+                19,
+                7,
+                20,
+                5,
+                3,
+                21,
+                6,
+                5,
+                21,
+                3,
+                7,
+                21
+              ],
+              "hull": 16,
+              "color": "#ffffff",
+              "weights": [
+                [
+                  {
+                    "bone": "bone_cjswa0k",
+                    "x": 14.000000000000002,
+                    "y": 7.000000000000002,
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_cjswa0k",
+                    "x": 13.999999999999998,
+                    "y": -4,
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_yjy4604",
+                    "x": 5.951731342708481,
+                    "y": 3.390530050629474,
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_rgxy205",
+                    "x": 5.796932157876924,
+                    "y": 2.054743641173273,
+                    "weight": 0.5
+                  },
+                  {
+                    "bone": "bone_mypjz06",
+                    "x": 1.8364723579312505,
+                    "y": 2.591088690788576,
+                    "weight": 0.5
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_mypjz06",
+                    "x": 5.812316179751974,
+                    "y": 3.030025935152757,
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_mypjz06",
+                    "x": 7.354948690662377,
+                    "y": -1.8300445310320974,
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_mypjz06",
+                    "x": -2.47492655279837,
+                    "y": -3.9213485973977305,
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_cjswa0k",
+                    "x": 6.000000000000001,
+                    "y": -2,
+                    "weight": 0.7
+                  },
+                  {
+                    "bone": "bone_yjy4604",
+                    "x": 4.231929911225885,
+                    "y": -3.0934720342152247,
+                    "weight": 0.3
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_cjswa0k",
+                    "x": 7,
+                    "y": -1.3000432280030806e-18,
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_934u51a",
+                    "x": 0.3631423907789233,
+                    "y": 3.8287797521869935,
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_934u51a",
+                    "x": 6.041974500276608,
+                    "y": 2.505576868220177,
+                    "weight": 0.5
+                  },
+                  {
+                    "bone": "bone_deh7t1b",
+                    "x": 1.8388495699929512,
+                    "y": 3.0641445215161465,
+                    "weight": 0.5
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_deh7t1b",
+                    "x": 8.884371523821411,
+                    "y": 1.2309450238833328,
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_deh7t1b",
+                    "x": 6.344424317115124,
+                    "y": -3.075871455506631,
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_deh7t1b",
+                    "x": 1.375002809579386,
+                    "y": -3.62800357777558,
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_934u51a",
+                    "x": 8.96086537900818,
+                    "y": -3.105133963578022,
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_934u51a",
+                    "x": 1.1723399344445493,
+                    "y": -2.523007345577346,
+                    "weight": 0.5024083851001838
+                  },
+                  {
+                    "bone": "bone_h12uc19",
+                    "x": 7.934986384358838,
+                    "y": -2.5400179290784277,
+                    "weight": 0.4975916148998163
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_deh7t1b",
+                    "x": 0.12705688349435196,
+                    "y": 0.008027082926798101,
+                    "weight": 0.5
+                  },
+                  {
+                    "bone": "bone_934u51a",
+                    "x": 8.611964987827154,
+                    "y": 0.125401056667652,
+                    "weight": 0.5
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_934u51a",
+                    "x": 0.1343253555725039,
+                    "y": 0.021794755578869562,
+                    "weight": 0.5
+                  },
+                  {
+                    "bone": "bone_h12uc19",
+                    "x": 9.17457407317969,
+                    "y": -0.08707798653524002,
+                    "weight": 0.5
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_h12uc19",
+                    "x": 0.030046761056386373,
+                    "y": -0.14882940620058838,
+                    "weight": 0.5
+                  },
+                  {
+                    "bone": "bone_cjswa0k",
+                    "x": 9.021999999999988,
+                    "y": 4.036999999999995,
+                    "weight": 0.5
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_yjy4604",
+                    "x": 0.04186300613962857,
+                    "y": -0.06893829644655192,
+                    "weight": 0.5
+                  },
+                  {
+                    "bone": "bone_cjswa0k",
+                    "x": 11.143000000000004,
+                    "y": -1.496,
+                    "weight": 0.5
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_rgxy205",
+                    "x": 0.10326215436225539,
+                    "y": 0.057238474452239174,
+                    "weight": 0.5
+                  },
+                  {
+                    "bone": "bone_yjy4604",
+                    "x": 5.853456941160181,
+                    "y": -0.032662485877976266,
+                    "weight": 0.5
+                  }
+                ],
+                [
+                  {
+                    "bone": "bone_rgxy205",
+                    "x": 8.603259438415684,
+                    "y": 0.04385299409573573,
+                    "weight": 0.5045655465140334
+                  },
+                  {
+                    "bone": "bone_mypjz06",
+                    "x": -0.04201251619194579,
+                    "y": -0.30553841287705497,
+                    "weight": 0.49543445348596654
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      }
+    ],
+    "ik": [
+      {
+        "id": "ik_pjnu315",
+        "name": "ForeArmR-ik2",
+        "bones": [
+          "bone_copn30z",
+          "bone_xxc2j10"
+        ],
+        "target": "bone_kw1910y",
+        "mix": 1,
+        "bendPositive": true,
+        "softness": 0,
+        "stretch": false,
+        "compress": false
+      },
+      {
+        "id": "ik_boq4316",
+        "name": "ForeArmL-ik",
+        "bones": [
+          "bone_hfp6z11",
+          "bone_1e5kt12"
+        ],
+        "target": "bone_va4xn0w",
+        "mix": 1,
+        "bendPositive": true,
+        "softness": 0,
+        "stretch": false,
+        "compress": false
+      }
+    ],
+    "transform": [],
+    "path": [],
+    "physics": []
+  },
+  "events": [],
+  "animations": [
+    {
+      "id": "anim_boxyx17",
+      "name": "Shoot_E",
+      "duration": 0.2,
+      "timelines": [
+        {
+          "target": "bone",
+          "id": "bone_3dpgs0s",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": -86.8,
+              "curve": "linear"
+            },
+            {
+              "time": 0.033,
+              "value": -80,
+              "curve": "linear"
+            },
+            {
+              "time": 0.067,
+              "value": -77,
+              "curve": "linear"
+            },
+            {
+              "time": 0.1,
+              "value": -82,
+              "curve": "linear"
+            },
+            {
+              "time": 0.133,
+              "value": -85,
+              "curve": "linear"
+            },
+            {
+              "time": 0.167,
+              "value": -87,
+              "curve": "linear"
+            },
+            {
+              "time": 0.2,
+              "value": -86.8,
+              "curve": "linear"
+            }
+          ]
+        },
+        {
+          "target": "bone",
+          "id": "bone_3dpgs0s",
+          "property": "y",
+          "keys": [
+            {
+              "time": 0,
+              "value": -4.05,
+              "curve": "linear"
+            },
+            {
+              "time": 0.033,
+              "value": -2.05,
+              "curve": "linear"
+            },
+            {
+              "time": 0.067,
+              "value": -2.55,
+              "curve": "linear"
+            },
+            {
+              "time": 0.1,
+              "value": -3.05,
+              "curve": "linear"
+            },
+            {
+              "time": 0.133,
+              "value": -3.55,
+              "curve": "linear"
+            },
+            {
+              "time": 0.167,
+              "value": -4.05,
+              "curve": "linear"
+            },
+            {
+              "time": 0.2,
+              "value": -4.05,
+              "curve": "linear"
+            }
+          ]
+        },
+        {
+          "target": "bone",
+          "id": "bone_rjpa50l",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": 90,
+              "curve": "linear"
+            },
+            {
+              "time": 0.033,
+              "value": 93,
+              "curve": "linear"
+            },
+            {
+              "time": 0.067,
+              "value": 95,
+              "curve": "linear"
+            },
+            {
+              "time": 0.1,
+              "value": 93,
+              "curve": "linear"
+            },
+            {
+              "time": 0.133,
+              "value": 91,
+              "curve": "linear"
+            },
+            {
+              "time": 0.167,
+              "value": 90,
+              "curve": "linear"
+            },
+            {
+              "time": 0.2,
+              "value": 90,
+              "curve": "linear"
+            }
+          ]
+        },
+        {
+          "target": "bone",
+          "id": "bone_vic2k0m",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": -20.55,
+              "curve": "linear"
+            },
+            {
+              "time": 0.033,
+              "value": -20.55,
+              "curve": "linear"
+            },
+            {
+              "time": 0.067,
+              "value": -16,
+              "curve": "linear"
+            },
+            {
+              "time": 0.1,
+              "value": -10,
+              "curve": "linear"
+            },
+            {
+              "time": 0.133,
+              "value": -15,
+              "curve": "linear"
+            },
+            {
+              "time": 0.167,
+              "value": -19,
+              "curve": "linear"
+            },
+            {
+              "time": 0.2,
+              "value": -20.55,
+              "curve": "linear"
+            }
+          ]
+        }
+      ],
+      "events": []
+    },
+    {
+      "id": "anim_g6z9b18",
+      "name": "AimingIdleE",
+      "duration": 1.6,
+      "timelines": [
+        {
+          "target": "bone",
+          "id": "bone_3dpgs0s",
+          "property": "x",
+          "keys": [
+            {
+              "time": 0,
+              "value": 7.74,
+              "curve": "linear"
+            },
+            {
+              "time": 0.4,
+              "value": 8,
+              "curve": "linear"
+            },
+            {
+              "time": 0.8,
+              "value": 8.5,
+              "curve": "linear"
+            },
+            {
+              "time": 1.2,
+              "value": 8,
+              "curve": "linear"
+            },
+            {
+              "time": 1.6,
+              "value": 7.74,
+              "curve": "linear"
+            }
+          ]
+        },
+        {
+          "target": "bone",
+          "id": "bone_3dpgs0s",
+          "property": "y",
+          "keys": [
+            {
+              "time": 0,
+              "value": -4.05,
+              "curve": "linear"
+            },
+            {
+              "time": 0.4,
+              "value": -3.55,
+              "curve": "linear"
+            },
+            {
+              "time": 0.8,
+              "value": -3.05,
+              "curve": "linear"
+            },
+            {
+              "time": 1.2,
+              "value": -3.55,
+              "curve": "linear"
+            },
+            {
+              "time": 1.6,
+              "value": -4.05,
+              "curve": "linear"
+            }
+          ]
+        },
+        {
+          "target": "bone",
+          "id": "bone_3dpgs0s",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": -86.8,
+              "curve": "linear"
+            },
+            {
+              "time": 0.4,
+              "value": -85,
+              "curve": "linear"
+            },
+            {
+              "time": 0.8,
+              "value": -83,
+              "curve": "linear"
+            },
+            {
+              "time": 1.2,
+              "value": -85,
+              "curve": "linear"
+            },
+            {
+              "time": 1.6,
+              "value": -86.8,
+              "curve": "linear"
+            }
+          ]
+        },
+        {
+          "target": "bone",
+          "id": "bone_rjpa50l",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": 90,
+              "curve": "linear"
+            },
+            {
+              "time": 0.4,
+              "value": 90.5,
+              "curve": "linear"
+            },
+            {
+              "time": 0.8,
+              "value": 91.5,
+              "curve": "linear"
+            },
+            {
+              "time": 1.2,
+              "value": 90.5,
+              "curve": "linear"
+            },
+            {
+              "time": 1.6,
+              "value": 90,
+              "curve": "linear"
+            }
+          ]
+        },
+        {
+          "target": "bone",
+          "id": "bone_vic2k0m",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": -20.55,
+              "curve": "linear"
+            },
+            {
+              "time": 0.4,
+              "value": -19,
+              "curve": "linear"
+            },
+            {
+              "time": 0.8,
+              "value": -17.5,
+              "curve": "linear"
+            },
+            {
+              "time": 1.2,
+              "value": -19,
+              "curve": "linear"
+            },
+            {
+              "time": 1.6,
+              "value": -20.55,
+              "curve": "linear"
+            }
+          ]
+        }
+      ],
+      "events": []
+    },
+    {
+      "id": "anim_ty0de07",
+      "name": "AimingRun",
+      "duration": 1,
+      "timelines": [
+        {
+          "target": "bone",
+          "id": "bone_h12uc19",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": -176.92,
+              "curve": "linear"
+            },
+            {
+              "time": 0.1,
+              "value": -182,
+              "curve": "linear"
+            },
+            {
+              "time": 0.2,
+              "value": -160,
+              "curve": "linear"
+            },
+            {
+              "time": 0.3,
+              "value": -140,
+              "curve": "linear"
+            },
+            {
+              "time": 0.4,
+              "value": -130,
+              "curve": "linear"
+            },
+            {
+              "time": 0.5,
+              "value": -138,
+              "curve": "linear"
+            },
+            {
+              "time": 0.6,
+              "value": -148,
+              "curve": "linear"
+            },
+            {
+              "time": 0.7,
+              "value": -158,
+              "curve": "linear"
+            },
+            {
+              "time": 0.8,
+              "value": -170,
+              "curve": "linear"
+            },
+            {
+              "time": 0.9,
+              "value": -180,
+              "curve": "linear"
+            },
+            {
+              "time": 1,
+              "value": -176.92,
+              "curve": "linear"
+            }
+          ]
+        },
+        {
+          "target": "bone",
+          "id": "bone_934u51a",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": -49,
+              "curve": "linear"
+            },
+            {
+              "time": 0.1,
+              "value": -58,
+              "curve": "linear"
+            },
+            {
+              "time": 0.2,
+              "value": -65,
+              "curve": "linear"
+            },
+            {
+              "time": 0.3,
+              "value": -50,
+              "curve": "linear"
+            },
+            {
+              "time": 0.4,
+              "value": -32,
+              "curve": "linear"
+            },
+            {
+              "time": 0.5,
+              "value": -20,
+              "curve": "linear"
+            },
+            {
+              "time": 0.6,
+              "value": -30,
+              "curve": "linear"
+            },
+            {
+              "time": 0.7,
+              "value": -28,
+              "curve": "linear"
+            },
+            {
+              "time": 0.8,
+              "value": -25,
+              "curve": "linear"
+            },
+            {
+              "time": 0.9,
+              "value": -35,
+              "curve": "linear"
+            },
+            {
+              "time": 1,
+              "value": -49,
+              "curve": "linear"
+            }
+          ]
+        },
+        {
+          "target": "bone",
+          "id": "bone_deh7t1b",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": 76.45,
+              "curve": "linear"
+            },
+            {
+              "time": 0.1,
+              "value": 92,
+              "curve": "linear"
+            },
+            {
+              "time": 0.2,
+              "value": 78,
+              "curve": "linear"
+            },
+            {
+              "time": 0.3,
+              "value": 53,
+              "curve": "linear"
+            },
+            {
+              "time": 0.4,
+              "value": 35,
+              "curve": "linear"
+            },
+            {
+              "time": 0.5,
+              "value": 8,
+              "curve": "linear"
+            },
+            {
+              "time": 0.6,
+              "value": 28,
+              "curve": "linear"
+            },
+            {
+              "time": 0.7,
+              "value": 36,
+              "curve": "linear"
+            },
+            {
+              "time": 0.8,
+              "value": 45,
+              "curve": "linear"
+            },
+            {
+              "time": 0.9,
+              "value": 65,
+              "curve": "linear"
+            },
+            {
+              "time": 1,
+              "value": 76.45,
+              "curve": "linear"
+            }
+          ]
+        },
+        {
+          "target": "bone",
+          "id": "bone_yjy4604",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": -138.58,
+              "curve": "linear"
+            },
+            {
+              "time": 0.1,
+              "value": -148,
+              "curve": "linear"
+            },
+            {
+              "time": 0.2,
+              "value": -160,
+              "curve": "linear"
+            },
+            {
+              "time": 0.3,
+              "value": -172,
+              "curve": "linear"
+            },
+            {
+              "time": 0.4,
+              "value": -180,
+              "curve": "linear"
+            },
+            {
+              "time": 0.5,
+              "value": -176,
+              "curve": "linear"
+            },
+            {
+              "time": 0.6,
+              "value": -182,
+              "curve": "linear"
+            },
+            {
+              "time": 0.7,
+              "value": -160,
+              "curve": "linear"
+            },
+            {
+              "time": 0.8,
+              "value": -140,
+              "curve": "linear"
+            },
+            {
+              "time": 0.9,
+              "value": -130,
+              "curve": "linear"
+            },
+            {
+              "time": 1,
+              "value": -138.58,
+              "curve": "linear"
+            }
+          ]
+        },
+        {
+          "target": "bone",
+          "id": "bone_rgxy205",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": -45.06,
+              "curve": "linear"
+            },
+            {
+              "time": 0.1,
+              "value": -50,
+              "curve": "linear"
+            },
+            {
+              "time": 0.2,
+              "value": -40,
+              "curve": "linear"
+            },
+            {
+              "time": 0.3,
+              "value": -30,
+              "curve": "linear"
+            },
+            {
+              "time": 0.4,
+              "value": -35,
+              "curve": "linear"
+            },
+            {
+              "time": 0.5,
+              "value": -49,
+              "curve": "linear"
+            },
+            {
+              "time": 0.6,
+              "value": -58,
+              "curve": "linear"
+            },
+            {
+              "time": 0.7,
+              "value": -65,
+              "curve": "linear"
+            },
+            {
+              "time": 0.8,
+              "value": -50,
+              "curve": "linear"
+            },
+            {
+              "time": 0.9,
+              "value": -38,
+              "curve": "linear"
+            },
+            {
+              "time": 1,
+              "value": -45.06,
+              "curve": "linear"
+            }
+          ]
+        },
+        {
+          "target": "bone",
+          "id": "bone_mypjz06",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": 87.34,
+              "curve": "linear"
+            },
+            {
+              "time": 0.1,
+              "value": 92,
+              "curve": "linear"
+            },
+            {
+              "time": 0.2,
+              "value": 90,
+              "curve": "linear"
+            },
+            {
+              "time": 0.3,
+              "value": 88,
+              "curve": "linear"
+            },
+            {
+              "time": 0.4,
+              "value": 101,
+              "curve": "linear"
+            },
+            {
+              "time": 0.5,
+              "value": 110,
+              "curve": "linear"
+            },
+            {
+              "time": 0.6,
+              "value": 115,
+              "curve": "linear"
+            },
+            {
+              "time": 0.7,
+              "value": 100,
+              "curve": "linear"
+            },
+            {
+              "time": 0.8,
+              "value": 87,
+              "curve": "linear"
+            },
+            {
+              "time": 0.9,
+              "value": 75,
+              "curve": "linear"
+            },
+            {
+              "time": 1,
+              "value": 87.34,
+              "curve": "linear"
+            }
+          ]
+        },
+        {
+          "target": "bone",
+          "id": "bone_rjpa50l",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": 90,
+              "curve": "linear"
+            },
+            {
+              "time": 0.1,
+              "value": 92,
+              "curve": "linear"
+            },
+            {
+              "time": 0.2,
+              "value": 91,
+              "curve": "linear"
+            },
+            {
+              "time": 0.3,
+              "value": 89,
+              "curve": "linear"
+            },
+            {
+              "time": 0.4,
+              "value": 89.5,
+              "curve": "linear"
+            },
+            {
+              "time": 0.5,
+              "value": 92,
+              "curve": "linear"
+            },
+            {
+              "time": 0.6,
+              "value": 91,
+              "curve": "linear"
+            },
+            {
+              "time": 0.7,
+              "value": 89,
+              "curve": "linear"
+            },
+            {
+              "time": 0.8,
+              "value": 89.5,
+              "curve": "linear"
+            },
+            {
+              "time": 0.9,
+              "value": 90,
+              "curve": "linear"
+            },
+            {
+              "time": 1,
+              "value": 90,
+              "curve": "linear"
+            }
+          ]
+        },
+        {
+          "target": "bone",
+          "id": "bone_rjpa50l",
+          "property": "y",
+          "keys": [
+            {
+              "time": 0,
+              "value": 9.97,
+              "curve": "linear"
+            },
+            {
+              "time": 0.1,
+              "value": 9.37,
+              "curve": "linear"
+            },
+            {
+              "time": 0.2,
+              "value": 9.77,
+              "curve": "linear"
+            },
+            {
+              "time": 0.3,
+              "value": 10.37,
+              "curve": "linear"
+            },
+            {
+              "time": 0.4,
+              "value": 10.17,
+              "curve": "linear"
+            },
+            {
+              "time": 0.5,
+              "value": 9.97,
+              "curve": "linear"
+            },
+            {
+              "time": 0.6,
+              "value": 9.37,
+              "curve": "linear"
+            },
+            {
+              "time": 0.7,
+              "value": 9.77,
+              "curve": "linear"
+            },
+            {
+              "time": 0.8,
+              "value": 10.37,
+              "curve": "linear"
+            },
+            {
+              "time": 0.9,
+              "value": 10.17,
+              "curve": "linear"
+            },
+            {
+              "time": 1,
+              "value": 9.97,
+              "curve": "linear"
+            }
+          ]
+        },
+        {
+          "target": "bone",
+          "id": "bone_vic2k0m",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": -20.55,
+              "curve": "linear"
+            },
+            {
+              "time": 0.1,
+              "value": -22.55,
+              "curve": "linear"
+            },
+            {
+              "time": 0.2,
+              "value": -21.55,
+              "curve": "linear"
+            },
+            {
+              "time": 0.3,
+              "value": -19.55,
+              "curve": "linear"
+            },
+            {
+              "time": 0.4,
+              "value": -20.05,
+              "curve": "linear"
+            },
+            {
+              "time": 0.5,
+              "value": -20.55,
+              "curve": "linear"
+            },
+            {
+              "time": 0.6,
+              "value": -22.55,
+              "curve": "linear"
+            },
+            {
+              "time": 0.7,
+              "value": -21.55,
+              "curve": "linear"
+            },
+            {
+              "time": 0.8,
+              "value": -19.55,
+              "curve": "linear"
+            },
+            {
+              "time": 0.9,
+              "value": -20.05,
+              "curve": "linear"
+            },
+            {
+              "time": 1,
+              "value": -20.55,
+              "curve": "linear"
+            }
+          ]
+        },
+        {
+          "target": "bone",
+          "id": "bone_3dpgs0s",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": -86.8,
+              "curve": "linear"
+            },
+            {
+              "time": 0.1,
+              "value": -88.3,
+              "curve": "linear"
+            },
+            {
+              "time": 0.2,
+              "value": -87.3,
+              "curve": "linear"
+            },
+            {
+              "time": 0.3,
+              "value": -85.3,
+              "curve": "linear"
+            },
+            {
+              "time": 0.4,
+              "value": -85.8,
+              "curve": "linear"
+            },
+            {
+              "time": 0.5,
+              "value": -86.8,
+              "curve": "linear"
+            },
+            {
+              "time": 0.6,
+              "value": -88.3,
+              "curve": "linear"
+            },
+            {
+              "time": 0.7,
+              "value": -87.3,
+              "curve": "linear"
+            },
+            {
+              "time": 0.8,
+              "value": -85.3,
+              "curve": "linear"
+            },
+            {
+              "time": 0.9,
+              "value": -85.8,
+              "curve": "linear"
+            },
+            {
+              "time": 1,
+              "value": -86.8,
+              "curve": "linear"
+            }
+          ]
+        },
+        {
+          "target": "bone",
+          "id": "bone_3dpgs0s",
+          "property": "x",
+          "keys": [
+            {
+              "time": 0,
+              "value": 7.74,
+              "curve": "linear"
+            },
+            {
+              "time": 0.1,
+              "value": 7.74,
+              "curve": "linear"
+            },
+            {
+              "time": 0.2,
+              "value": 7.74,
+              "curve": "linear"
+            },
+            {
+              "time": 0.3,
+              "value": 7.74,
+              "curve": "linear"
+            },
+            {
+              "time": 0.4,
+              "value": 7.74,
+              "curve": "linear"
+            },
+            {
+              "time": 0.5,
+              "value": 7.74,
+              "curve": "linear"
+            },
+            {
+              "time": 0.6,
+              "value": 7.74,
+              "curve": "linear"
+            },
+            {
+              "time": 0.7,
+              "value": 7.74,
+              "curve": "linear"
+            },
+            {
+              "time": 0.8,
+              "value": 7.74,
+              "curve": "linear"
+            },
+            {
+              "time": 0.9,
+              "value": 7.74,
+              "curve": "linear"
+            },
+            {
+              "time": 1,
+              "value": 7.74,
+              "curve": "linear"
+            }
+          ]
+        },
+        {
+          "target": "bone",
+          "id": "bone_3dpgs0s",
+          "property": "y",
+          "keys": [
+            {
+              "time": 0,
+              "value": -4.05,
+              "curve": "linear"
+            },
+            {
+              "time": 0.1,
+              "value": -3.75,
+              "curve": "linear"
+            },
+            {
+              "time": 0.2,
+              "value": -3.95,
+              "curve": "linear"
+            },
+            {
+              "time": 0.3,
+              "value": -4.25,
+              "curve": "linear"
+            },
+            {
+              "time": 0.4,
+              "value": -4.15,
+              "curve": "linear"
+            },
+            {
+              "time": 0.5,
+              "value": -4.05,
+              "curve": "linear"
+            },
+            {
+              "time": 0.6,
+              "value": -3.75,
+              "curve": "linear"
+            },
+            {
+              "time": 0.7,
+              "value": -3.95,
+              "curve": "linear"
+            },
+            {
+              "time": 0.8,
+              "value": -4.25,
+              "curve": "linear"
+            },
+            {
+              "time": 0.9,
+              "value": -4.15,
+              "curve": "linear"
+            },
+            {
+              "time": 1,
+              "value": -4.05,
+              "curve": "linear"
+            }
+          ]
+        },
+        {
+          "target": "bone",
+          "id": "bone_cjswa0k",
+          "property": "y",
+          "keys": [
+            {
+              "time": 0,
+              "value": 0,
+              "curve": "linear"
+            },
+            {
+              "time": 0.1,
+              "value": -0.6,
+              "curve": "linear"
+            },
+            {
+              "time": 0.2,
+              "value": -0.2,
+              "curve": "linear"
+            },
+            {
+              "time": 0.3,
+              "value": 0.4,
+              "curve": "linear"
+            },
+            {
+              "time": 0.4,
+              "value": 0.2,
+              "curve": "linear"
+            },
+            {
+              "time": 0.5,
+              "value": 0,
+              "curve": "linear"
+            },
+            {
+              "time": 0.6,
+              "value": -0.6,
+              "curve": "linear"
+            },
+            {
+              "time": 0.7,
+              "value": -0.2,
+              "curve": "linear"
+            },
+            {
+              "time": 0.8,
+              "value": 0.4,
+              "curve": "linear"
+            },
+            {
+              "time": 0.9,
+              "value": 0.2,
+              "curve": "linear"
+            },
+            {
+              "time": 1,
+              "value": 0,
+              "curve": "linear"
+            }
+          ]
+        }
+      ],
+      "events": []
+    }
+  ],
+  "stateMachines": [],
+  "scripts": [],
+  "images": [
+    {
+      "id": "img_mh8au0c",
+      "name": "WeaponE",
+      "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABwAAAAHCAYAAAAbHC3MAAAA1klEQVQokd2RMU5CURBFz6V6n0ZtKEzsTCwMK5ANENfgIujYAlS4BKCAjcgO7GQDSCEYeF8KL8XnfTXkh9B6mylm5p65Gfjv0qmBbrfjc039bVQTdrHa6w1KTu0cWDLgUG2DzWg4KUG2GY+nRR1Ny15SZcKrywsDhBAAkecRA1nIiHkEoB4ytnlEiMf7BpK4fmjT7z8rHSf9JAXQU+vOGJbrzYFvPuMOG16XX0eHfKxWAmg3b1Jc1ttdYYyZzd/LEL9BfxK2bhtFT/Dytjj51ypJqgQl7QEBiGICbibpjQAAAABJRU5ErkJggg==",
+      "width": 28,
+      "height": 7
+    },
+    {
+      "id": "img_muv9m0e",
+      "name": "UpperBodyE",
+      "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB8AAAAhCAYAAAAh3nDkAAABzklEQVRYhe2VsW4TQRCGvx9iF6SJT0K2hSh5AGpaKoogIaVLQRcpUk4IR+byBDaWTIRDQY9AwkWKPAU9JQ0SElqj3CZFJCgQQ+HcYoPvOCuB6r7udnbmn5ndnYOKior/gHINEmYWvofJfTMzlHkYdJ4eaXavzo2zfkVcyTNkASQxTNYNjMkXH4SnCa2bpIV+FxKfpdM/kpv4+cVpzew+vFNebVnx3uN7djge2/XW7UwRFzpgtJpRaPkyVQOsFBklce3GXZxzeH/CyekZYAjhnA835nA8NiQebGzk3qGF8YuMb1+/scnEUa/X+fj+XUgoqzCKGkhitX2Ls88fAOj2RqUTyN042t+3ZrMJZnjvQcKn6bloNNfi7TjWYC8OC2UTyL/tPyzc6iiKiBqNX7YFZ9vtjZSJJlubpQ4/N8Pnw2cG0G635sTSNAUJzNiO4z/8l3nruZU/2u1ImhZfq9Xw3uO9nwbPEc64pCGzOP7fKv598ORR+NTS9Bgw1q5+ZRX4dPqdm2srDPZ2DKDbO/g341USkvDe45wDoPbtOAR+0n8RhGcTWGbQlOrPINmxsNug2z8o9Cs77UoPhGRr05Dov3y10OciP5iKioqKikvlJ29/zz4lloPaAAAAAElFTkSuQmCC",
+      "width": 31,
+      "height": 33
+    },
+    {
+      "id": "img_ln88a0g",
+      "name": "UpperArmR",
+      "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAYAAAADCAYAAACwAX77AAAAOUlEQVQImWNkgILOitz/jIwMcMDIwMDA0FWZ+5+RgZGhrGMyXIpp4YSW/xISEgz/Gf7DVf///58BAKe3Dm7qfh57AAAAAElFTkSuQmCC",
+      "width": 6,
+      "height": 3
+    },
+    {
+      "id": "img_37pq30g",
+      "name": "LowerBodyE",
+      "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAiCAYAAABIiGl0AAACX0lEQVRYhe1WPW8TQRB97xw7OZ9LaHBcgUQBJpHoEL8AUQLCiAIKfhVNCiQ+lAIhISR+RZIy0CVpnCI2iu98ds5Dsbfr+1xfYoEQ8liWbz0fb97szN4CK/nfhVYllbp5467MpmOIiNHV1r2UrX9yQAApG5s4i0BFBALAqW8AANY2WhlQgiS8zS3J+l4JWIOq0KmM4sDUy9gWBrwKayvwnLX6moV6wGw6xkXoQ0RMAq3OtmhfG3Mr8DwB5LqBJMb9Q477h4wmAYo42phXKrVapHXnR3tUTFVGs9A3Pt7mlmhdGfNKpdYNlNxPrRcRhKc/CADRJEgBiYj5VgZOGkcTH4CAdTcGLPdZepx0IJKoNZqlSRlJlHV0vM9FI2WdY+08OjkgSdCM0LyU5lcEuhGqMC8ETmabCh4HPj/aM4xMgiz2L2NeCJwGs59E2c5Psk0ml5W17B9l2apY85MkW0qR9Pboji+THHAyWxGB1+6KBs0GTvqotWLb6mzLi4ddU/63798xm4R1j712Nz7+ADoOokmQSipZVtVgAED0YlClB970Xuaol+5xeo4DRKEPiGB0vJ/LXicHAI/udTD8NQRM6YGzwSBnnyu1Fq/dFZCIwhEAYnz60zqYj+/fNs+fvn5Z+F7MGZDE+rWbUmu4prSLQBeCFDRaLWvkXr8lTt3FbBqAXB60THJ77DRcyIViGvQVaJUbxdLAzx7cAesuao0mXj/tVb5RXFZyzbWz+5GvnjyXy7xpriKF43Q2HJjzV7P+K8Cfv39Tt4u46f8EeA5Yl3dn9wMF6mO/fa9kJf+Y/Abej0EIPluv8QAAAABJRU5ErkJggg==",
+      "width": 30,
+      "height": 34
+    }
+  ]
+}

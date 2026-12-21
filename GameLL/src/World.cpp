@@ -1,3 +1,4 @@
+#include "dev/Profiler.h"
 #include "World.h"
 #include <filesystem>
 #include <array>
@@ -87,6 +88,7 @@ bool World::HasMap(const std::string &i_name) {
 }
 
 bool World::LoadMap(const std::string &i_name) {
+    GAMELL_PROFILE_SCOPE("World::LoadMap");
     auto itr = m_maps.find(i_name);
     if (itr == m_maps.end()) { return false; }
     if (!itr->second) { return false; }
@@ -100,6 +102,7 @@ bool World::LoadMap(const std::string &i_name) {
 
 //to do the logic for switching between the maps
 bool World::SwitchTo(const std::string &i_name, const std::string &i_tileset, const std::string &i_texture) {
+    GAMELL_PROFILE_SCOPE("World::SwitchTo");
     if (m_maps.empty()) { return false; }
     if (m_maps.find(i_name) == m_maps.end()) { return false; }
     if (!HasMap(i_name)) { return false; }
@@ -123,6 +126,7 @@ bool World::AddTileset(const std::string &i_mapName, const std::string &i_tilese
 }
 
 bool World::AddConfiguredTilesets(const std::string &i_mapName, bool i_includeAll) {
+    GAMELL_PROFILE_SCOPE("World::AddConfiguredTilesets");
     if (!HasMap(i_mapName)) { return false; }
     bool allAddedOrPresent = true;
     for (const TilesetDefinition &definition: BuiltInTilesets) {
@@ -162,6 +166,7 @@ namespace {
 }
 
 bool World::AddUsedTilesets(const std::string &i_mapName) {
+    GAMELL_PROFILE_SCOPE("World::AddUsedTilesets");
     if (!HasMap(i_mapName)) { return false; }
     const std::set<std::string> used = TilesetsInMapFile(i_mapName);
     bool allAddedOrPresent = true;
@@ -177,6 +182,7 @@ bool World::AddUsedTilesets(const std::string &i_mapName) {
 }
 
 std::vector<std::string> World::TexturesUsedBy(const std::string &i_mapName) const {
+    GAMELL_PROFILE_SCOPE("World::TexturesUsedBy");
     const std::string root = Utils::GetWorkingDirectory();
     std::set<std::string> textures;
     const std::set<std::string> tilesets = TilesetsInMapFile(i_mapName);
@@ -233,6 +239,7 @@ TileSet *World::GetTileset(const std::string &i_mapName, const std::string &i_ti
 }
 
 void World::Purge() {
+    GAMELL_PROFILE_SCOPE("World::Purge");
     for (auto &itr: m_maps) {
         delete itr.second;
         itr.second = nullptr;
@@ -241,6 +248,7 @@ void World::Purge() {
 
 
 void World::Update(float i_dT) {
+    GAMELL_PROFILE_SCOPE("World::Update");
     if (m_context->m_stateManager->GetCurrentState()->GetState() == StateType::Game ||
         m_context->m_stateManager->GetCurrentState()->GetState() == StateType::Developement) {
         if (m_currentMap) { m_currentMap->Update(i_dT); }

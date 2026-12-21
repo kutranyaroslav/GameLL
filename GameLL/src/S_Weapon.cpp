@@ -2,6 +2,7 @@
 // Created by mariakutran on 29.11.2026.
 //
 
+#include "dev/Profiler.h"
 #include "S_Weapon.h"
 
 #include "C_Collidable.h"
@@ -21,6 +22,7 @@
 #include "Map.h"
 #include "Window.h"
 #include "SoundManager.h"
+#include "C_Skeleton.h"
 #include <cmath>
 
 S_Weapon::S_Weapon(SystemManager *i_systemManager) : S_Base(System::Weapon, i_systemManager),
@@ -65,6 +67,7 @@ void S_Weapon::Update(float i_dT) {
 }
 
 void S_Weapon::Notify(const Message &i_message) {
+    GAMELL_PROFILE_SCOPE("S_Weapon::Notify");
     EntityMessage m = (EntityMessage) i_message.m_type;
     // Equipping is not an attack: handle it before the attack-in-progress check below.
     // The item id travels in m_int; m_receiver is the entity that equips it.
@@ -249,149 +252,9 @@ void S_Weapon::ApplyHit(const EntityId &i_target, int i_damage, const sf::Vector
     }
 }
 
-bool S_Weapon::TryFire(const EntityId &i_entity) {
-    auto *entities = m_systemMgr->GetEntityManager();
-    C_Weapon *weapon = entities->GetComponent<C_Weapon>(i_entity, Component::Weapon);
-    Items::ItemId itemId = Items::INVALID_ITEM_ID;
-    const WeaponDef *def = SelectedWeapon(i_entity, weapon, &itemId);
-    if (!def) { return false; }
-    if (weapon->m_reloadLeft > 0.f || weapon->m_cooldown > 0.f) { return false; }
-    C_Position *position = entities->GetComponent<C_Position>(i_entity, Component::Position);
-    C_Movable *movable = entities->GetComponent<C_Movable>(i_entity, Component::Movable);
-    if (!position || !movable) { return false; }
+//to do i c_skeleton we can get the position of the bone now we have to follow the logic
+//of the function and replace the fake muzzle position with the real one
 
-    const int rounds = weapon->GetRounds(itemId, def->m_magazine);
-    if (rounds <= 0) {
-        if (!StartReload(i_entity)) {
-            PlaySound(def->m_dryFireSound, position->GetPosition(), position->getElevation());
-            weapon->m_cooldown = 0.25f;
-        }
-        return true;
-    }
-
-    // Aim at the centre of the reticle (S_Renderer keeps it on the mouse).
-    const sf::RectangleShape *aim = weapon->GetAim();
-    const sf::Vector2f aimPoint = aim->getTransform().transformPoint(aim->getSize() * 0.5f);
-    const sf::Vector2f body = position->GetPosition();
-    const sf::Vector2f toAim = aimPoint - body;
-    if (toAim.x == 0.f && toAim.y == 0.f) { return false; }
-    const float aimAngle = std::atan2(toAim.y, toAim.x);
-    const sf::Vector2f muzzle = body + weapon->MuzzleOffset(aimAngle);
-
-    // Everything that can stop a shot: solid tiles on any layer, like movement,
-    // and closed doors.
-    SharedContext *context = m_systemMgr->GetSharedContext();
-    Map *map = context && context->m_world ? context->m_world->GetCurrentMap() : nullptr;
-    const auto solidTile = [map](int x, int y, sf::FloatRect &o_bounds) {
-        return map && map->SolidTileBounds(x, y, o_bounds);
-    };
-    std::vector<sf::FloatRect> doors;
-    if (auto *collision = m_systemMgr->GetSystem<S_Collision>(System::Collision)) {
-        for (EntityId other: collision->GetEntities()) {
-            auto *type = entities->GetComponent<C_Type>(other, Component::Type);
-            if (!type || type->GetType() != EntityType::Door) { continue; }
-            auto *door = entities->GetComponent<C_Interactable>(other, Component::Interactable);
-            if (door && door->GetDoorOpened()) { continue; }
-            if (auto *collider = entities->GetComponent<C_Collidable>(other, Component::Collidable)) {
-                doors.push_back(collider->GetCollidable());
-            }
-        }
-    }
-    auto *npcs = m_systemMgr->GetSystem<S_NPC>(System::NPC);
-
-    const float spread = CurrentSpread(i_entity, *def) * 3.14159265f / 180.f;
-    int impactSounds = 0; // a shotgun's pellets share a few impact sounds, not seven
-    std::uniform_real_distribution<float> cone(-spread * 0.5f, spread * 0.5f);
-    for (int pellet = 0; pellet < def->m_pellets; ++pellet) {
-        const float angle = aimAngle + (spread > 0.f ? cone(m_rng) : 0.f);
-        const sf::Vector2f direction(std::cos(angle), std::sin(angle));
-        // Traced from the body, not the muzzle, so a gun poking through a wall
-        // the shooter is pressed against cannot shoot through it.
-        const sf::Vector2f end = body + direction * def->m_range;
-        Ballistics::Hit stop = Ballistics::TraceTiles(body, end, static_cast<float>(Sheet::Tile_Size), solidTile);
-        bool stoppedByDoor = false;
-        for (const sf::FloatRect &door: doors) {
-            const Ballistics::Hit hit = Ballistics::SegmentVersusRect(body, end, door);
-            if (hit.m_hit && (!stop.m_hit || hit.m_fraction < stop.m_fraction)) {
-                stop = hit;
-                stoppedByDoor = true;
-            }
-        }
-        EntityId victim = InvalidEntityId;
-        Ballistics::Hit victimHit;
-        if (npcs) {
-            for (EntityId candidate: npcs->GetNpcs()) {
-                if (candidate == i_entity) { continue; }
-                auto *where = entities->GetComponent<C_Position>(candidate, Component::Position);
-                auto *state = entities->GetComponent<C_State>(candidate, Component::State);
-                auto *collider = entities->GetComponent<C_Collidable>(candidate, Component::Collidable);
-                if (!where || !collider) { continue; }
-                if (state && state->GetState() == EntityState::Dying) { continue; }
-                if (where->getElevation() != position->getElevation()) { continue; }
-                const Ballistics::Hit hit = Ballistics::SegmentVersusRect(body, end, collider->GetCollidable());
-                if (!hit.m_hit || (stop.m_hit && hit.m_fraction >= stop.m_fraction)) { continue; }
-                if (victim == InvalidEntityId || hit.m_fraction < victimHit.m_fraction) {
-                    victim = candidate;
-                    victimHit = hit;
-                }
-            }
-        }
-        sf::Vector2f impact = end;
-        if (victim != InvalidEntityId) {
-            impact = victimHit.m_point;
-            const float distance = def->m_range * victimHit.m_fraction;
-            ApplyHit(victim, def->DamageAt(distance), body);
-            m_effects.AddImpact(impact, -direction, CombatEffects::Impact::Flesh);
-            if (impactSounds++ < 3) { PlaySound("ImpactFlesh", impact, position->getElevation()); }
-        } else if (stop.m_hit) {
-            impact = stop.m_point;
-            m_effects.AddImpact(impact, stop.m_normal, CombatEffects::Impact::Wall);
-            if (impactSounds++ < 3) {
-                // The surface decides the sound: the tile just behind the hit point.
-                std::string sound = stoppedByDoor ? "ImpactMetal" : "ImpactStone";
-                if (!stoppedByDoor && map) {
-                    const sf::Vector2f inside = impact - stop.m_normal * 0.5f;
-                    const int tx = static_cast<int>(std::floor(inside.x / Sheet::Tile_Size));
-                    const int ty = static_cast<int>(std::floor(inside.y / Sheet::Tile_Size));
-                    for (unsigned int layer = 0; tx >= 0 && ty >= 0 && layer < Sheet::Num_Layers; ++layer) {
-                        Tile *tile = map->GetTile(tx, ty, layer);
-                        if (!tile || !tile->m_properties || !tile->m_properties->m_solid) { continue; }
-                        for (const auto material: tile->m_properties->m_materialTags) {
-                            if (material == Materials::MaterialType::Wood) { sound = "ImpactWood"; }
-                            else if (material == Materials::MaterialType::Metall) { sound = "ImpactMetal"; }
-                        }
-                        break;
-                    }
-                }
-                PlaySound(sound, impact, position->getElevation());
-            }
-        }
-        m_effects.AddShot(muzzle, impact, def->m_tracer, pellet == 0 ? def->m_flash : 0.f);
-    }
-
-    weapon->SetRounds(itemId, rounds - 1);
-    weapon->m_cooldown = def->m_interval;
-    PlaySound(def->m_fireSound, muzzle, position->getElevation());
-    auto *type = entities->GetComponent<C_Type>(i_entity, Component::Type);
-    if (type && type->GetType() == EntityType::Player && context && context->m_wind) {
-        context->m_wind->GetFeedback().AddTrauma(def->m_recoil);
-    }
-
-    // Face the aim and play the firing animation, hit or miss.
-    Message facing((MessageType) EntityMessage::Direction_Changed);
-    facing.m_receiver = i_entity;
-    facing.m_int = static_cast<int>(weapon->GetAttackDir(body, aimPoint, movable->GetDirection()));
-    m_systemMgr->GetMessageHandler()->Dispatch(facing);
-    Message fire((MessageType) EntityMessage::Switch_State);
-    fire.m_receiver = i_entity;
-    fire.m_int = static_cast<int>(EntityState::Attack_Gun);
-    fire.m_oldState = -1;
-    m_systemMgr->GetMessageHandler()->Dispatch(fire);
-
-    // Modern convenience: an empty magazine reloads on its own when there is ammunition.
-    if (rounds - 1 <= 0) { StartReload(i_entity); }
-    return true;
-}
 
 void S_Weapon::SetTriggerHeld(const EntityId &i_entity, bool i_held) {
     if (auto *weapon = m_systemMgr->GetEntityManager()->GetComponent<C_Weapon>(i_entity, Component::Weapon)) {
@@ -399,7 +262,527 @@ void S_Weapon::SetTriggerHeld(const EntityId &i_entity, bool i_held) {
     }
 }
 
+bool S_Weapon::TryFire(const EntityId &i_entity) {
+    GAMELL_PROFILE_SCOPE("S_Weapon::TryFire");
+
+    auto *entities = m_systemMgr->GetEntityManager();
+
+    C_Weapon *weapon = entities->GetComponent<C_Weapon>(
+        i_entity, Component::Weapon
+    );
+
+    if (!weapon) {
+        return false;
+    }
+
+    Items::ItemId itemId = Items::INVALID_ITEM_ID;
+
+    const WeaponDef *def = SelectedWeapon(
+        i_entity, weapon, &itemId
+    );
+
+    if (!def) {
+        return false;
+    }
+
+    if (weapon->m_reloadLeft > 0.f ||
+        weapon->m_cooldown > 0.f) {
+        return false;
+    }
+
+    C_Position *position = entities->GetComponent<C_Position>(
+        i_entity, Component::Position
+    );
+
+    C_Movable *movable = entities->GetComponent<C_Movable>(
+        i_entity, Component::Movable
+    );
+
+    if (!position || !movable) {
+        return false;
+    }
+
+    const int rounds = weapon->GetRounds(
+        itemId, def->m_magazine
+    );
+
+    if (rounds <= 0) {
+        if (!StartReload(i_entity)) {
+            PlaySound(
+                def->m_dryFireSound,
+                position->GetPosition(),
+                position->getElevation()
+            );
+
+            weapon->m_cooldown = 0.25f;
+        }
+
+        return true;
+    }
+
+    // -----------------------------------------
+    // Aim and skeletal muzzle
+    // -----------------------------------------
+
+    const sf::RectangleShape *aim = weapon->GetAim();
+
+    if (!aim) {
+        return false;
+    }
+
+    const sf::Vector2f aimPoint =
+            aim->getTransform().transformPoint(
+                aim->getSize() * 0.5f
+            );
+
+    const sf::Vector2f body = position->GetPosition();
+
+    sf::Vector2f muzzle = body;
+
+    C_Skeleton *skeleton = entities->GetComponent<C_Skeleton>(
+        i_entity, Component::Skeleton
+    );
+
+    if (skeleton && skeleton->IsActive()) {
+        if (!skeleton->GetBoneWorldPosition(
+            "Muzzle", body, muzzle)) {
+            muzzle = body;
+        }
+    }
+
+    const sf::Vector2f toAim = aimPoint - muzzle;
+
+    if (toAim.x == 0.f && toAim.y == 0.f) {
+        return false;
+    }
+
+    const float aimAngle = std::atan2(
+        toAim.y, toAim.x
+    );
+
+    // -----------------------------------------
+    // World collision
+    // -----------------------------------------
+
+    SharedContext *context =
+            m_systemMgr->GetSharedContext();
+
+    Map *map = context && context->m_world
+                   ? context->m_world->GetCurrentMap()
+                   : nullptr;
+
+    const auto solidTile = [map](
+        int x,
+        int y,
+        sf::FloatRect &o_bounds
+    ) {
+        return map && map->SolidTileBounds(
+                   x, y, o_bounds
+               );
+    };
+
+    std::vector<sf::FloatRect> doors;
+
+    if (auto *collision =
+            m_systemMgr->GetSystem<S_Collision>(
+                System::Collision)) {
+        for (EntityId other: collision->GetEntities()) {
+            auto *type = entities->GetComponent<C_Type>(
+                other, Component::Type
+            );
+
+            if (!type ||
+                type->GetType() != EntityType::Door) {
+                continue;
+            }
+
+            auto *door =
+                    entities->GetComponent<C_Interactable>(
+                        other, Component::Interactable
+                    );
+
+            if (door && door->GetDoorOpened()) {
+                continue;
+            }
+
+            if (auto *collider =
+                    entities->GetComponent<C_Collidable>(
+                        other, Component::Collidable)) {
+                doors.push_back(
+                    collider->GetCollidable()
+                );
+            }
+        }
+    }
+
+    auto *npcs = m_systemMgr->GetSystem<S_NPC>(
+        System::NPC
+    );
+
+    // -----------------------------------------
+    // Check muzzle obstruction
+    // -----------------------------------------
+
+    Ballistics::Hit muzzleBlock{};
+    bool muzzleBlockedByDoor = false;
+
+    if (muzzle != body) {
+        muzzleBlock = Ballistics::TraceTiles(
+            body,
+            muzzle,
+            static_cast<float>(Sheet::Tile_Size),
+            solidTile
+        );
+
+        for (const sf::FloatRect &door: doors) {
+            const Ballistics::Hit hit =
+                    Ballistics::SegmentVersusRect(
+                        body, muzzle, door
+                    );
+
+            if (hit.m_hit &&
+                (!muzzleBlock.m_hit ||
+                 hit.m_fraction < muzzleBlock.m_fraction)) {
+                muzzleBlock = hit;
+                muzzleBlockedByDoor = true;
+            }
+        }
+    }
+
+    // -----------------------------------------
+    // Spread and pellets
+    // -----------------------------------------
+
+    const float spread =
+            CurrentSpread(i_entity, *def)
+            * 3.14159265f / 180.f;
+
+    int impactSounds = 0;
+
+    std::uniform_real_distribution<float> cone(
+        -spread * 0.5f,
+        spread * 0.5f
+    );
+
+    for (int pellet = 0;
+         pellet < def->m_pellets;
+         ++pellet) {
+        const float angle =
+                aimAngle +
+                (spread > 0.f ? cone(m_rng) : 0.f);
+
+        const sf::Vector2f direction(
+            std::cos(angle),
+            std::sin(angle)
+        );
+
+        // Prevent firing through an obstruction
+        // intersecting the weapon model.
+
+        if (muzzleBlock.m_hit) {
+            const sf::Vector2f impact =
+                    muzzleBlock.m_point;
+
+            m_effects.AddImpact(
+                impact,
+                muzzleBlock.m_normal,
+                CombatEffects::Impact::Wall
+            );
+
+            if (impactSounds++ < 3) {
+                PlaySound(
+                    muzzleBlockedByDoor
+                        ? "ImpactMetal"
+                        : "ImpactStone",
+                    impact,
+                    position->getElevation()
+                );
+            }
+
+            continue;
+        }
+
+        // -------------------------------------
+        // Trace from the skeletal muzzle
+        // -------------------------------------
+
+        const sf::Vector2f end =
+                muzzle + direction * def->m_range;
+
+        Ballistics::Hit stop =
+                Ballistics::TraceTiles(
+                    muzzle,
+                    end,
+                    static_cast<float>(Sheet::Tile_Size),
+                    solidTile
+                );
+
+        bool stoppedByDoor = false;
+
+        for (const sf::FloatRect &door: doors) {
+            const Ballistics::Hit hit =
+                    Ballistics::SegmentVersusRect(
+                        muzzle, end, door
+                    );
+
+            if (hit.m_hit &&
+                (!stop.m_hit ||
+                 hit.m_fraction < stop.m_fraction)) {
+                stop = hit;
+                stoppedByDoor = true;
+            }
+        }
+
+        // -------------------------------------
+        // NPC collision
+        // -------------------------------------
+
+        EntityId victim = InvalidEntityId;
+        Ballistics::Hit victimHit{};
+
+        if (npcs) {
+            for (EntityId candidate: npcs->GetNpcs()) {
+                if (candidate == i_entity) {
+                    continue;
+                }
+
+                auto *where =
+                        entities->GetComponent<C_Position>(
+                            candidate, Component::Position
+                        );
+
+                auto *state =
+                        entities->GetComponent<C_State>(
+                            candidate, Component::State
+                        );
+
+                auto *collider =
+                        entities->GetComponent<C_Collidable>(
+                            candidate, Component::Collidable
+                        );
+
+                if (!where || !collider) {
+                    continue;
+                }
+
+                if (state &&
+                    state->GetState() == EntityState::Dying) {
+                    continue;
+                }
+
+                if (where->getElevation() !=
+                    position->getElevation()) {
+                    continue;
+                }
+
+                const Ballistics::Hit hit =
+                        Ballistics::SegmentVersusRect(
+                            muzzle,
+                            end,
+                            collider->GetCollidable()
+                        );
+
+                if (!hit.m_hit ||
+                    (stop.m_hit &&
+                     hit.m_fraction >= stop.m_fraction)) {
+                    continue;
+                }
+
+                if (victim == InvalidEntityId ||
+                    hit.m_fraction < victimHit.m_fraction) {
+                    victim = candidate;
+                    victimHit = hit;
+                }
+            }
+        }
+
+        // -------------------------------------
+        // Impact and damage
+        // -------------------------------------
+
+        sf::Vector2f impact = end;
+
+        if (victim != InvalidEntityId) {
+            impact = victimHit.m_point;
+
+            const float distance =
+                    def->m_range * victimHit.m_fraction;
+
+            ApplyHit(
+                victim,
+                def->DamageAt(distance),
+                body
+            );
+
+            m_effects.AddImpact(
+                impact,
+                -direction,
+                CombatEffects::Impact::Flesh
+            );
+
+            if (impactSounds++ < 3) {
+                PlaySound(
+                    "ImpactFlesh",
+                    impact,
+                    position->getElevation()
+                );
+            }
+        } else if (stop.m_hit) {
+            impact = stop.m_point;
+
+            m_effects.AddImpact(
+                impact,
+                stop.m_normal,
+                CombatEffects::Impact::Wall
+            );
+
+            if (impactSounds++ < 3) {
+                std::string sound = stoppedByDoor
+                                        ? "ImpactMetal"
+                                        : "ImpactStone";
+
+                if (!stoppedByDoor && map) {
+                    const sf::Vector2f inside =
+                            impact - stop.m_normal * 0.5f;
+
+                    const int tx = static_cast<int>(
+                        std::floor(
+                            inside.x / Sheet::Tile_Size
+                        )
+                    );
+
+                    const int ty = static_cast<int>(
+                        std::floor(
+                            inside.y / Sheet::Tile_Size
+                        )
+                    );
+
+                    for (
+                        unsigned int layer = 0;
+                        tx >= 0 &&
+                        ty >= 0 &&
+                        layer < Sheet::Num_Layers;
+                        ++layer
+                    ) {
+                        Tile *tile = map->GetTile(
+                            tx, ty, layer
+                        );
+
+                        if (!tile ||
+                            !tile->m_properties ||
+                            !tile->m_properties->m_solid) {
+                            continue;
+                        }
+
+                        for (const auto material:
+                             tile->m_properties->m_materialTags) {
+                            if (material ==
+                                Materials::MaterialType::Wood) {
+                                sound = "ImpactWood";
+                            } else if (material ==
+                                       Materials::MaterialType::Metall) {
+                                sound = "ImpactMetal";
+                            }
+                        }
+
+                        break;
+                    }
+                }
+
+                PlaySound(
+                    sound,
+                    impact,
+                    position->getElevation()
+                );
+            }
+        }
+
+        // -------------------------------------
+        // Tracer and muzzle flash
+        // -------------------------------------
+
+        m_effects.AddShot(
+            muzzle,
+            impact,
+            def->m_tracer,
+            pellet == 0 ? def->m_flash : 0.f
+        );
+    }
+
+    // -----------------------------------------
+    // Ammunition, cooldown and sound
+    // -----------------------------------------
+
+    weapon->SetRounds(itemId, rounds - 1);
+
+    weapon->m_cooldown = def->m_interval;
+
+    PlaySound(
+        def->m_fireSound,
+        muzzle,
+        position->getElevation()
+    );
+
+    auto *type = entities->GetComponent<C_Type>(
+        i_entity, Component::Type
+    );
+
+    if (type &&
+        type->GetType() == EntityType::Player &&
+        context &&
+        context->m_wind) {
+        context->m_wind->GetFeedback().AddTrauma(
+            def->m_recoil
+        );
+    }
+
+    // -----------------------------------------
+    // Direction and firing animation
+    // -----------------------------------------
+
+    Message facing(
+        (MessageType) EntityMessage::Direction_Changed
+    );
+
+    facing.m_receiver = i_entity;
+
+    facing.m_int = static_cast<int>(
+        weapon->GetAttackDir(
+            body,
+            aimPoint,
+            movable->GetDirection()
+        )
+    );
+
+    m_systemMgr->GetMessageHandler()->Dispatch(facing);
+
+    Message fire(
+        (MessageType) EntityMessage::Switch_State
+    );
+
+    fire.m_receiver = i_entity;
+
+    fire.m_int = static_cast<int>(
+        EntityState::Attack_Gun
+    );
+
+    fire.m_oldState = -1;
+
+    m_systemMgr->GetMessageHandler()->Dispatch(fire);
+
+    // -----------------------------------------
+    // Automatic reload
+    // -----------------------------------------
+
+    if (rounds - 1 <= 0) {
+        StartReload(i_entity);
+    }
+
+    return true;
+}
+
 bool S_Weapon::StartReload(const EntityId &i_entity) {
+    GAMELL_PROFILE_SCOPE("S_Weapon::StartReload");
     auto *entities = m_systemMgr->GetEntityManager();
     C_Weapon *weapon = entities->GetComponent<C_Weapon>(i_entity, Component::Weapon);
     Items::ItemId itemId = Items::INVALID_ITEM_ID;
@@ -410,11 +793,11 @@ bool S_Weapon::StartReload(const EntityId &i_entity) {
     weapon->m_reloadLeft = weapon->m_reloadTotal = std::max(0.05f, def->m_reloadTime);
     if (auto *position = entities->GetComponent<C_Position>(i_entity, Component::Position)) {
         PlaySound(def->m_reloadSound, position->GetPosition(), position->getElevation());
-        if (auto* state = entities->GetComponent<C_State>(i_entity, Component::State)) {
-            Message m((MessageType)EntityMessage::Switch_State);
+        if (auto *state = entities->GetComponent<C_State>(i_entity, Component::State)) {
+            Message m((MessageType) EntityMessage::Switch_State);
             m.m_receiver = i_entity;
-            m.m_int = (int)EntityState::Reload;
-            m.m_oldState = (int)EntityState::Targeting;
+            m.m_int = (int) EntityState::Reload;
+            m.m_oldState = (int) EntityState::Targeting;
             m_systemMgr->GetMessageHandler()->Dispatch(m);
         }
     }
@@ -438,10 +821,10 @@ void S_Weapon::FinishReload(const EntityId &i_entity, C_Weapon *i_weapon) {
         context->m_inventoryManager->RemoveItem(ammo, taken);
     }
     i_weapon->SetRounds(itemId, rounds + taken);
-    if (auto* state = m_systemMgr->GetEntityManager()->GetComponent<C_State>(i_entity, Component::State)) {
-        Message m((MessageType)EntityMessage::Switch_State);
+    if (auto *state = m_systemMgr->GetEntityManager()->GetComponent<C_State>(i_entity, Component::State)) {
+        Message m((MessageType) EntityMessage::Switch_State);
         m.m_receiver = i_entity;
-        m.m_int = (int)state->GetOldState();
+        m.m_int = (int) state->GetOldState();
         m_systemMgr->GetMessageHandler()->Dispatch(m);
     }
 }
@@ -489,6 +872,7 @@ bool S_Weapon::SelectWeaponSlot(const EntityId &i_entity, std::size_t i_slot, st
 }
 
 bool S_Weapon::SelectWeapon(const EntityId &i_entity, Items::ItemId i_item) {
+    GAMELL_PROFILE_SCOPE("S_Weapon::SelectWeapon");
     SharedContext *context = m_systemMgr->GetSharedContext();
     auto *weapon = m_systemMgr->GetEntityManager()->GetComponent<C_Weapon>(i_entity, Component::Weapon);
     if (!weapon || !context || !context->m_itemManager || !context->m_inventoryManager) { return false; }
@@ -522,6 +906,7 @@ S_Weapon::HudInfo S_Weapon::GetHudInfo(const EntityId &i_entity) {
 }
 
 void S_Weapon::RenderEffects(Window *i_wind) {
+    GAMELL_PROFILE_SCOPE("S_Weapon::RenderEffects");
     if (!i_wind) { return; }
     m_effects.Render(*i_wind->GetSceneTexture());
     DrawGrenades(*i_wind->GetSceneTexture());
@@ -577,17 +962,22 @@ bool S_Weapon::ThrowGrenade(const EntityId &i_entity) {
         target = body + sf::Vector2f(std::cos(angle), std::sin(angle)) * def->m_throwRange * 0.6f;
     }
     if (!m_systemMgr->GetSharedContext()->m_inventoryManager->RemoveItem(item, 1)) { return false; }
-    m_grenades.push_back({Throwables::Launch(body, target, def->m_throwRange), def->m_fuse,
-                          position->getElevation(), def});
+    m_grenades.push_back({
+        Throwables::Launch(body, target, def->m_throwRange), def->m_fuse,
+        position->getElevation(), def
+    });
     weapon->m_throwCooldown = 0.9f;
     PlaySound(def->m_reloadSound, body, position->getElevation());
     return true;
 }
 
 void S_Weapon::UpdateGrenades(float i_dT) {
+    GAMELL_PROFILE_SCOPE("S_Weapon::UpdateGrenades");
     SharedContext *context = m_systemMgr->GetSharedContext();
     Map *map = context && context->m_world ? context->m_world->GetCurrentMap() : nullptr;
-    const auto solid = [map](int x, int y, sf::FloatRect &o_bounds) { return map && map->SolidTileBounds(x, y, o_bounds); };
+    const auto solid = [map](int x, int y, sf::FloatRect &o_bounds) {
+        return map && map->SolidTileBounds(x, y, o_bounds);
+    };
     for (std::size_t i = 0; i < m_grenades.size();) {
         LiveGrenade &grenade = m_grenades[i];
         if (Throwables::Step(grenade.m_projectile, i_dT, static_cast<float>(Sheet::Tile_Size), solid)) {
@@ -601,7 +991,8 @@ void S_Weapon::UpdateGrenades(float i_dT) {
             continue;
         }
         // The LED blinks faster as the fuse runs down.
-        const float period = 0.08f + 0.42f * std::clamp(grenade.m_fuse / std::max(0.01f, grenade.m_def->m_fuse), 0.f, 1.f);
+        const float period = 0.08f + 0.42f * std::clamp(grenade.m_fuse / std::max(0.01f, grenade.m_def->m_fuse), 0.f,
+                                                        1.f);
         if (std::fmod(grenade.m_fuse, period) < period * 0.45f) {
             m_effects.AddLight(grenade.m_projectile.m_position - sf::Vector2f(0.f, grenade.m_projectile.m_height), 30.f,
                                sf::Color(255, 40, 30, 210));
@@ -617,7 +1008,9 @@ void S_Weapon::Explode(const LiveGrenade &i_grenade) {
     PlaySound(def.m_fireSound, centre, i_grenade.m_elevation);
     SharedContext *context = m_systemMgr->GetSharedContext();
     Map *map = context && context->m_world ? context->m_world->GetCurrentMap() : nullptr;
-    const auto solid = [map](int x, int y, sf::FloatRect &o_bounds) { return map && map->SolidTileBounds(x, y, o_bounds); };
+    const auto solid = [map](int x, int y, sf::FloatRect &o_bounds) {
+        return map && map->SolidTileBounds(x, y, o_bounds);
+    };
     auto *entities = m_systemMgr->GetEntityManager();
     auto *health = m_systemMgr->GetSystem<S_HP>(System::Health);
     if (!health) { return; }
@@ -646,7 +1039,8 @@ void S_Weapon::Explode(const LiveGrenade &i_grenade) {
             if (!type || !where || type->GetType() != EntityType::Player) { continue; }
             const sf::Vector2f to = where->GetPosition() - centre;
             const float distance = std::sqrt(to.x * to.x + to.y * to.y);
-            context->m_wind->GetFeedback().AddTrauma(def.m_recoil * std::clamp(1.f - distance / (def.m_blastRadius * 4.f), 0.f, 1.f));
+            context->m_wind->GetFeedback().AddTrauma(
+                def.m_recoil * std::clamp(1.f - distance / (def.m_blastRadius * 4.f), 0.f, 1.f));
         }
     }
 }
@@ -659,8 +1053,10 @@ void S_Weapon::DrawGrenades(sf::RenderTarget &i_target) {
         for (int k = 0; k < segments; ++k) {
             const float a0 = 6.2831853f * k / segments, a1 = 6.2831853f * (k + 1) / segments;
             m_grenadeShapes.append(sf::Vertex(i_centre, i_inner));
-            m_grenadeShapes.append(sf::Vertex(i_centre + sf::Vector2f(std::cos(a0) * i_rx, std::sin(a0) * i_ry), i_outer));
-            m_grenadeShapes.append(sf::Vertex(i_centre + sf::Vector2f(std::cos(a1) * i_rx, std::sin(a1) * i_ry), i_outer));
+            m_grenadeShapes.append(sf::Vertex(i_centre + sf::Vector2f(std::cos(a0) * i_rx, std::sin(a0) * i_ry),
+                                              i_outer));
+            m_grenadeShapes.append(sf::Vertex(i_centre + sf::Vector2f(std::cos(a1) * i_rx, std::sin(a1) * i_ry),
+                                              i_outer));
         }
     };
     for (const LiveGrenade &grenade: m_grenades) {

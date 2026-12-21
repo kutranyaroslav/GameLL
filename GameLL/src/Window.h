@@ -57,15 +57,16 @@ public:
 
     void SetSharedContext(SharedContext *i_context);
 
-    void SetVignetteStrength(float i_v) { m_vignetteStrength = i_v; }
-    void SetGrainStrength(float i_v) { m_grainStrength = i_v; }
-    void SetAberrationStrength(float i_v) { m_aberrationStrength = i_v; }
-    void SetScanlineStrength(float i_v) { m_scanlineStrength = i_v; }
+    void SetVignetteStrength(float i_v) { m_vignetteStrength = i_v; m_compositeDirty = true; }
+    void SetGrainStrength(float i_v) { m_grainStrength = i_v; m_compositeDirty = true; }
+    void SetAberrationStrength(float i_v) { m_aberrationStrength = i_v; m_compositeDirty = true; }
+    void SetScanlineStrength(float i_v) { m_scanlineStrength = i_v; m_compositeDirty = true; }
 
     void SetColorGrade(const sf::Glsl::Vec3 &i_lift, const sf::Glsl::Vec3 &i_gamma, const sf::Glsl::Vec3 &i_gain) {
         m_lift = i_lift;
         m_gamma = i_gamma;
         m_gain = i_gain;
+        m_compositeDirty = true;
     }
 
     // Colour look of the game world: Realistic (desaturated and cool, like the
@@ -99,7 +100,10 @@ public:
     sf::View *GetGameView() { return &m_gameView; }
     sf::RenderTexture *GetSceneTexture() { return &m_sceneTexture; }
     sf::RenderTexture *GetLightmapTexture() { return &m_lightmapTexture; }
+    void FinishLightmap() { m_lightmapTexture.display(); m_lightmapReady = true; }
     void SetLightingEnabled(bool i_on) { m_lightingEnabled = i_on; }
+    bool LightingEnabled() const { return m_lightingEnabled; }
+    unsigned LightDebugMode() const { return m_lightDebug; }
 
     sf::FloatRect GetSceneViewSpace();
 
@@ -139,8 +143,10 @@ private:
     // Multiplied over the scene before the bloom pass, so only what the
     // light actually reaches can glow.
     sf::RenderTexture m_lightmapTexture;
+    bool m_lightmapReady = false;
 
     sf::Shader *m_compositeShader = nullptr;
+    bool m_compositeDirty = true;
     bool m_compositeReady = false;
     sf::Clock m_fxClock;
     float m_vignetteStrength = 0.9f;
@@ -168,5 +174,6 @@ private:
     PostProcessor m_postProcessor;
     float m_bloomThreshold = 0.1f;
     float m_bloomIntensity = 0.2f;
+    unsigned m_lightDebug = 0;
     bool m_lightingEnabled = true;
 };

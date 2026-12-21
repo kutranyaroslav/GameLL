@@ -1,3 +1,5 @@
+#include "S_Lighting.h"
+#include "dev/Profiler.h"
 #include "GUI_Viewport.h"
 #include "GUI_Interface.h"
 #include <cmath>
@@ -48,6 +50,7 @@ sf::Vector2f GUI_Viewport::ToWorld(sf::Vector2f point) {
 }
 
 void GUI_Viewport::GenerateHitboxes() {
+    GAMELL_PROFILE_SCOPE("GUI_Viewport::GenerateHitboxes");
     auto *component = m_selectedEntity < 0
                           ? nullptr
                           : m_context->m_entityManager->GetComponent<C_SpriteSheet>(
@@ -176,6 +179,7 @@ void GUI_Viewport::OnLeave() {
 }
 
 void GUI_Viewport::Update(float i_dT) {
+    GAMELL_PROFILE_SCOPE("GUI_Viewport::Update");
     if (m_boxEditor.IsOpen()) {
         m_boxEditor.Update(i_dT);
         return;
@@ -226,6 +230,7 @@ void GUI_Viewport::OnResize(const sf::Vector2f &i_scale) {
 }
 
 void GUI_Viewport::DrawOverlay(sf::RenderTarget *i_target) {
+    GAMELL_PROFILE_SCOPE("GUI_Viewport::DrawOverlay");
     UpdateCamera(static_cast<sf::RenderWindow *>(i_target));
     Window *wind = GetWindow();
     if (!wind) { return; }
@@ -239,13 +244,15 @@ void GUI_Viewport::DrawOverlay(sf::RenderTarget *i_target) {
 
     auto *renderer = systems->GetSystem<S_Renderer>(System::Renderer);
 
-    for (unsigned int layer = 0; layer < Sheet::Num_Layers; ++layer) {
-        if (m_world) {
-            m_world->Draw(*i_target, m_view, layer);
-        }
-
-        if (renderer) {
-            renderer->Render(*i_target, m_view, layer);
+    if (renderer) { renderer->RenderWorld(*i_target, m_view, m_world); }
+    else if (m_world) {
+        for (unsigned layer=0; layer<Sheet::Num_Layers; ++layer) { m_world->Draw(*i_target,m_view,layer); }
+    }
+    const auto overlay = static_cast<Lighting::Overlay>(wind->LightDebugMode());
+    if ((overlay == Lighting::Overlay::Geometry || overlay == Lighting::Overlay::Collision ||
+         overlay == Lighting::Overlay::Layers) && m_world && m_world->GetCurrentMap()) {
+        if (auto *lighting = systems->GetSystem<S_Lighting>(System::Lighting)) {
+            lighting->DrawDebug(*i_target, *m_world->GetCurrentMap());
         }
     }
     if (m_editEntities && m_world && m_world->GetCurrentMap()) {
@@ -441,6 +448,7 @@ void GUI_Viewport::SetClickedTileInfo(TileInfo *i_info) {
 }
 
 void GUI_Viewport::ChangeMap() {
+    GAMELL_PROFILE_SCOPE("GUI_Viewport::ChangeMap");
     // Идём через Map::PlaceTile/RemoveTile, а не в m_tilemap напрямую: это единая точка
     // входа, через которую идёт и загрузка .map (см. Map.h). Правка карты руками мимо неё
     // теряла привязанную логику - сущность по материалу тайла не спавнилась в редакторе

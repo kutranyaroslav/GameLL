@@ -1,0 +1,15 @@
+Name Spanner
+Attributes 5927
+|Component|ID|Indidividual attributes
+|Position|ID|x|y|elevation|
+Component 0 0 0 2
+Component 1 Spanner
+|State|Enum0-5 state|
+Component 2 12
+|Collidable|m_AABB.width|m_AABB.height|m_offset.x|m_offset.y|Origin|
+Component 5 16 16 0 0 1
+|LightSource|radius|r|g|b|intensity|
+Component 8 60 255 226 170 1.0
+|Interactable|look Read in method it is too big to put here
+Component 10 3 Spanner 1
+Component 12 2

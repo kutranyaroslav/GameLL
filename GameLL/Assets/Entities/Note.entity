@@ -1,0 +1,12 @@
+Name Note
+Attributes 1287
+|Component|ID|Indidividual attributes
+|Position|ID|x|y|elevation|
+Component 0 0 0 3
+Component 1 Note
+|State|Enum0-5 state|
+Component 2 7
+|LightSource|radius|r|g|b|intensity|
+Component 8 60 255 226 170 1.0
+|Interactable|look Read in method it is too big to put here
+Component 10 4

@@ -2,6 +2,7 @@
 // Created by mariakutran on 27.11.2026.
 //
 
+#include "dev/Profiler.h"
 #include "S_HP.h"
 #include "C_HP.h"
 #include "C_Type.h"
@@ -24,6 +25,7 @@ void S_HP::Update(float i_dT) {
 }
 
 void S_HP::Notify(const Message &i_message) {
+    GAMELL_PROFILE_SCOPE("S_HP::Notify");
     EntityMessage m = (EntityMessage) i_message.m_type;
     switch (m) {
         case EntityMessage::Map_Changed: {
@@ -65,6 +67,7 @@ void S_HP::SetPlayer(const EntityId &i_player) {
 }
 
 void S_HP::HandleDamage(const int &i_damage, const EntityId &i_target) {
+    GAMELL_PROFILE_SCOPE("S_HP::HandleDamage");
     C_HP *hp = m_systemMgr->GetEntityManager()->GetComponent<C_HP>(i_target, Component::HP);
     C_Type *type = m_systemMgr->GetEntityManager()->GetComponent<C_Type>(i_target, Component::Type);
     if (!hp || !type) { return; }
@@ -91,6 +94,7 @@ void S_HP::PlayerHitFeedback(int i_damage) {
 }
 
 void S_HP::HandleHeal(const int &i_hp, const EntityId &i_target) {
+    GAMELL_PROFILE_SCOPE("S_HP::HandleHeal");
     C_HP *hp = m_systemMgr->GetEntityManager()->GetComponent<C_HP>(i_target, Component::HP);
     C_Type *type = m_systemMgr->GetEntityManager()->GetComponent<C_Type>(i_target, Component::Type);
     if (!hp || !type) { return; }

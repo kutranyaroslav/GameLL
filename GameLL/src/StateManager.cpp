@@ -1,3 +1,4 @@
+#include "dev/Profiler.h"
 #include "StateManager.h"
 #include "GUI_Manager.h"
 #include "State_intro.h"
@@ -28,6 +29,7 @@ StateManager::StateManager(SharedContext *i_shared) : m_shared(i_shared) {
 StateManager::~StateManager() { ClearStates(); }
 
 void StateManager::ClearStates() {
+    GAMELL_PROFILE_SCOPE("StateManager::ClearStates");
     for (auto &itr: m_states) {
         itr.second->onDestroy();
         //potential bag maybe later one to itr assign nullptr
@@ -59,6 +61,7 @@ bool StateManager::VisibleStatesDrawScene() {
 }
 
 void StateManager::Draw() {
+    GAMELL_PROFILE_SCOPE("StateManager::Draw");
     if (m_states.empty()) { return; }
     for (auto itr = FirstVisibleState(); itr != m_states.end(); ++itr) {
         // A state that never set up a view keeps whatever the target has.
@@ -70,6 +73,7 @@ void StateManager::Draw() {
 }
 
 void StateManager::DrawOverlay() {
+    GAMELL_PROFILE_SCOPE("StateManager::DrawOverlay");
     if (m_states.empty()) { return; }
     for (auto itr = FirstVisibleState(); itr != m_states.end(); ++itr) {
         itr->second->DrawOverlay();
@@ -77,6 +81,7 @@ void StateManager::DrawOverlay() {
 }
 
 void StateManager::DrawAboveGUI() {
+    GAMELL_PROFILE_SCOPE("StateManager::DrawAboveGUI");
     if (m_states.empty()) { return; }
     for (auto itr = FirstVisibleState(); itr != m_states.end(); ++itr) {
         itr->second->DrawAboveGUI();
@@ -84,6 +89,7 @@ void StateManager::DrawAboveGUI() {
 }
 
 void StateManager::Update(const sf::Time &i_time) {
+    GAMELL_PROFILE_SCOPE("StateManager::Update");
     if (m_states.empty()) { return; }
     if (m_states.back().second->IsTranscendent() && m_states.size() > 1) {
         auto itr = m_states.end();
@@ -164,6 +170,7 @@ void StateManager::CloseExamine(StateType returnState) {
 }
 
 void StateManager::ProcessRequests() {
+    GAMELL_PROFILE_SCOPE("StateManager::ProcessRequests");
     // Creating GUI bindings during EventManager::Update would invalidate its
     // iterators. Open/close the viewer only after input and system updates finish.
     const auto request = m_examineRequest;
@@ -187,6 +194,7 @@ void StateManager::ProcessRequests() {
 }
 
 void StateManager::SwitchTo(const StateType &i_type) {
+    GAMELL_PROFILE_SCOPE("StateManager::SwitchTo");
     m_shared->m_eventManager->SetCurrentState(i_type);
     m_shared->m_guiManager->SetCurrentState(i_type);
 
@@ -211,6 +219,7 @@ void StateManager::SwitchTo(const StateType &i_type) {
 }
 
 void StateManager::CreateState(const StateType &i_type) {
+    GAMELL_PROFILE_SCOPE("StateManager::CreateState");
     auto newState = m_stateFactory.find(i_type);
     if (newState == m_stateFactory.end()) { return; }
     BaseState *state = newState->second();
@@ -220,6 +229,7 @@ void StateManager::CreateState(const StateType &i_type) {
 }
 
 void StateManager::RemoveState(const StateType &i_type) {
+    GAMELL_PROFILE_SCOPE("StateManager::RemoveState");
     for (auto itr = m_states.begin(); itr != m_states.end(); ++itr) {
         if (itr->first == i_type) {
             itr->second->onDestroy();

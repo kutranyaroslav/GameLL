@@ -1,3 +1,4 @@
+#include "dev/Profiler.h"
 #include "S_SheetAnimation.h"
 #include "C_HP.h"
 
@@ -18,6 +19,10 @@ S_SheetAnimation::S_SheetAnimation(SystemManager *i_systemMgr) : S_Base(System::
 }
 
 void S_SheetAnimation::Update(float i_dT) {
+    if (!std::isfinite(i_dT) || i_dT < 0.f) { return; }
+    const auto dt = sf::microseconds(std::llround(double(i_dT) * 1.e6));
+    GAMELL_PROFILE_COUNT(animationSteps, 1);
+    GAMELL_PROFILE_COUNT(animationSeconds, dt.asMicroseconds() / 1.e6);
     EntityManagerNew *entities = m_systemMgr->GetEntityManager();
     for (auto &entity: m_entities) {
         C_SpriteSheet *sprite = entities->GetComponent<C_SpriteSheet>(entity, Component::SpriteSheet);
@@ -25,7 +30,16 @@ void S_SheetAnimation::Update(float i_dT) {
         auto *sheet = sprite->GetSpriteSheet();
         auto *anim = sheet->GetCurrentAnim();
         const bool wasPlaying = anim && anim->IsPlaying();
-        sprite->GetSpriteSheet()->Update(sf::seconds(i_dT));
+        if (wasPlaying) {
+            auto notify = [&](Frame frame) {
+                Message msg((MessageType) EntityMessage::Frame_Change);
+                msg.m_receiver = entity;
+                msg.m_int = int(frame);
+                m_systemMgr->GetMessageHandler()->Dispatch(msg);
+                return sheet->GetCurrentAnim() == anim;
+            };
+            anim->Advance(dt, std::ref(notify));
+        }
 
         if (wasPlaying && sheet->GetCurrentAnim() == anim && !anim->IsPlaying()) {
             if (anim->GetName() == "Hurt") {
@@ -35,10 +49,8 @@ void S_SheetAnimation::Update(float i_dT) {
                 m_systemMgr->GetMessageHandler()->Dispatch(m2);
             } else if (anim->GetName() == "Attack_Melee" || anim->GetName() == "Attack_Crouch" ||
                        anim->GetName() == "Attack_Gun") {
-                C_Weapon *weapon = entities->GetComponent<C_Weapon>(entity, Component::Weapon);
-                C_State *state = entities->GetComponent<C_State>(entity, Component::State);
-                if (!state)
-                    if (!weapon) { continue; }
+                auto *state = entities->GetComponent<C_State>(entity, Component::State);
+                if (!state) { continue; }
                 Message m2((MessageType) EntityMessage::Switch_State);
                 m2.m_receiver = entity;
                 m2.m_int = (int) state->GetOldState();
@@ -60,24 +72,15 @@ void S_SheetAnimation::Update(float i_dT) {
                 msg.m_receiver = entity;
                 msg.m_int = door->second ? 1 : 0;
 
-                m_systemMgr->GetMessageHandler()->Dispatch(msg);
                 m_doorAnimationToFinish.erase(door);
+                m_systemMgr->GetMessageHandler()->Dispatch(msg);
             }
-        }
-        Anim_Base *currentAnimation = sprite->GetSpriteSheet()->GetCurrentAnim();
-        if (!currentAnimation) { continue; }
-        const std::string &animName = currentAnimation->GetName();
-        if (currentAnimation->CheckMoved()) {
-            int frame = currentAnimation->GetCurrentFrame();
-            Message msg((MessageType) EntityMessage::Frame_Change);
-            msg.m_receiver = entity;
-            msg.m_int = frame;
-            m_systemMgr->GetMessageHandler()->Dispatch(msg);
         }
     }
 }
 
 void S_SheetAnimation::Notify(const Message &i_message) {
+    GAMELL_PROFILE_SCOPE("Animation / State change");
     if (!HasEntity(i_message.m_receiver)) { return; }
     EntityMessage m = (EntityMessage) i_message.m_type;
     C_SpriteSheet *sprite = m_systemMgr->GetEntityManager()->GetComponent<C_SpriteSheet>(
@@ -112,7 +115,7 @@ void S_SheetAnimation::Notify(const Message &i_message) {
                     break;
                 }
                 case EntityState::Attack_Crouch: {
-                    sheet->SetStateAnimation(EntityState::Attack_Crouch, "Attack_Crouch", true, true);
+                    sheet->SetStateAnimation(EntityState::Attack_Crouch, "Attack_Crouch", true, false);
                     break;
                 }
                 case EntityState::Attack_Gun: {

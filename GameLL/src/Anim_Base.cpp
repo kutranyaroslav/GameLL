@@ -1,13 +1,14 @@
 #include "Anim_Base.h"
 #include "SpriteSheet.h"
-#include "Anim_Directional.h"
-
+#include "dev/Profiler.h"
+#include <algorithm>
 
 Anim_Base::Anim_Base() : m_currentFrame(0), m_startFrame(0),
-                         m_endFrameEast(0), m_rowFrame(0), m_frameTime(0.f), m_elapsedTime(0.f),
-                         m_frameActionStart(-1), m_frameActionEnd(-1), m_loop(false), m_playing(false),
-                         m_hasMoved(false) {
-}
+    m_endFrameEast(0), m_endFrameEastSouth(0), m_endFrameEastNorth(0),
+    m_endFrameWest(0), m_endFrameWestSouth(0), m_endFrameWestNorth(0),
+    m_endFrameNorth(0), m_endFrameSouth(0), m_rowFrame(0),
+    m_frameActionStart(-1), m_frameActionEnd(-1), m_loop(false), m_playing(false),
+    m_hasMoved(false), m_spriteSheet(nullptr) {}
 
 Anim_Base::~Anim_Base() {
 }
@@ -16,26 +17,11 @@ void Anim_Base::SetSpriteSheet(SpriteSheet *i_spriteSheet) {
     m_spriteSheet = i_spriteSheet;
 }
 
-bool Anim_Base::SetFrame(const unsigned int &i_frame, const unsigned int &i_endFrame) {
-    //when we change the direction of the sprite we have to change the conditions in if too 
-
-    if (i_endFrame != 0) {
-        if ((i_frame >= m_startFrame && i_frame <= i_endFrame) || (i_frame >= i_endFrame && i_frame <= m_startFrame)) {
-            //setting the current frame
-            m_currentFrame = i_frame;
-            m_hasMoved = true;
-            return true;
-        }
-    } else {
-        if ((i_frame >= m_startFrame && i_frame <= m_endFrameEast) || (
-                i_frame >= m_endFrameEast && i_frame <= m_startFrame)) {
-            //setting the current frame
-            m_currentFrame = i_frame;
-            m_hasMoved = true;
-            return true;
-        }
-    }
-    return false;
+bool Anim_Base::SetFrame(const unsigned int &frame, const unsigned int &end) {
+    if (frame < std::min(m_startFrame, end) || frame > std::max(m_startFrame, end)) { return false; }
+    m_currentFrame = frame;
+    m_hasMoved = true;
+    return true;
 }
 
 void Anim_Base::SetName(const std::string &i_name) {
@@ -77,17 +63,37 @@ Frame Anim_Base::GetCurrentFrame() {
 
 void Anim_Base::Reset() {
     m_currentFrame = m_startFrame;
-    m_elapsedTime = 0.0f;
+    m_elapsedUs = m_cycleUs = 0;
+    m_transitions = 0;
+    m_hasMoved = false;
     CropSprite();
 }
 
-void Anim_Base::Update(const sf::Time &i_dT) {
-    if (!m_playing) { return; }
-    m_elapsedTime += i_dT.asSeconds();
-    if (m_elapsedTime < m_frameTime) {
-        return;
+void Anim_Base::Update(const sf::Time &dt) {
+    Advance(dt, {});
+}
+
+void Anim_Base::Advance(sf::Time dt, const std::function<bool(Frame)> &onFrame) {
+    if (!m_playing || !m_periodUs || dt <= sf::Time::Zero) { return; }
+    m_elapsedUs += dt.asMicroseconds();
+    while (m_playing && m_elapsedUs >= m_periodUs) {
+        m_elapsedUs -= m_periodUs;
+        m_cycleUs += m_periodUs;
+        FrameStep();
+        // The last frame has now held for its full duration. It was already
+        // announced on entry, so completion must not send it again.
+        if (!m_playing) { break; }
+        CropSprite();
+        ++m_transitions;
+        GAMELL_PROFILE_COUNT(transitions, 1);
+        if (m_currentFrame == m_startFrame) {
+            GAMELL_PROFILE_COUNT(cycles, 1);
+            GAMELL_PROFILE_COUNT(cycleMs, m_cycleUs / 1000.);
+            m_cycleUs = 0;
+        }
+        if (onFrame) {
+            m_hasMoved = false;
+            if (!onFrame(m_currentFrame)) { break; }
+        }
     }
-    FrameStep();
-    CropSprite();
-    m_elapsedTime = 0;
 }

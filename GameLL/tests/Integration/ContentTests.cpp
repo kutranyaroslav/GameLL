@@ -250,6 +250,14 @@ TEST(Content, VisualStudioProjectListsEverySource) {
     for (fs::recursive_directory_iterator it(Root() + "src", error), end; !error && it != end; it.increment(error)) {
         const auto extension = it->path().extension();
         if (extension != ".cpp" && extension != ".h") { continue; }
+        // Shared macOS volumes can store AppleDouble metadata next to a
+        // source. Verify the signature so a real source can never be hidden.
+        if (it->path().filename().string().rfind("._", 0) == 0) {
+            std::ifstream sidecar(it->path(), std::ios::binary);
+            char signature[4]{};
+            if (sidecar.read(signature, 4) && signature[0] == 0 && signature[1] == 5 &&
+                signature[2] == 0x16 && signature[3] == 7) { continue; }
+        }
         std::string relative = fs::relative(it->path(), Root()).generic_string();
         std::replace(relative.begin(), relative.end(), '/', '\\');
         if (text.find("Include=\"" + relative + "\"") == std::string::npos) { missing += "\n  " + relative; }

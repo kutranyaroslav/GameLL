@@ -10,6 +10,8 @@ void C_Interactable::ReadIn(std::stringstream &i_stream) {
     unsigned int typeInt = 0;
     i_stream >> typeInt;
     m_type = (InteractionType) typeInt;
+    m_shadow = {};
+    m_shadow.Parse(i_stream.str());
 
     // дефолты сбрасываются каждый раз - поле, которого нет в строке для этого типа,
     // никогда не унаследует мусор/значение от другого типа

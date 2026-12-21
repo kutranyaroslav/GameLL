@@ -1,4 +1,5 @@
 #pragma once
+#include "dev/Profiler.h"
 #include "ResourceManager.h"
 #include "SFML/Audio.hpp"
 #include <filesystem>
@@ -9,6 +10,7 @@ public:
     }
 
     sf::SoundBuffer *Load(const std::string &i_path) {
+        GAMELL_PROFILE_SCOPE_TEXT("AudioManager::Load", i_path);
         sf::SoundBuffer *sound = new sf::SoundBuffer();
         std::string path = Utils::GetWorkingDirectory() + i_path;
         if (!sound->loadFromFile(path)) {

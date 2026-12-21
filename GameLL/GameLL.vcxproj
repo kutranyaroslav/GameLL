@@ -92,6 +92,15 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="src\C_Skeleton.cpp" />
+    <ClCompile Include="src\S_SkeletonAnimation.cpp" />
+    <ClCompile Include="src\SkeletonClipMap.cpp" />
+    <ClCompile Include="src\JobSystem.cpp" />
+    <ClCompile Include="src\dev\Profiler.cpp" />
+    <ClCompile Include="src\lighting\Lighting.cpp" />
+    <ClCompile Include="src\lighting\Occlusion.cpp" />
+    <ClCompile Include="src\lighting\Renderer.cpp" />
+    <ClCompile Include="src\lighting\Visibility.cpp" />
     <ClCompile Include="src\Anim_Base.cpp" />
     <ClCompile Include="src\Anim_Directional.cpp" />
     <ClCompile Include="src\Anim_DirectionRows.cpp" />
@@ -192,6 +201,18 @@
     <ClCompile Include="src\WorldManager.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="src\C_Skeleton.h" />
+    <ClInclude Include="src\S_SkeletonAnimation.h" />
+    <ClInclude Include="src\SkeletonAnimMath.h" />
+    <ClInclude Include="src\SkeletonClipMap.h" />
+    <ClInclude Include="src\SkeletonManager.h" />
+    <ClInclude Include="src\SkeletonTypes.h" />
+    <ClInclude Include="src\SimulationTime.h" />
+    <ClInclude Include="src\JobSystem.h" />
+    <ClInclude Include="src\dev\Profiler.h" />
+    <ClInclude Include="src\dev\TracyGL.h" />
+    <ClInclude Include="src\lighting\Lighting.h" />
+    <ClInclude Include="src\lighting\Occlusion.h" />
     <ClInclude Include="src\Anim_Base.h" />
     <ClInclude Include="src\Anim_Directional.h" />
     <ClInclude Include="src\Anim_DirectionRows.h" />

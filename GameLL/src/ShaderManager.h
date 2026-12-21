@@ -1,4 +1,5 @@
 #pragma once
+#include "dev/Profiler.h"
 #include "SFML/Graphics.hpp"
 #include "ResourceManager.h"
 
@@ -9,6 +10,7 @@ public:
     }
 
     sf::Shader *Load(const std::string &i_path) {
+        GAMELL_PROFILE_SCOPE_TEXT("ShaderManager::Load", i_path);
         sf::Shader *shader = new sf::Shader();
         std::string path = Utils::GetWorkingDirectory() + i_path;
         if (!shader->loadFromFile(path, sf::Shader::Fragment)) {

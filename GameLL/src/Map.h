@@ -4,6 +4,8 @@
 #include "EntityManagerNew.h"
 #include "Materials/Materials.h"
 #include "TileBatch.h"
+#include "lighting/Occlusion.h"
+#include <map>
 #include <fstream>
 #include <unordered_map>
 
@@ -106,6 +108,7 @@ struct TileInfo {
     SharedContext *m_context;
     std::string m_texture;
     bool m_solid;
+    Lighting::Material m_shadow;
     std::vector<Materials::MaterialType> m_materialTags;
     sf::FloatRect m_collisionBounds{0.f, 0.f, Sheet::Tile_Size, Sheet::Tile_Size};
     bool m_hasCustomCollisionBounds = false;
@@ -114,6 +117,7 @@ struct TileInfo {
 
 struct Tile {
     TileInfo *m_properties;
+    sf::Vector2u m_cell{}; // placement only, independent of painter order
     bool m_checkout;
     std::string m_checkoutMap;
     int m_linkedEntity = -1;
@@ -199,11 +203,19 @@ public:
     bool IsPlayerEntity(int i_id) const;
 
     Tile *GetTile(unsigned int i_x, unsigned int i_y, unsigned int i_layer);
+    void InvalidateTileVisual(unsigned x, unsigned y, unsigned layer);
+    unsigned OccupiedLayers(int x, int y) const;
 
     // True if tile (x, y) is solid on any layer, as movement collision treats it;
-    // o_bounds then holds its solid part in tile-local coordinates. Shots and
-    // light are stopped by the same tiles.
+    // o_bounds holds its solid part in tile-local coordinates. Gameplay only.
     bool SolidTileBounds(int i_x, int i_y, sf::FloatRect &o_bounds);
+
+    // Runtime/editor shadow edits do not mutate collision or draw order.
+    Lighting::Field &ShadowField();
+    void InvalidateShadows() { m_shadowDirty = true; }
+    void SetTileShadow(TileInfo &tile, Lighting::Material material);
+    void SetShadowObject(const std::string &name, std::vector<Lighting::Shape> shapes);
+    const auto &ShadowObjects() const { return m_objects; }
 
     const std::unordered_map<std::string, TileSet> &GetTilesets();
 
@@ -247,6 +259,9 @@ private:
     std::string m_mapFileName;
     std::unordered_map<std::string, TileSet> m_tilesets;
     std::unordered_map<std::string, std::string> m_tilesetPaths;
+    Lighting::Field m_shadowField;
+    bool m_shadowDirty = true;
+    std::map<std::string, std::vector<Lighting::Shape>> m_objects;
     TileMap m_tilemap;
     sf::Sprite m_background;
     TileInfo m_defaultTile;
@@ -258,7 +273,22 @@ private:
     std::vector<EntityPlacement> m_entityPlacements;
     // TILE lines whose tileset could not be loaded here; saved back unchanged.
     std::vector<std::string> m_unloadedTiles;
-    TileBatch m_tileBatch; // reused every frame: one draw call per tileset texture
+    static constexpr unsigned ChunkSide = 8;
+    struct TileChunk {
+        TileBatch geometry;
+        std::vector<Tile *> linked;
+    };
+    struct VisibleTiles {
+        sf::IntRect range;
+        TileBatch geometry;
+        std::vector<Tile *> linked;
+        bool dirty = true;
+    };
+    std::unordered_map<TileId, TileChunk> m_chunks;
+    VisibleTiles m_visible[Sheet::Num_Layers];
+    TileBatch m_dynamicTiles;
+    std::unordered_map<TileId, unsigned> m_occupied;
+    void ClearTileCache();
 
     EntityPlacement *FindPlacement(int id);
 

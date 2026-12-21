@@ -1,3 +1,4 @@
+#include "dev/Profiler.h"
 #include "EventManager.h"
 #include "StateManager.h"
 #include "InputNames.h"
@@ -55,6 +56,7 @@ bool EventManager::AddDynamicBinding(const std::string &i_name, EventType i_type
 
 //handling of main events 
 void EventManager::HandleEvent(sf::Event &i_event) {
+    GAMELL_PROFILE_FUNCTION();
     if (m_capture && (i_event.type == sf::Event::KeyPressed || i_event.type == sf::Event::MouseButtonPressed ||
                       i_event.type == sf::Event::JoystickButtonPressed)) {
         auto capture = std::move(m_capture);
@@ -113,6 +115,7 @@ void EventManager::HandleEvent(sf::Event &i_event) {
 }
 
 void EventManager::HandleEvent(GUI_Event &i_event) {
+    GAMELL_PROFILE_FUNCTION();
     for (auto &b_itr: m_bindings) {
         Binding *b = b_itr.second;
         for (auto &e_itr: b->m_events) {
@@ -139,6 +142,7 @@ void EventManager::HandleEvent(GUI_Event &i_event) {
 }
 
 void EventManager::Update() {
+    GAMELL_PROFILE_SCOPE("Input / update bindings");
     if (!m_hasFocus) { return; }
     for (auto &b_itr: m_bindings) {
         Binding *bind = b_itr.second;
@@ -236,6 +240,7 @@ Binding *EventManager::ParseBinding(const std::string &i_line, std::string &o_er
 }
 
 void EventManager::LoadBindings() {
+    GAMELL_PROFILE_FUNCTION();
     std::ifstream bindings(Utils::GetWorkingDirectory() + "nav/binding_config.cfg");
     if (!bindings.is_open()) {
         std::cerr << "! Can not open nav/binding_config.cfg: no controls are bound" << std::endl;

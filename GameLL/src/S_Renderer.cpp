@@ -1,10 +1,97 @@
+#include "dev/Profiler.h"
+#include "dev/TracyGL.h"
+#include "World.h"
 #include "S_Renderer.h"
 #include <cmath>
+#include <chrono>
+#include <array>
 #include "C_Interactable.h"
 #include "C_Collidable.h"
 #include "C_HP.h"
 #include "C_State.h"
 #include "C_Weapon.h"
+#include "C_Skeleton.h"
+#include <openbone/document.hpp>
+
+namespace {
+    sf::Color RigColor(const openbone::RGBA &i_rgba) {
+        const auto channel = [](double value) {
+            return static_cast<sf::Uint8>(
+                std::lround(std::clamp(value, 0.0, 1.0) * 255.0)
+            );
+        };
+
+        return {
+            channel(i_rgba[0]),
+            channel(i_rgba[1]),
+            channel(i_rgba[2]),
+            channel(i_rgba[3])
+        };
+    }
+
+    bool DrawSkeleton(sf::RenderTarget &i_target, C_Skeleton &i_rig,
+                      sf::Vector2f i_origin
+    ) {
+        auto *instance = i_rig.GetInstance();
+        auto *resource = i_rig.GetActiveResource();
+        if (!instance || !resource) {
+            return false;
+        }
+        const auto list = instance->drawList();
+        if (list.items.empty() || !list.clips.empty()) {
+            return false;
+        }
+        std::vector<const sf::Texture *> textures;
+        textures.reserve(list.items.size());
+        for (const auto &item: list.items) {
+            const auto count = item.vertices.size() / 2;
+            if (!item.texture || item.indices.empty() ||
+                item.vertices.size() % 2 != 0 ||
+                item.uvs.size() != item.vertices.size() ||
+                item.dark || item.isParticles || item.text ||
+                (item.blend != openbone::BlendMode::Normal &&
+                 item.blend != openbone::BlendMode::Additive) ||
+                std::any_of(item.indices.begin(), item.indices.end(),
+                            [count](auto index) { return index >= count; })) {
+                return false;
+            }
+            const auto *texture = resource->GetTexture(item.texture->id,
+                                                       item.texture->src);
+            if (!texture) {
+                return false;
+
+            }
+             textures.push_back(texture);
+        }
+        std::vector<sf::Vertex> triangles;
+        for (std::size_t i = 0; i < list.items.size(); ++i) {
+            const auto &item = list.items[i];
+            const auto *texture = textures[i];
+            const auto size = texture->getSize();
+            const auto color = RigColor(item.color);
+            triangles.clear();
+            triangles.reserve(item.indices.size());
+            for (const auto index: item.indices) {
+                const std::size_t v = 2 *
+                                      static_cast<std::size_t>(index);
+                triangles.emplace_back(
+                    i_rig.RigToWorld(
+                               i_origin, {item.vertices[v], item.vertices[v + 1]}),
+                    color, sf::Vector2f(item.uvs[v] * size.x,
+                                        item.uvs[v + 1] * size.y
+
+                    )
+                );
+            }
+            sf::RenderStates states(texture);
+            states.blendMode = item.blend == openbone::BlendMode::Additive ? sf::BlendAdd : sf::BlendAlpha;
+            i_target.draw(triangles.data(), triangles.size(),
+                          sf::Triangles, states);
+        }
+        return true;
+    }
+}
+
 
 S_Renderer::S_Renderer(SystemManager *i_systemMgr) : S_Base(System::Renderer, i_systemMgr) {
     Bitmask req;
@@ -41,6 +128,7 @@ void S_Renderer::HandleEvent(const EntityId &i_entity, const EntityEvent &i_even
 }
 
 void S_Renderer::Notify(const Message &i_message) {
+    GAMELL_PROFILE_SCOPE("S_Renderer::Notify");
     if (HasEntity(i_message.m_receiver)) {
         EntityMessage m = (EntityMessage) i_message.m_type;
         switch (m) {
@@ -61,78 +149,192 @@ void S_Renderer::Render(Window *window, unsigned int layer) {
     Render(*scene, scene->getView(), layer);
 }
 
-void S_Renderer::Render(
-    sf::RenderTarget &target,
-    const sf::View &view,
-    unsigned int layer
-) {
-    EntityManagerNew *entities = m_systemMgr->GetEntityManager();
+void S_Renderer::Prepare(const sf::View &view) {
+    GAMELL_PROFILE_SCOPE("Rendering / prepare sprite commands");
+
+    m_layers.resize(Sheet::Num_Layers);
+    for (auto &layer: m_layers) {
+        layer.clear();
+    }
+
+    auto *entities = m_systemMgr->GetEntityManager();
     if (!entities) {
         return;
     }
 
-    const sf::Vector2f center = view.getCenter();
-    const sf::Vector2f size = view.getSize();
+    const auto half = view.getSize() * 0.5f;
+    const auto radians = view.getRotation() * 0.01745329252f;
+    const auto cosine = std::abs(std::cos(radians));
+    const auto sine = std::abs(std::sin(radians));
 
-    const sf::FloatRect visible(
-        center.x - size.x * 0.5f,
-        center.y - size.y * 0.5f,
-        size.x,
-        size.y
+    const sf::Vector2f extent(
+        cosine * half.x + sine * half.y,
+        sine * half.x + cosine * half.y
     );
+    const sf::FloatRect visible(view.getCenter() - extent, extent * 2.f);
 
-    const sf::View previousView = target.getView();
-    target.setView(view);
-
-    for (EntityId entity: m_entities) {
-        auto *position = entities->GetComponent<C_Position>(
-            entity, Component::Position);
-
+    for (auto id: m_entities) {
         auto *component = entities->GetComponent<C_SpriteSheet>(
-            entity, Component::SpriteSheet);
-
-        if (!position || !component) {
-            continue;
-        }
-
-        SpriteSheet *sheet = component->GetSpriteSheet();
+            id, Component::SpriteSheet
+        );
+        auto *sheet = component ? component->GetSpriteSheet() : nullptr;
         if (!sheet) {
             continue;
         }
 
-        // Actual bounds include the sprite's origin, scale and rotation.
-        if (!visible.intersects(sheet->GetSprite()->getGlobalBounds())) {
+        auto *position = entities->GetComponent<C_Position>(
+            id, Component::Position
+        );
+        if (!position) {
             continue;
         }
 
-        bool useParts = true;
+        auto *actor = entities->GetComponent<C_Interactable>(
+            id, Component::Interactable
+        );
+        const bool door = actor && actor->GetType() == InteractionType::Door;
 
-        auto *interaction = entities->GetComponent<C_Interactable>(
-            entity, Component::Interactable);
+        auto *skeleton = entities->GetComponent<C_Skeleton>(
+            id, Component::Skeleton
+        );
+        const bool useSkeleton = skeleton && skeleton->IsActive() && !door;
 
-        if (interaction &&
-            interaction->GetType() == InteractionType::Door) {
-            useParts = !interaction->GetDoorOpened();
+        if (!useSkeleton &&
+            !visible.intersects(sheet->GetSprite()->getGlobalBounds())) {
+            GAMELL_PROFILE_COUNT(culled, 1);
+            continue;
         }
-        // A soft contact shadow under characters and items grounds them in the
-        // scene instead of letting them float over the floor.
-        if (m_contactShadows && position->getElevation() == layer &&
-            !(interaction && interaction->GetType() == InteractionType::Door)) {
-            if (auto *body = entities->GetComponent<C_Collidable>(entity, Component::Collidable)) {
-                const sf::FloatRect box = body->GetCollidable();
-                DrawContactShadow(target, {box.left + box.width * 0.5f, box.top + box.height - 1.f}, box.width * 0.62f);
+
+        GAMELL_PROFILE_COUNT(visible, 1);
+
+        const Command cmd{id, position, sheet, !door || !actor->GetDoorOpened(), door};
+        const long long base = position->getElevation();
+
+        auto queue = [&](long long layer) {
+            if (layer < 0 || layer >= Sheet::Num_Layers) {
+                return;
+            }
+
+            auto &list = m_layers[static_cast<std::size_t>(layer)];
+            if (list.empty() || list.back().id != id) {
+                GAMELL_PROFILE_COUNT(spriteGrowth, list.size() == list.capacity());
+                list.push_back(cmd);
+            }
+        };
+
+        queue(base);
+        if (cmd.parts) {
+            for (const auto &part: sheet->Parts()) {
+                queue(base + part.layerOffset);
             }
         }
-        sheet->DrawOnLayer(
-            target,
-            position->getElevation(),
-            layer,
-            useParts
-        );
-        auto *collidable = entities->GetComponent<C_Collidable>(entity, Component::Collidable);
-        auto *health = entities->GetComponent<C_HP>(entity, Component::HP);
-        //for rendering hitboxes
+    }
+}
+
+void S_Renderer::RenderWorld(sf::RenderTarget &target, const sf::View &view, World *world) {
+    const auto previous = target.getView();
+    target.setView(view);
+    Prepare(view);
+    for (unsigned layer = 0; layer < Sheet::Num_Layers; ++layer) {
+        if (world) { world->Draw(target, view, layer); }
+        DrawPrepared(target, layer);
+    }
+    target.setView(previous);
+}
+
+void S_Renderer::Render(sf::RenderTarget &target, const sf::View &view, unsigned layer) {
+    if (layer >= Sheet::Num_Layers) { return; }
+    const auto previous = target.getView();
+    target.setView(view);
+    Prepare(view);
+    DrawPrepared(target, layer);
+    target.setView(previous);
+}
+
+void S_Renderer::DrawPrepared(sf::RenderTarget &target, unsigned layer) {
+    GAMELL_PROFILE_SCOPE_VALUE("Rendering / entity layer", layer);
+    if (m_layers[layer].empty()) { return; }
+    GAMELL_PROFILE_SCOPE("Rendering / cull and draw sprites");
+    GAMELL_PROFILE_GPU("GPU / Sprite layer");
+    auto *entities = m_systemMgr->GetEntityManager();
+    const sf::Texture *texture = nullptr;
+    m_vertices.clear();
+    auto flush = [&] {
+        if (m_vertices.empty()) { return; }
+        GAMELL_PROFILE_SCOPE("Rendering / sprite batch");
+#ifdef TRACY_ENABLE
+        const auto start = std::chrono::steady_clock::now();
+#endif
+        if (m_vertices.size() == 6) {
+            // A lone quad uses SFML's four-vertex fast path.
+            m_vertices[3] = m_vertices[5];
+            target.draw(m_vertices.data(), 4, sf::TriangleStrip, sf::RenderStates(texture));
+            GAMELL_PROFILE_COUNT(spriteVertices, 4);
+        } else {
+            target.draw(m_vertices.data(), m_vertices.size(), sf::Triangles, sf::RenderStates(texture));
+            GAMELL_PROFILE_COUNT(spriteVertices, m_vertices.size());
+        }
+        GAMELL_PROFILE_COUNT(spriteSubmitMs, (std::chrono::duration<double,std::milli>(
+                                 std::chrono::steady_clock::now()-start).count()));
+        GAMELL_PROFILE_COUNT(spriteBatches, 1);
+        GAMELL_PROFILE_COUNT(spriteTextures, texture != nullptr);
+        GAMELL_PROFILE_COUNT(spriteDraws, 1);
+        GAMELL_PROFILE_COUNT(vertices, m_vertices.size() == 6 ? 4 : m_vertices.size());
+        GAMELL_PROFILE_COUNT(bindings, texture != nullptr);
+        m_vertices.clear();
+    };
+    for (const auto &cmd: m_layers[layer]) {
+        auto *position = cmd.position;
+        auto *sheet = cmd.sheet;
+        const bool useParts = cmd.parts;
+        const auto entity = cmd.id;
+        const auto base = position->getElevation();
+        auto *collidable = layer == base
+                               ? entities->GetComponent<C_Collidable>(entity, Component::Collidable)
+                               : nullptr;
+        auto *skeleton = entities->GetComponent<C_Skeleton>(
+     entity, Component::Skeleton
+ );
+
+        bool drewSkeleton = false;
+        if (skeleton && skeleton->IsActive() && layer == base && !cmd.door) {
+            flush();
+            drewSkeleton = DrawSkeleton(target, *skeleton, position->GetPosition());
+        }
+
+        if (!drewSkeleton) {
+            sf::Vector2f offset;
+            const auto *atlas = sheet->PackedTexture(offset);
+            const auto *next = atlas ? atlas : sheet->GetSprite()->getTexture();
+            if (texture != next) {
+                flush();
+                texture = next;
+            }
+
+#ifdef TRACY_ENABLE
+            const auto capacity = m_vertices.capacity();
+#endif
+
+            if (m_contactShadows && collidable && !cmd.door) {
+                const auto &box = collidable->GetCollidable();
+                const sf::Vector2f feet(
+                    box.left + box.width * 0.5f,
+                    box.top + box.height - 1.f
+                );
+                if (!atlas) {
+                    flush();
+                }
+                DrawContactShadow(target, feet, box.width * 0.62f, atlas != nullptr);
+            }
+
+            const auto start = m_vertices.size();
+            sheet->AppendLayer(m_vertices, base, layer, useParts, offset);
+            GAMELL_PROFILE_COUNT(spriteGrowth, m_vertices.capacity() != capacity);
+            GAMELL_PROFILE_COUNT(packedSprites, atlas && m_vertices.size() != start);
+            GAMELL_PROFILE_COUNT(sprites, (m_vertices.size() - start) / 6);
+        }
         if (!collidable) { continue; }
+        if (m_showHitBox || m_showHealthBar) { flush(); }
         if (m_showHitBox && layer == position->getElevation()) {
             auto outline = [&](const sf::FloatRect &bounds) {
                 if (bounds.width <= 0 || bounds.height <= 0) { return; }
@@ -147,6 +349,7 @@ void S_Renderer::Render(
                 for (const auto &post: sheet->OpenDoorPosts(position->GetPosition())) { outline(post); }
             } else { outline(collidable->GetCollidable()); }
         }
+        auto *health = entities->GetComponent<C_HP>(entity, Component::HP);
         if (!health) { continue; }
         if (m_showHealthBar && layer == position->getElevation()) {
             sf::RectangleShape *hp = health->GetHealthBar();
@@ -175,8 +378,8 @@ void S_Renderer::Render(
             // so lighting and post-processing do not dim it.
         }
     }
-
-    target.setView(previousView);
+    flush();
+    m_layers[layer].clear();
 }
 
 void S_Renderer::LoadMaterial(const std::string &i_materialName) {
@@ -217,6 +420,7 @@ void S_Renderer::SetSheetDirection(const EntityId &i_entity, const Direction &i_
 }
 
 void S_Renderer::SortDrawables() {
+    GAMELL_PROFILE_SCOPE("S_Renderer::SortDrawables");
     EntityManagerNew *entityMgr = m_systemMgr->GetEntityManager();
     std::sort(m_entities.begin(), m_entities.end(), [entityMgr](unsigned int i_1, unsigned int i_2) {
         auto pos1 = entityMgr->GetComponent<C_Position>(i_1, Component::Position);
@@ -228,17 +432,89 @@ void S_Renderer::SortDrawables() {
     });
 }
 
-void S_Renderer::DrawContactShadow(sf::RenderTarget &i_target, sf::Vector2f i_feet, float i_radiusX) {
-    if (i_radiusX <= 0.f) { return; }
-    constexpr int segments = 20;
-    const float radiusY = i_radiusX * 0.32f;
+void S_Renderer::DrawContactShadow(
+    sf::RenderTarget &target,
+    sf::Vector2f feet,
+    float radius,
+    bool packed
+) {
+    if (radius <= 0.f) {
+        return;
+    }
+
+    static constexpr int segments = 20;
+
+    static const std::array<sf::Vector2f, segments + 1> ring = [] {
+        std::array<sf::Vector2f, segments + 1> points{};
+
+        for (int i = 0; i <= segments; ++i) {
+            const float a = 6.2831853f * i / segments;
+
+            points[i] = sf::Vector2f(
+                std::cos(a),
+                std::sin(a) * .32f
+            );
+        }
+
+        return points;
+    }();
+
+    // Reserved opaque white texel in the texture atlas.
+    const sf::Vector2f white(.5f, .5f);
+
     m_shadow.setPrimitiveType(sf::TriangleFan);
     m_shadow.resize(segments + 2);
-    m_shadow[0] = sf::Vertex(i_feet, sf::Color(0, 0, 0, 120));
+
+    m_shadow[0] = sf::Vertex(
+        feet,
+        sf::Color(0, 0, 0, 120),
+        white
+    );
+
     for (int i = 0; i <= segments; ++i) {
-        const float angle = 6.2831853f * static_cast<float>(i) / segments;
-        m_shadow[i + 1] = sf::Vertex(i_feet + sf::Vector2f(std::cos(angle) * i_radiusX, std::sin(angle) * radiusY),
-                                     sf::Color(0, 0, 0, 0));
+        const sf::Vector2f position = feet + ring[i] * radius;
+
+        m_shadow[i + 1] = sf::Vertex(
+            position,
+            sf::Color::Transparent,
+            white
+        );
     }
-    i_target.draw(m_shadow, sf::BlendAlpha);
+
+    if (packed) {
+        for (int i = 0; i < segments; ++i) {
+            m_vertices.insert(
+                m_vertices.end(),
+                {
+                    m_shadow[0],
+                    m_shadow[i + 1],
+                    m_shadow[i + 2]
+                }
+            );
+        }
+
+        return;
+    }
+
+    GAMELL_PROFILE_SCOPE("Sprites / separate contact shadow");
+
+#ifdef TRACY_ENABLE
+    const auto start = std::chrono::steady_clock::now();
+#endif
+
+    target.draw(m_shadow, sf::BlendAlpha);
+
+#ifdef TRACY_ENABLE
+    GAMELL_PROFILE_COUNT(
+        spriteSubmitMs,
+        (std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - start
+        ).count())
+    );
+#endif
+
+    GAMELL_PROFILE_COUNT(spriteDraws, 1);
+    GAMELL_PROFILE_COUNT(shadowDraws, 1);
+    GAMELL_PROFILE_COUNT(spriteVertices, segments + 2);
+    GAMELL_PROFILE_COUNT(vertices, segments + 2);
 }

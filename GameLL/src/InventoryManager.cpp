@@ -1,3 +1,4 @@
+#include "dev/Profiler.h"
 #include "InventoryManager.h"
 #include "ItemManager.h"
 #include "CraftManager.h"
@@ -19,6 +20,7 @@ InventoryManager::~InventoryManager() {
 }
 
 bool InventoryManager::AddItem(Items::ItemId i_itemId, int i_amount) {
+    GAMELL_PROFILE_SCOPE("InventoryManager::AddItem");
     if (!m_itemManager || i_amount <= 0) {
         return false;
     }
@@ -72,6 +74,7 @@ void InventoryManager::EquipWeapon(Items::ItemId i_itemId) {
 }
 
 bool InventoryManager::Use(std::size_t &i_slot) {
+    GAMELL_PROFILE_SCOPE("InventoryManager::Use");
     if (!m_context) { return false; }
     if (!m_itemManager) { return false; }
     if (!m_context->m_world) { return false; }
@@ -104,6 +107,7 @@ bool InventoryManager::Use(std::size_t &i_slot) {
 }
 
 bool InventoryManager::RemoveItem(Items::ItemId i_itemId, int i_amount) {
+    GAMELL_PROFILE_SCOPE("InventoryManager::RemoveItem");
     if (!m_itemManager || i_amount <= 0) { return false; }
     for (std::size_t index = 0; index < m_inventorySlots.size(); ++index) {
         InventorySlot &slot = m_inventorySlots[index];
@@ -159,6 +163,7 @@ bool InventoryManager::RemoveFromSlot(std::size_t i_slot, int i_amount) {
 }
 
 bool InventoryManager::MoveItem(std::size_t i_from, std::size_t i_to) {
+    GAMELL_PROFILE_SCOPE("InventoryManager::MoveItem");
     if (i_from >= m_inventorySlots.size() || i_to >= m_inventorySlots.size()) {
         return false;
     }
@@ -200,6 +205,7 @@ bool InventoryManager::HasItem(const Items::ItemId &i_item) {
 }
 
 bool InventoryManager::Craft(Items::ItemId i_first, Items::ItemId i_second) {
+    GAMELL_PROFILE_SCOPE("InventoryManager::Craft");
     if (!m_itemManager || !m_craftManager) { return false; }
     const Items::ItemDef *first = m_itemManager->GetItemDef(i_first);
     const Items::ItemDef *second = m_itemManager->GetItemDef(i_second);
@@ -220,6 +226,7 @@ bool InventoryManager::Craft(Items::ItemId i_first, Items::ItemId i_second) {
 }
 
 bool InventoryManager::Rearrange() {
+    GAMELL_PROFILE_SCOPE("InventoryManager::Rearrange");
     const std::vector<InventorySlot> originalSlots = m_inventorySlots;
     m_inventorySlots.assign(originalSlots.size(), InventorySlot{});
     for (std::size_t index = 0; index < originalSlots.size(); ++index) {

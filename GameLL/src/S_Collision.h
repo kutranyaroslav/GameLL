@@ -44,5 +44,6 @@ private:
     void EntityCollisions();
 
     Map *m_gameMap;
+    Collisions m_candidates;
     World *m_world;
 };

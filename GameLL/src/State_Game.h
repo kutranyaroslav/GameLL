@@ -4,6 +4,7 @@
 #include "Anim_Directional.h"
 #include "Map.h"
 #include "C_Position.h"
+#include "S_Weapon.h"
 
 
 class State_Game : public BaseState {
@@ -68,9 +69,9 @@ public:
     bool IsAiming();
 
 private:
-    void DrawReticle(sf::RenderWindow &i_window, Window &i_wind);
+    void DrawReticle(sf::RenderWindow &i_window, Window &i_wind, const S_Weapon::HudInfo &info);
 
-    void DrawWeaponHud(sf::RenderWindow &i_window, Window &i_wind);
+    void DrawWeaponHud(sf::RenderWindow &i_window, Window &i_wind, S_Weapon &weapons, const S_Weapon::HudInfo &info);
 
     void DrawControlsLegend(sf::RenderWindow &i_window, Window &i_wind);
 
@@ -96,6 +97,13 @@ private:
     float m_messageTime = 0.f;  // seconds left on screen
     sf::Font *m_hudFont = nullptr;
     sf::Text m_hudText;
+    S_Weapon::HudInfo m_labelInfo;
+    sf::Vector2u m_labelSize;
+    std::string m_grenadeLabel, m_hintKey;
+    int m_grenadeCount = -1;
+    float m_barTop = 0.f;
+    std::vector<sf::Text> m_legendLabels;
+    sf::Text m_hudLabels[5]; // independent glyph caches for persistent labels
     sf::VertexArray m_hudShapes{sf::Triangles};
 
     void UpdateCamera();

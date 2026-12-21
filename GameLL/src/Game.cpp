@@ -1,4 +1,6 @@
+#include "dev/Profiler.h"
 #include "Game.h"
+#include "SimulationTime.h"
 #include <filesystem>
 #include "MapGenerator.h"
 #include "S_Sound.h"
@@ -15,6 +17,8 @@
 #include <sstream>
 #include <unordered_map>
 #include <algorithm>
+#include <cstdlib>
+#include "C_SpriteSheet.h"
 
 Game::Game() : m_window(),
                m_stateManager(&m_context),
@@ -24,6 +28,7 @@ Game::Game() : m_window(),
                m_craftManager(&m_itemManager), m_inventoryManager(&m_itemManager, &m_craftManager) {
     manualFrame = 0;
     m_systemManager.SetEntityManager(&m_entityManager);
+    m_context.m_jobs = &m_jobs;
     m_context.m_wind = &m_window;
     m_context.m_eventManager = m_window.GetEventManager();
     m_context.m_eventManager->SetContext(&m_context);
@@ -40,6 +45,7 @@ Game::Game() : m_window(),
     m_context.m_itemManager = &m_itemManager;
     m_context.m_inventoryManager = &m_inventoryManager;
     m_context.m_craftManager = &m_craftManager;
+    m_context.m_skeletonManager = &m_skeletonManager;
     //to load materials for interaction object we must do it here 
     m_systemManager.GetSystem<S_Interaction>(System::Interaction)->LoadMaterials();
     //TO DO Erase after developement done
@@ -55,6 +61,7 @@ Game::Game() : m_window(),
 }
 
 void Game::ApplySettings() {
+    GAMELL_PROFILE_SCOPE("Settings / apply");
     Settings &settings = Settings::Get();
     settings.Load();
     m_window.SetFramePacing(settings.m_verticalSync, settings.m_frameLimit);
@@ -66,6 +73,7 @@ void Game::ApplySettings() {
 }
 
 Game::~Game() {
+    m_jobs.Shutdown();
     // State GUI/font/event resources must be released while their managers live.
     m_stateManager.ClearStates();
     m_fontManager.ReleaseResource("Main");
@@ -73,6 +81,7 @@ Game::~Game() {
 }
 
 void Game::Update() {
+    GAMELL_PROFILE_SCOPE("Game / update");
     m_window.Update();
     // Alt-tabbing away mid-game pauses it, as players expect.
     const bool focused = m_window.IsFocused();
@@ -84,20 +93,25 @@ void Game::Update() {
     // A long frame (loading a map, dragging the window, a debugger pause) must not
     // move the simulation in one huge step: cap it, then advance in steps of at
     // most 1/60 s so movement and collision stay stable at any frame rate.
-    constexpr float maxFrame = 0.25f;
-    constexpr float maxStep = 1.f / 60.f;
-    const float frame = std::min(m_elapsed.asSeconds(), maxFrame);
+    const float frame = SimulationTime::Clamp(m_elapsed).asSeconds();
+    GAMELL_PROFILE_COUNT(discardedUs, (m_elapsed - SimulationTime::Clamp(m_elapsed)).asMicroseconds());
+    GAMELL_PROFILE_COUNT(renderSeconds, m_elapsed.asMicroseconds() / 1.e6);
     m_context.m_guiManager->Update(frame);
-    GUI_Event event;
-    while (m_context.m_guiManager->PollEvent(event)) {
-        m_window.GetEventManager()->HandleEvent(event);
+    {
+        GAMELL_PROFILE_SCOPE("GUI / event processing");
+        GUI_Event event;
+        while (m_context.m_guiManager->PollEvent(event)) {
+            m_window.GetEventManager()->HandleEvent(event);
+        }
     }
-    const int steps = std::max(1, static_cast<int>(std::ceil(frame / maxStep)));
-    const float step = frame / static_cast<float>(steps);
-    for (int i = 0; i < steps; ++i) {
-        m_stateManager.Update(sf::seconds(step));
-        m_world.Update(step);
-    }
+    const int steps = SimulationTime::Advance(m_elapsed, [this](sf::Time dt) {
+        if (m_smokeActive && m_smokeRate) { m_smokeSimUs += dt.asMicroseconds(); }
+        GAMELL_PROFILE_SCOPE("Simulation / substep");
+        m_stateManager.Update(dt);
+        m_world.Update(dt.asSeconds());
+    });
+    GAMELL_PROFILE_PLOT("Simulation / steps", steps);
+    (void)steps;
     m_soundManager.Update(frame);
     m_window.GetFeedback().Update(frame);
 }
@@ -107,6 +121,7 @@ Window *Game::getWindow() {
 }
 
 void Game::Render() {
+    GAMELL_PROFILE_SCOPE("Game / rendering");
     // Menus and the editor draw only GUI: skip the scene, light map, bloom and
     // composite passes when no visible state draws the world.
     const bool drawScene = m_stateManager.VisibleStatesDrawScene();
@@ -123,6 +138,7 @@ void Game::Render() {
     m_stateManager.DrawAboveGUI();
 
     if (!m_pendingScreenshot.empty()) {
+        GAMELL_PROFILE_SCOPE("Screenshot / GPU readback and save");
         sf::RenderWindow *window = m_window.GetRenderWindow();
         sf::Texture capture;
         if (capture.create(window->getSize().x, window->getSize().y)) {
@@ -137,7 +153,21 @@ void Game::Render() {
 }
 
 void Game::LateUpdate() {
+    GAMELL_PROFILE_SCOPE("Game / late update");
     m_stateManager.ProcessRequests();
+#ifdef TRACY_ENABLE
+    const auto sample = m_jobs.Sample();
+    GAMELL_PROFILE_PLOT("Jobs / pending at frame end", sample.pending);
+    GAMELL_PROFILE_PLOT("Jobs / peak queue depth", sample.peakQueued);
+    GAMELL_PROFILE_PLOT("Jobs / queued at frame end", sample.queued);
+    GAMELL_PROFILE_PLOT("Jobs / peak concurrent workers", sample.peakRunning);
+    GAMELL_PROFILE_PLOT("Jobs / enqueue ms", sample.submitMs);
+    GAMELL_PROFILE_PLOT("Jobs / completed", sample.jobs);
+    GAMELL_PROFILE_PLOT("Jobs / worker count", m_jobs.Workers());
+    GAMELL_PROFILE_PLOT("Jobs / worker active ms", sample.workerMs);
+    GAMELL_PROFILE_PLOT("Jobs / utilization percent", sample.utilization);
+    GAMELL_PROFILE_PLOT("Jobs / main wait ms", sample.waitMs);
+#endif
     AdvanceSmokeScript();
     CheckVerticalSync();
     RestartClock();
@@ -214,6 +244,13 @@ bool Game::SetSmokeScript(const std::string &i_script) {
     // Measure the engine, not the display: no vertical sync or frame cap, and
     // leave the player's saved settings alone.
     m_window.SetFramePacing(false, 0);
+    // Optional real-time smoke pacing. Normal gameplay and uncapped benchmarks
+    // never sleep here. Use absolute deadlines so rounding does not accumulate.
+    if (const char *value = std::getenv("GAMELL_SMOKE_FPS")) {
+        char *end = nullptr;
+        const auto rate = std::strtoul(value,&end,10);
+        if (end != value && !*end && rate >= 1 && rate <= 1000) { m_smokeRate = unsigned(rate); }
+    }
     Settings::Get().SetSavingEnabled(false);
     m_smokeSteps = std::move(steps);
     m_smokeStep = 0;
@@ -293,12 +330,36 @@ void Game::StartSmokeStep() {
 
 void Game::AdvanceSmokeScript() {
     if (!m_smokeActive) { return; }
+    if (m_smokeRate) {
+        m_smokeElapsedUs += m_elapsed.asMicroseconds();
+        if (m_smokeFrameMs.empty()) { m_paceClock.restart(); }
+        else {
+            const auto deadline = sf::microseconds(sf::Int64(m_smokeFrameMs.size())*1000000 / m_smokeRate);
+            const auto remaining = deadline - m_paceClock.getElapsedTime();
+            if (remaining > sf::Time::Zero) {
+                GAMELL_PROFILE_SCOPE("Smoke / pace");
+                sf::sleep(remaining);
+            }
+        }
+    }
     m_smokeFrameMs.push_back(m_frameClock.restart().asSeconds() * 1000.f);
     if (++m_smokeFrame < m_smokeSteps[m_smokeStep].m_frames) { return; }
     m_smokeFrame = 0;
     if (++m_smokeStep >= m_smokeSteps.size()) {
         m_smokeActive = false;
         PrintSmokeFrameStats();
+        if (m_smokeRate && m_world.GetCurrentMap()) {
+            const int player = m_world.GetCurrentMap()->GetPlayerId();
+            const auto sheet = player < 0 ? nullptr :
+                m_entityManager.GetComponent<C_SpriteSheet>(player,Component::SpriteSheet);
+            auto *clip = sheet && sheet->GetSpriteSheet() ? sheet->GetSpriteSheet()->GetCurrentAnim() : nullptr;
+            if (clip) {
+                std::cout << "Smoke timing: rate=" << m_smokeRate << " elapsed_us=" << m_smokeElapsedUs
+                          << " simulation_us=" << m_smokeSimUs << " clip=" << clip->GetName()
+                          << " period_us=" << clip->PeriodUs() << " transitions=" << clip->Transitions()
+                          << " frame=" << clip->GetCurrentFrame() << " phase_us=" << clip->PhaseUs() << std::endl;
+            }
+        }
         std::cout << "Smoke script finished" << std::endl;
         m_window.Close();
         return;
@@ -308,6 +369,10 @@ void Game::AdvanceSmokeScript() {
 
 void Game::RestartClock() {
     m_elapsed = m_clock.restart();
+    if (m_context.m_mapLoaded) {
+        m_context.m_mapLoaded = false;
+        m_elapsed = sf::Time::Zero;
+    }
 }
 
 bool Game::SetStartMap(const std::string &i_name) {

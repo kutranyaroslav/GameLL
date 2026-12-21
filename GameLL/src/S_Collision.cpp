@@ -1,3 +1,4 @@
+#include "dev/Profiler.h"
 #include "S_Collision.h"
 #include "C_Interactable.h"
 #include "C_Type.h"
@@ -68,54 +69,60 @@ void S_Collision::CheckOutOfBounds(C_Position *i_pos, C_Collidable *i_collidable
 
 void S_Collision::MapCollisions(const EntityId &i_entity, C_Position *i_pos, C_Collidable *i_col) {
     unsigned int TileSize = m_gameMap->GetTileSize();
-    Collisions c;
+    auto &c = m_candidates;
+    c.clear();
     sf::FloatRect EntityAABB = i_col->GetCollidable();
     int fromX = floor(EntityAABB.left / TileSize);
     int fromY = floor(EntityAABB.top / TileSize);
     int toX = ceil((EntityAABB.left + EntityAABB.width) / TileSize);
     int toY = ceil((EntityAABB.top + EntityAABB.height) / TileSize);
 
-    for (int x = fromX; x <= toX; x++) {
-        for (int y = fromY; y <= toY; y++) {
-            for (int l = 0; l < Sheet::Num_Layers; l++) {
-                Tile *t = m_gameMap->GetTile(x, y, l);
-                if (!t) { continue; }
-                //checks for collision with check out points 
-                if (t->m_checkout) {
-                    if (!m_world) { continue; }
-                    m_world->SwitchTo(t->m_checkoutMap);
-                }
-                if (t->m_linkedEntity != -1) {
-                    EntityManagerNew *entities = m_systemMgr->GetEntityManager();
-
-                    if (entities->HasComponent(
-                            t->m_linkedEntity, Component::Collidable) &&
-                        entities->HasComponent(t->m_linkedEntity, Component::SpriteSheet)) {
-                        // The linked entity owns collision for this placement.
-                        continue;
+    {
+        GAMELL_PROFILE_SCOPE("Collision / collect tile candidates");
+        for (int x = fromX; x <= toX; x++) {
+            for (int y = fromY; y <= toY; y++) {
+                const unsigned occupied = m_gameMap->OccupiedLayers(x,y);
+                for (unsigned l=0; (occupied >> l) != 0; ++l) {
+                    if (!(occupied & (1u << l))) { continue; }
+                    Tile *t = m_gameMap->GetTile(x, y, l);
+                    if (!t) { continue; }
+                    //checks for collision with check out points
+                    if (t->m_checkout) {
+                        if (!m_world) { continue; }
+                        m_world->SwitchTo(t->m_checkoutMap);
                     }
+                    if (t->m_linkedEntity != -1) {
+                        EntityManagerNew *entities = m_systemMgr->GetEntityManager();
+
+                        if (entities->HasComponent(
+                                t->m_linkedEntity, Component::Collidable) &&
+                            entities->HasComponent(t->m_linkedEntity, Component::SpriteSheet)) {
+                            // The linked entity owns collision for this placement.
+                            continue;
+                        }
+                    }
+
+                    if (!t->m_properties->m_solid) { continue; }
+                    const sf::FloatRect localBounds = t->m_properties->GetCollisionBounds();
+
+                    sf::FloatRect TileAABB(
+                        x * TileSize + localBounds.left,
+                        y * TileSize + localBounds.top,
+                        localBounds.width,
+                        localBounds.height
+                    );
+                    sf::FloatRect intersection;
+                    EntityAABB.intersects(TileAABB, intersection);
+                    float S = intersection.width * intersection.height;
+                    c.emplace_back(S, TileAABB, t->m_properties);
+                    break;
                 }
-
-                if (!t->m_properties->m_solid) { continue; }
-                const sf::FloatRect localBounds = t->m_properties->GetCollisionBounds();
-
-                sf::FloatRect TileAABB(
-                    x * TileSize + localBounds.left,
-                    y * TileSize + localBounds.top,
-                    localBounds.width,
-                    localBounds.height
-                );
-                sf::FloatRect intersection;
-                EntityAABB.intersects(TileAABB, intersection);
-                float S = intersection.width * intersection.height;
-                c.emplace_back(S, TileAABB, t->m_properties);
-                break;
             }
         }
     }
-
-
     if (c.empty()) { return; }
+    GAMELL_PROFILE_COUNT(candidates, c.size());
+    GAMELL_PROFILE_SCOPE("Collision / sort and resolve tiles");
     std::sort(c.begin(), c.end(), [](CollisionElement &i_1, CollisionElement &i_2) {
         return i_1.m_area > i_2.m_area;
     });
@@ -123,6 +130,7 @@ void S_Collision::MapCollisions(const EntityId &i_entity, C_Position *i_pos, C_C
     for (auto &col: c) {
         EntityAABB = i_col->GetCollidable();
         if (!EntityAABB.intersects(col.m_tileBounds)) { continue; }
+        GAMELL_PROFILE_COUNT(contacts, 1);
         float xDiff = ((EntityAABB.left + (EntityAABB.width / 2)) - (
                            col.m_tileBounds.left + (col.m_tileBounds.width / 2)));
         float yDiff = ((EntityAABB.top + (EntityAABB.height / 2)) - (
@@ -153,6 +161,7 @@ void S_Collision::MapCollisions(const EntityId &i_entity, C_Position *i_pos, C_C
 }
 
 void S_Collision::EntityCollisions() {
+    GAMELL_PROFILE_SCOPE("S_Collision::EntityCollisions");
     auto *entities = m_systemMgr->GetEntityManager();
     for (auto player: m_entities) {
         auto *playerType = entities->GetComponent<C_Type>(player, Component::Type);
@@ -162,6 +171,7 @@ void S_Collision::EntityCollisions() {
         auto resolve = [&](const sf::FloatRect &obstacle, bool post) {
             const auto box = collider->GetCollidable();
             if (!box.intersects(obstacle)) { return; }
+            GAMELL_PROFILE_COUNT(contacts, 1);
             const float dx = box.left + box.width * .5f - (obstacle.left + obstacle.width * .5f);
             const float dy = box.top + box.height * .5f - (obstacle.top + obstacle.height * .5f);
             const float pushX = dx > 0
@@ -204,6 +214,7 @@ void S_Collision::EntityCollisions() {
 }
 
 void S_Collision::Notify(const Message &i_message) {
+    GAMELL_PROFILE_SCOPE("S_Collision::Notify");
     EntityMessage m = (EntityMessage) i_message.m_type;
     switch (m) {
         case EntityMessage::Interaction_Completed: {

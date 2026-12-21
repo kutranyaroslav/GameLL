@@ -1,3 +1,4 @@
+#include "dev/Profiler.h"
 #include "GUI_Interface.h"
 #include "GUI_Manager.h"
 #include "GUI_Droplist.h"
@@ -268,6 +269,7 @@ void GUI_Interface::BeginMoving() {
 void GUI_Interface::StopMoving() { m_beingMoved = false; }
 
 void GUI_Interface::Redraw() {
+    GAMELL_PROFILE_SCOPE("GUI_Interface::Redraw");
     if (m_backdropTexture->getSize().x != m_styles[m_state].m_size.x ||
         m_backdropTexture->getSize().y != m_styles[m_state].m_size.y) {
         m_backdropTexture->create(m_styles[m_state].m_size.x, m_styles[m_state].m_size.y);
@@ -285,6 +287,7 @@ void GUI_Interface::Redraw() {
 }
 
 void GUI_Interface::RedrawContent() {
+    GAMELL_PROFILE_SCOPE("GUI_Interface::RedrawContent");
     if (m_contentTexture->getSize().x != m_contentSize.x ||
         m_contentTexture->getSize().y != m_contentSize.y) {
         m_contentTexture->create(m_contentSize.x, m_contentSize.y);
@@ -306,6 +309,7 @@ void GUI_Interface::RedrawContent() {
 }
 
 void GUI_Interface::RedrawControls() {
+    GAMELL_PROFILE_SCOPE("GUI_Interface::RedrawControls");
     if (m_controlTexture->getSize().x != m_styles[m_state].m_size.x ||
         m_controlTexture->getSize().y != m_styles[m_state].m_size.y) {
         m_controlTexture->create(m_styles[m_state].m_size.x, m_styles[m_state].m_size.y);

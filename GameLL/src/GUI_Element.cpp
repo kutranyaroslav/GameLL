@@ -119,11 +119,13 @@ void GUI_Element::SetActive(const bool &i_active) {
 const bool &GUI_Element::GetActive() const { return m_active; }
 
 void GUI_Element::SetText(const std::string &i_string) {
+    if (m_visual.m_text.getString() == sf::String(i_string)) { return; }
     m_visual.m_text.setString(i_string);
     SetRedraw(true);
 }
 
 void GUI_Element::SetUnicodeText(const sf::String &text) {
+    if (m_visual.m_text.getString() == text) { return; }
     m_visual.m_text.setString(text);
     SetRedraw(true);
 }

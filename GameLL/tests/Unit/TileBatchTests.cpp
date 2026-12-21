@@ -101,3 +101,34 @@ TEST(TileBatch, IgnoresSpritesWithoutTexture) {
     batch.Draw(target);
     EXPECT_EQ(batch.GetLastDrawCalls(), 0u);
 }
+
+TEST(TileBatch, PersistentGeometrySurvivesReuseAndShrinksAfterEdits) {
+    if (!HasDisplay()) { GTEST_SKIP() << "No display"; }
+    sf::RenderTexture target, reference;
+    if (!MakeTarget(target) || !MakeTarget(reference)) { GTEST_SKIP() << "No GL context"; }
+    const auto texture = MakePatternTexture(9);
+    TileBatch cache;
+    for (const int count : {64,32,1,25}) {
+        cache.Clear();
+        TileBatch block;
+        reference.clear();
+        for (int i=0; i<count; ++i) {
+            sf::Sprite sprite(texture, {0,0,32,32});
+            sprite.setPosition(float(i%8*32),float(i/8*32));
+            reference.draw(sprite);
+            block.Add(sprite);
+        }
+        reference.display();
+        cache.Append(block);
+        const auto expected = reference.getTexture().copyToImage();
+        for (int repeat=0; repeat<2; ++repeat) {
+            target.clear();
+            cache.DrawCached(target);
+            target.display();
+            ASSERT_EQ(cache.GetLastDrawCalls(), 1u);
+            const auto actual = target.getTexture().copyToImage();
+            EXPECT_TRUE(std::equal(expected.getPixelsPtr(),expected.getPixelsPtr()+256*256*4,
+                                   actual.getPixelsPtr())) << count << " tiles";
+        }
+    }
+}

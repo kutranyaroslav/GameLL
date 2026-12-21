@@ -1,3 +1,4 @@
+#include "dev/Profiler.h"
 #include "S_Interaction.h"
 #include "EntityManagerNew.h"
 #include "StateManager.h" // for SharedContext (m_world, m_textbox)
@@ -58,6 +59,7 @@ void S_Interaction::HandleEvent(const EntityId &i_entity, const EntityEvent &i_e
 }
 
 void S_Interaction::Notify(const Message &i_message) {
+    GAMELL_PROFILE_SCOPE("S_Interaction::Notify");
     if ((EntityMessage) i_message.m_type != EntityMessage::Interaction_Completed) { return; }
     SharedContext *context = m_systemMgr->GetSharedContext();
     if (!context || !context->m_entityManager) { return; }
@@ -66,6 +68,7 @@ void S_Interaction::Notify(const Message &i_message) {
         i_message.m_receiver, Component::Interactable);
     if (!actor) { return; }
     if (actor->GetType() == InteractionType::Door) {
+        GAMELL_PROFILE_SCOPE("Interaction / Door state");
         const bool opened = (i_message.m_int != 0);
         actor->SetDoorOpened(opened);
 
@@ -87,7 +90,9 @@ void S_Interaction::Notify(const Message &i_message) {
             if (linkedTile && linkedTile->m_properties) {
                 // Closed doors block movement; open doors do not.
                 linkedTile->m_properties->m_solid = !opened;
-                map->SaveTiles();
+                // Runtime door state comes from the entity. SaveTiles serializes
+                // the entire map, but LoadMap does not restore this flag from TILE.
+                // Keep disk writes on the existing editor/save paths.
             }
             break;
         }
@@ -226,6 +231,7 @@ void S_Interaction::RemoveTileAfterPickUp(const EntityId &i_actor) {
 }
 
 void S_Interaction::Interact(EventDetails *i_details) {
+    GAMELL_PROFILE_SCOPE("S_Interaction::Interact");
     if (!m_systemMgr) { return; }
     if (!m_systemMgr->GetSharedContext()->m_stateManager) { return; }
     EntityManagerNew *entities = m_systemMgr->GetSharedContext()->m_entityManager;
@@ -285,6 +291,7 @@ void S_Interaction::Interact(EventDetails *i_details) {
 }
 
 EntityId S_Interaction::FindTheClosestActor() {
+    GAMELL_PROFILE_SCOPE("S_Interaction::FindTheClosestActor");
     auto *context = m_systemMgr ? m_systemMgr->GetSharedContext() : nullptr;
     if (!context || !context->m_entityManager || !context->m_world || !context->m_world->GetCurrentMap()) {
         return InvalidEntityId;
@@ -316,6 +323,7 @@ ItemManager *S_Interaction::GetItemManager() const {
 }
 
 void S_Interaction::LoadMaterials() {
+    GAMELL_PROFILE_SCOPE("S_Interaction::LoadMaterials");
     std::string path = Utils::GetWorkingDirectory() + "src/Materials/";
     std::error_code listError;
     for (const auto &entry: std::filesystem::directory_iterator(path, listError)) {

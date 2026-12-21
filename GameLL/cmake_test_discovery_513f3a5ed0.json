@@ -1,0 +1,321 @@
+{
+  "tests": 51,
+  "name": "AllTests",
+  "testsuites": [
+    {
+      "name": "AnimationIntegration",
+      "tests": 1,
+      "testsuite": [
+        {
+          "name": "GameSubstepsRealSheetAndMessagesAgreeAtAllRates",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\AnimationTimingTests.cpp",
+          "line": 17
+        }
+      ]
+    },
+    {
+      "name": "Content",
+      "tests": 11,
+      "testsuite": [
+        {
+          "name": "GameDataFolderIsFound",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\ContentTests.cpp",
+          "line": 119
+        },
+        {
+          "name": "ResourceTablesPointAtExistingFiles",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\ContentTests.cpp",
+          "line": 123
+        },
+        {
+          "name": "MapsReferenceExistingEntitiesAndMaps",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\ContentTests.cpp",
+          "line": 134
+        },
+        {
+          "name": "EntitiesReferenceExistingSheetsAndSounds",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\ContentTests.cpp",
+          "line": 151
+        },
+        {
+          "name": "SheetsReferenceKnownTextures",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\ContentTests.cpp",
+          "line": 176
+        },
+        {
+          "name": "SoundsReferenceKnownAudio",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\ContentTests.cpp",
+          "line": 190
+        },
+        {
+          "name": "ItemsAndRecipesAreConsistent",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\ContentTests.cpp",
+          "line": 204
+        },
+        {
+          "name": "InterfacesReferenceExistingStyles",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\ContentTests.cpp",
+          "line": 227
+        },
+        {
+          "name": "VisualStudioProjectListsEverySource",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\ContentTests.cpp",
+          "line": 244
+        },
+        {
+          "name": "EveryBindingParses",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\ContentTests.cpp",
+          "line": 269
+        },
+        {
+          "name": "WeaponsUseRealItems",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\ContentTests.cpp",
+          "line": 281
+        }
+      ]
+    },
+    {
+      "name": "DeathIntegration",
+      "tests": 1,
+      "testsuite": [
+        {
+          "name": "CharacterDiesFromLethalDamage",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\DeadStateTest.cpp",
+          "line": 10
+        }
+      ]
+    },
+    {
+      "name": "EcsFlowTest",
+      "tests": 8,
+      "testsuite": [
+        {
+          "name": "MessageFieldsStartZeroed",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\EcsFlowTests.cpp",
+          "line": 63
+        },
+        {
+          "name": "SwitchStateChangesTheEntityState",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\EcsFlowTests.cpp",
+          "line": 71
+        },
+        {
+          "name": "HealingRaisesHealthUpTo100",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\EcsFlowTests.cpp",
+          "line": 78
+        },
+        {
+          "name": "LethalDamageKillsOnce",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\EcsFlowTests.cpp",
+          "line": 89
+        },
+        {
+          "name": "DamageToAnEntityWithoutHealthIsIgnored",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\EcsFlowTests.cpp",
+          "line": 113
+        },
+        {
+          "name": "WeaponEquippedMessageEquipsTheItem",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\EcsFlowTests.cpp",
+          "line": 119
+        },
+        {
+          "name": "EquippingDoesNotNeedASenderEntity",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\EcsFlowTests.cpp",
+          "line": 129
+        },
+        {
+          "name": "AttacksFromEntitiesWithoutStateAreIgnored",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\EcsFlowTests.cpp",
+          "line": 135
+        }
+      ]
+    },
+    {
+      "name": "FacilityContent",
+      "tests": 3,
+      "testsuite": [
+        {
+          "name": "CharacterTexturesHoldWholeFramesInEightRows",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\FacilityContentTests.cpp",
+          "line": 69
+        },
+        {
+          "name": "RowShiftIsReadFromTheSheet",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\FacilityContentTests.cpp",
+          "line": 103
+        },
+        {
+          "name": "DemoMapUsesDefinedTilesAndHasOnePlayer",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\FacilityContentTests.cpp",
+          "line": 118
+        }
+      ]
+    },
+    {
+      "name": "MapGenerator",
+      "tests": 1,
+      "testsuite": [
+        {
+          "name": "SameSeedSameMap",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\MapGeneratorTests.cpp",
+          "line": 129
+        }
+      ]
+    },
+    {
+      "name": "ShadowLayers",
+      "tests": 6,
+      "testsuite": [
+        {
+          "name": "DoorMessagesMoveAndRemoveTheLiveBlocker",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\ShadowLayersTests.cpp",
+          "line": 29
+        },
+        {
+          "name": "MovingSamePlacementBetweenLayersPreservesVisibility",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\ShadowLayersTests.cpp",
+          "line": 71
+        },
+        {
+          "name": "TwoPartDeskHasOneIndependentFootprint",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\ShadowLayersTests.cpp",
+          "line": 88
+        },
+        {
+          "name": "SolidGlassAndIntangibleBlocker",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\ShadowLayersTests.cpp",
+          "line": 109
+        },
+        {
+          "name": "EditLegacySolidAndPartialBounds",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\ShadowLayersTests.cpp",
+          "line": 127
+        },
+        {
+          "name": "TableFrontOccludesFeetOnlyWhenDrawnAfterCharacter",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\ShadowLayersTests.cpp",
+          "line": 141
+        }
+      ]
+    },
+    {
+      "name": "WeaponFlowTest",
+      "tests": 14,
+      "testsuite": [
+        {
+          "name": "PistolShotsUseRoundsAtTheWeaponsRate",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\WeaponFlowTests.cpp",
+          "line": 84
+        },
+        {
+          "name": "EachShotLeavesATracer",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\WeaponFlowTests.cpp",
+          "line": 96
+        },
+        {
+          "name": "PistolReloadNeedsNoAmmunition",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\WeaponFlowTests.cpp",
+          "line": 103
+        },
+        {
+          "name": "ShotgunReloadTakesShellsFromTheInventory",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\WeaponFlowTests.cpp",
+          "line": 116
+        },
+        {
+          "name": "ManualReloadTopsUpAPartialMagazine",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\WeaponFlowTests.cpp",
+          "line": 129
+        },
+        {
+          "name": "WithoutAmmunitionTheGunClicksDry",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\WeaponFlowTests.cpp",
+          "line": 144
+        },
+        {
+          "name": "AutomaticWeaponsFireWhileTheTriggerIsHeld",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\WeaponFlowTests.cpp",
+          "line": 158
+        },
+        {
+          "name": "SwitchingCyclesCarriedWeaponsAndCancelsAReload",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\WeaponFlowTests.cpp",
+          "line": 178
+        },
+        {
+          "name": "CannotSelectAWeaponThatIsNotCarried",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\WeaponFlowTests.cpp",
+          "line": 200
+        },
+        {
+          "name": "NumberKeysSelectWeaponsInCatalogOrder",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\WeaponFlowTests.cpp",
+          "line": 207
+        },
+        {
+          "name": "ShotsHitTheNearestEnemyInLine",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\WeaponFlowTests.cpp",
+          "line": 219
+        },
+        {
+          "name": "NoGrenadeNoThrow",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\WeaponFlowTests.cpp",
+          "line": 262
+        },
+        {
+          "name": "ThrowingUsesAGrenadeAndRespectsTheCooldown",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\WeaponFlowTests.cpp",
+          "line": 268
+        },
+        {
+          "name": "TheBlastHurtsWhatIsInsideItsRadiusAfterTheFuse",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\WeaponFlowTests.cpp",
+          "line": 284
+        }
+      ]
+    },
+    {
+      "name": "Seeds\/MapGeneratorTest",
+      "tests": 6,
+      "testsuite": [
+        {
+          "name": "MakesAPlayableConnectedMap\/0",
+          "value_param": "1",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\MapGeneratorTests.cpp",
+          "line": 60
+        },
+        {
+          "name": "MakesAPlayableConnectedMap\/1",
+          "value_param": "2",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\MapGeneratorTests.cpp",
+          "line": 60
+        },
+        {
+          "name": "MakesAPlayableConnectedMap\/2",
+          "value_param": "3",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\MapGeneratorTests.cpp",
+          "line": 60
+        },
+        {
+          "name": "MakesAPlayableConnectedMap\/3",
+          "value_param": "42",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\MapGeneratorTests.cpp",
+          "line": 60
+        },
+        {
+          "name": "MakesAPlayableConnectedMap\/4",
+          "value_param": "1234",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\MapGeneratorTests.cpp",
+          "line": 60
+        },
+        {
+          "name": "MakesAPlayableConnectedMap\/5",
+          "value_param": "99999",
+          "file": "C:\\Users\\mariakutran\\CLionProjects\\GameLL\\GameLL\\tests\\Integration\\MapGeneratorTests.cpp",
+          "line": 60
+        }
+      ]
+    }
+  ]
+}

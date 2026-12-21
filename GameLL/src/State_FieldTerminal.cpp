@@ -1,3 +1,4 @@
+#include "dev/Profiler.h"
 #include "State_FieldTerminal.h"
 #include "World.h"
 #include "C_Inventory.h"
@@ -209,6 +210,7 @@ void State_FieldTerminal::DrawPanel(sf::RenderWindow *window, const sf::FloatRec
 }
 
 void State_FieldTerminal::DrawOverlay() {
+    GAMELL_PROFILE_SCOPE("State_FieldTerminal::DrawOverlay");
     SharedContext *context = m_stateManager->GetSharedContext();
     Window *wind = context->m_wind;
     sf::RenderWindow *window = wind->GetRenderWindow();
@@ -680,6 +682,7 @@ void State_FieldTerminal::OpenItemActions(EventDetails *) {
 }
 
 void State_FieldTerminal::ExecuteItemAction(std::size_t action) {
+    GAMELL_PROFILE_SCOPE("State_FieldTerminal::ExecuteItemAction");
     SharedContext *context = m_stateManager->GetSharedContext();
     if (!context || !context->m_world || !context->m_world->GetCurrentMap() || !context->m_entityManager) { return; }
     const int player = context->m_world->GetCurrentMap()->GetPlayerId();

@@ -1,3 +1,5 @@
+#include "dev/Profiler.h"
+#include "dev/TracyGL.h"
 #include "State_Game.h"
 #include "Gamepad.h"
 #include "SoundProps.h"
@@ -21,6 +23,7 @@
 #include "C_Weapon.h"
 #include "S_Weapon.h"
 #include "S_Lighting.h"
+#include "S_Renderer.h"
 #include "GUI_Manager.h"
 #include "C_Inventory.h"
 #include "World.h"
@@ -98,6 +101,9 @@ void State_Game::onDestroy() {
 }
 
 void State_Game::Update(const sf::Time &i_time) {
+    GAMELL_PROFILE_SCOPE("State_Game::Update");
+    GAMELL_PROFILE_COUNT(simulationSteps, 1);
+    GAMELL_PROFILE_COUNT(simulationSeconds, i_time.asMicroseconds() / 1.e6);
     SharedContext *context = m_stateManager->GetSharedContext();
     m_controlsHint = std::max(0.f, m_controlsHint - i_time.asSeconds());
     m_messageTime = std::max(0.f, m_messageTime - i_time.asSeconds());
@@ -108,6 +114,7 @@ void State_Game::Update(const sf::Time &i_time) {
 }
 
 void State_Game::Draw() {
+    GAMELL_PROFILE_SCOPE("State_Game::Draw");
     SharedContext *ctx = m_stateManager->GetSharedContext();
     sf::RenderTexture *scene = ctx->m_wind->GetSceneTexture();
     scene->setView(*m_view);
@@ -116,17 +123,26 @@ void State_Game::Draw() {
     ctx->m_systemManager->DrawLighting(ctx->m_wind);
     // Into the scene, so the bright pass can pick the particles up.
     ctx->m_systemManager->DrawParticles(ctx->m_wind);
-    for (unsigned int i = 0; i < Sheet::Num_Layers; ++i) {
-        ctx->m_world->Draw(*scene, scene->getView(), i); // Map::Draw уже берёт RenderTarget&, тут менять не надо
-        ctx->m_systemManager->Draw(ctx->m_wind, i);
+    if (auto *renderer = ctx->m_systemManager->GetSystem<S_Renderer>(System::Renderer)) {
+        renderer->RenderWorld(*scene, scene->getView(), ctx->m_world);
+    } else {
+        for (unsigned layer=0; layer<Sheet::Num_Layers; ++layer) {
+            ctx->m_world->Draw(*scene,scene->getView(),layer);
+        }
     }
     // Bullet holes, blood, tracers and muzzle flashes on top of the world.
     if (auto *weapons = ctx->m_systemManager->GetSystem<S_Weapon>(System::Weapon)) {
         weapons->RenderEffects(ctx->m_wind);
     }
+    if (ctx->m_wind->LightDebugMode() && ctx->m_world->GetCurrentMap()) {
+        if (auto *lighting = ctx->m_systemManager->GetSystem<S_Lighting>(System::Lighting)) {
+            lighting->DrawDebug(*scene, *ctx->m_world->GetCurrentMap());
+        }
+    }
 }
 
 void State_Game::Activate() {
+    GAMELL_PROFILE_SCOPE("State_Game::Activate");
     // just for the test delete after
     World *world = m_stateManager->GetSharedContext()->m_world;
 
@@ -144,14 +160,15 @@ void State_Game::Activate() {
             world->AddMap(targetMap);
         }
 
-        // Decode every image the map needs on all cores first, then register only
+        // Read and decode plain PNGs in waves, then register only
         // the tilesets it uses (the editor adds the rest when it opens).
         const auto loadStart = std::chrono::steady_clock::now();
         auto *textures = m_stateManager->GetSharedContext()->m_textureManager;
-        textures->Prefetch(world->TexturesUsedBy(targetMap));
+        textures->Prefetch(world->TexturesUsedBy(targetMap), m_stateManager->GetSharedContext()->m_jobs);
         world->AddUsedTilesets(targetMap);
         world->LoadMap(targetMap);
         textures->DropPrefetched();
+        m_stateManager->GetSharedContext()->m_mapLoaded = true;
         std::cout << "Loaded " << targetMap << " in " << std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now() - loadStart).count() << " ms" << std::endl;
     }
@@ -204,6 +221,7 @@ void State_Game::OpenFieldTerminal(EventDetails *i_details) {
 
 
 void State_Game::UpdateCamera() {
+    GAMELL_PROFILE_SCOPE("State_Game::UpdateCamera");
     if (m_player == -1) { return; }
     if (!m_stateManager->GetSharedContext()->m_world->GetCurrentMap()) { return; }
     SharedContext *context = m_stateManager->GetSharedContext();
@@ -278,6 +296,7 @@ void State_Game::Stop(EventDetails *i_details) {
 
 //Виталий Скапчевский
 void State_Game::UpdateMovementInput() {
+    GAMELL_PROFILE_SCOPE("State_Game::UpdateMovementInput");
     if (m_player == -1) { return; }
     C_Movable *movable = m_stateManager->GetSharedContext()->m_entityManager->GetComponent<C_Movable>(
         m_player, Component::Movable);
@@ -562,34 +581,43 @@ namespace {
 }
 
 void State_Game::DrawOverlay() {
+    GAMELL_PROFILE_SCOPE("State_Game::DrawOverlay");
+    GAMELL_PROFILE_GPU("GPU / HUD");
     SharedContext *context = m_stateManager->GetSharedContext();
     if (!context->m_wind || m_player == -1) { return; }
     if (!m_hudFont && context->m_fontManager && context->m_fontManager->RequireResource("Main")) {
         m_hudFont = context->m_fontManager->GetResource("Main");
         m_hudText.setFont(*m_hudFont);
+        for (auto &label : m_hudLabels) { label.setFont(*m_hudFont); }
     }
     sf::RenderWindow *window = context->m_wind->GetRenderWindow();
-    DrawReticle(*window, *context->m_wind);
-    DrawWeaponHud(*window, *context->m_wind);
+    if (auto *weapons = context->m_systemManager->GetSystem<S_Weapon>(System::Weapon)) {
+        S_Weapon::HudInfo info;
+        {
+            GAMELL_PROFILE_SCOPE("Overlay / weapon lookup");
+            info = weapons->GetHudInfo(m_player);
+        }
+        DrawReticle(*window, *context->m_wind, info);
+        DrawWeaponHud(*window, *context->m_wind, *weapons, info);
+    }
     DrawControlsLegend(*window, *context->m_wind);
     DrawMessage(*window, *context->m_wind);
 }
 
-void State_Game::DrawReticle(sf::RenderWindow &i_window, Window &i_wind) {
+void State_Game::DrawReticle(sf::RenderWindow &i_window, Window &i_wind, const S_Weapon::HudInfo &info) {
+    GAMELL_PROFILE_SCOPE("Overlay / reticle");
     SharedContext *context = m_stateManager->GetSharedContext();
     auto *entities = context->m_entityManager;
     auto *weapon = entities->GetComponent<C_Weapon>(m_player, Component::Weapon);
     auto *state = entities->GetComponent<C_State>(m_player, Component::State);
     auto *position = entities->GetComponent<C_Position>(m_player, Component::Position);
-    auto *weapons = context->m_systemManager->GetSystem<S_Weapon>(System::Weapon);
-    if (!weapon || !state || !position || !weapons || !weapon->GetWeaponEquiped()) { return; }
+    if (!weapon || !state || !position || !weapon->GetWeaponEquiped()) { return; }
     const EntityState current = state->GetState();
     if (current != EntityState::Targeting && current != EntityState::Targeting_Run &&
         current != EntityState::Attack_Gun) { return; }
 
     const sf::RectangleShape *aim = weapon->GetAim();
     const sf::Vector2f aimWorld = aim->getTransform().transformPoint(aim->getSize() * 0.5f);
-    const S_Weapon::HudInfo info = weapons->GetHudInfo(m_player);
     // The gap is the real spread cone at the aimed distance, so the reticle opens
     // up while moving and tightens when standing still.
     const sf::Vector2f toAim = aimWorld - position->GetPosition();
@@ -622,15 +650,20 @@ void State_Game::DrawReticle(sf::RenderWindow &i_window, Window &i_wind) {
     }
     i_window.setView(*i_wind.GetUIView());
     i_window.draw(m_hudShapes);
+    GAMELL_PROFILE_COUNT(hudDraws, 1);
 }
 
-void State_Game::DrawWeaponHud(sf::RenderWindow &i_window, Window &i_wind) {
-    SharedContext *context = m_stateManager->GetSharedContext();
-    auto *weapons = context->m_systemManager->GetSystem<S_Weapon>(System::Weapon);
-    if (!weapons || !m_hudFont) { return; }
-    const S_Weapon::HudInfo info = weapons->GetHudInfo(m_player);
-    if (!info.m_valid) { return; }
-
+void State_Game::DrawWeaponHud(sf::RenderWindow &i_window, Window &i_wind,
+                               S_Weapon &weapons, const S_Weapon::HudInfo &info) {
+    GAMELL_PROFILE_SCOPE("Overlay / weapon HUD");
+    if (!m_hudFont || !info.m_valid) { return; }
+    std::string grenadeName;
+    int grenades;
+    {
+        GAMELL_PROFILE_SCOPE("Overlay / grenade lookup");
+        grenades = weapons.GrenadeCount(&grenadeName);
+    }
+    const bool reloading = info.m_reloadProgress >= 0.f;
     const sf::Vector2f size(i_window.getSize());
     const float scale = size.y / 1080.f;
     const sf::Vector2f corner(size.x - 48.f * scale, size.y - 44.f * scale);
@@ -638,55 +671,68 @@ void State_Game::DrawWeaponHud(sf::RenderWindow &i_window, Window &i_wind) {
     const bool low = info.m_rounds <= std::max(1, info.m_magazine / 4);
     i_window.setView(*i_wind.GetUIView());
 
-    // Rounds in the magazine, large; the reserve beside it.
-    m_hudText.setString(info.m_reserve < 0 ? Utf8(Infinity) : sf::String(std::to_string(info.m_reserve)));
-    m_hudText.setCharacterSize(static_cast<unsigned int>(30 * scale));
-    m_hudText.setFillColor(dim);
-    sf::FloatRect bounds = m_hudText.getLocalBounds();
-    m_hudText.setOrigin(bounds.left + bounds.width, bounds.top + bounds.height);
-    m_hudText.setPosition(corner);
-    i_window.draw(m_hudText);
-    const float reserveLeft = corner.x - bounds.width;
+    if (!m_labelInfo.m_valid || m_labelSize != i_window.getSize() || info.m_name != m_labelInfo.m_name ||
+        info.m_rounds != m_labelInfo.m_rounds || info.m_magazine != m_labelInfo.m_magazine ||
+        info.m_reserve != m_labelInfo.m_reserve || reloading != (m_labelInfo.m_reloadProgress >= 0.f) ||
+        grenades != m_grenadeCount || grenadeName != m_grenadeLabel) {
+        GAMELL_PROFILE_SCOPE("Overlay / weapon layout");
+        GAMELL_PROFILE_COUNT(hudRebuilds, 1);
+        // Rounds in the magazine, large; the reserve beside it.
+        m_hudLabels[0].setString(info.m_reserve < 0 ? Utf8(Infinity) : sf::String(std::to_string(info.m_reserve)));
+        m_hudLabels[0].setCharacterSize(static_cast<unsigned int>(30 * scale));
+        m_hudLabels[0].setFillColor(dim);
+        sf::FloatRect bounds = m_hudLabels[0].getLocalBounds();
+        m_hudLabels[0].setOrigin(bounds.left + bounds.width, bounds.top + bounds.height);
+        m_hudLabels[0].setPosition(corner);
+        const float reserveLeft = corner.x - bounds.width;
 
-    m_hudText.setString(std::to_string(info.m_rounds) + " /");
-    m_hudText.setCharacterSize(static_cast<unsigned int>(52 * scale));
-    m_hudText.setFillColor(info.m_rounds == 0 || low ? accent : text);
-    bounds = m_hudText.getLocalBounds();
-    m_hudText.setOrigin(bounds.left + bounds.width, bounds.top + bounds.height);
-    m_hudText.setPosition(reserveLeft - 12.f * scale, corner.y);
-    i_window.draw(m_hudText);
-    const float roundsTop = corner.y - bounds.height;
+        m_hudLabels[1].setString(std::to_string(info.m_rounds) + " /");
+        m_hudLabels[1].setCharacterSize(static_cast<unsigned int>(52 * scale));
+        m_hudLabels[1].setFillColor(info.m_rounds == 0 || low ? accent : text);
+        bounds = m_hudLabels[1].getLocalBounds();
+        m_hudLabels[1].setOrigin(bounds.left + bounds.width, bounds.top + bounds.height);
+        m_hudLabels[1].setPosition(reserveLeft - 12.f * scale, corner.y);
+        const float roundsTop = corner.y - bounds.height;
 
-    // Weapon name, or the reload / empty state, above.
-    const bool reloading = info.m_reloadProgress >= 0.f;
-    m_hudText.setString(reloading ? Utf8(ReloadLabel)
-                                  : (info.m_rounds == 0 && info.m_reserve == 0 ? Utf8(EmptyLabel)
-                                                                               : sf::String::fromUtf8(info.m_name.begin(), info.m_name.end())));
-    m_hudText.setCharacterSize(static_cast<unsigned int>(22 * scale));
-    m_hudText.setFillColor(reloading || info.m_rounds == 0 ? accent : dim);
-    bounds = m_hudText.getLocalBounds();
-    m_hudText.setOrigin(bounds.left + bounds.width, bounds.top + bounds.height);
-    m_hudText.setPosition(corner.x, roundsTop - 14.f * scale);
-    i_window.draw(m_hudText);
+        // Weapon name, or the reload / empty state, above.
+        m_hudLabels[2].setString(reloading ? Utf8(ReloadLabel)
+                                      : (info.m_rounds == 0 && info.m_reserve == 0 ? Utf8(EmptyLabel)
+                                                                                   : sf::String::fromUtf8(info.m_name.begin(), info.m_name.end())));
+        m_hudLabels[2].setCharacterSize(static_cast<unsigned int>(22 * scale));
+        m_hudLabels[2].setFillColor(reloading || info.m_rounds == 0 ? accent : dim);
+        bounds = m_hudLabels[2].getLocalBounds();
+        m_hudLabels[2].setOrigin(bounds.left + bounds.width, bounds.top + bounds.height);
+        m_hudLabels[2].setPosition(corner.x, roundsTop - 14.f * scale);
 
-    // Grenades carried, above the weapon block.
-    std::string grenadeName;
-    const int grenades = weapons->GrenadeCount(&grenadeName);
-    float blockTop = roundsTop - 14.f * scale - bounds.height;
-    if (grenades > 0) {
-        m_hudText.setString(sf::String::fromUtf8(grenadeName.begin(), grenadeName.end()) + "  x" + std::to_string(grenades));
-        m_hudText.setCharacterSize(static_cast<unsigned int>(20 * scale));
-        m_hudText.setFillColor(dim);
-        const sf::FloatRect line = m_hudText.getLocalBounds();
-        m_hudText.setOrigin(line.left + line.width, line.top + line.height);
-        m_hudText.setPosition(corner.x, blockTop - 24.f * scale);
-        i_window.draw(m_hudText);
-        blockTop -= line.height + 18.f * scale;
+        // Grenades carried, above the weapon block.
+        float blockTop = roundsTop - 14.f * scale - bounds.height;
+        if (grenades > 0) {
+            m_hudLabels[3].setString(sf::String::fromUtf8(grenadeName.begin(), grenadeName.end()) + "  x" + std::to_string(grenades));
+            m_hudLabels[3].setCharacterSize(static_cast<unsigned int>(20 * scale));
+            m_hudLabels[3].setFillColor(dim);
+            const sf::FloatRect line = m_hudLabels[3].getLocalBounds();
+            m_hudLabels[3].setOrigin(line.left + line.width, line.top + line.height);
+            m_hudLabels[3].setPosition(corner.x, blockTop - 24.f * scale);
+            blockTop -= line.height + 18.f * scale;
+        }
+
+        m_labelSize = i_window.getSize();
+        m_labelInfo = info;
+        m_grenadeLabel = std::move(grenadeName);
+        m_grenadeCount = grenades;
+        m_barTop = blockTop - 12.f * scale;
     }
-
+    {
+        GAMELL_PROFILE_SCOPE("Overlay / draw weapon text");
+        for (int n = 0; n < (grenades > 0 ? 4 : 3); ++n) {
+            i_window.draw(m_hudLabels[n]);
+            GAMELL_PROFILE_COUNT(hudDraws, 1);
+        }
+    }
+    GAMELL_PROFILE_SCOPE("Overlay / ammo bar");
     // Accent bar like the main menu's selection; doubles as the reload progress.
     m_hudShapes.clear();
-    const float barTop = blockTop - 12.f * scale;
+    const float barTop = m_barTop;
     const float barWidth = 180.f * scale;
     Quad(m_hudShapes, {corner.x - barWidth, barTop, barWidth, 3.f * scale}, sf::Color(255, 255, 255, 40));
     Quad(m_hudShapes, {corner.x - barWidth, barTop,
@@ -694,6 +740,7 @@ void State_Game::DrawWeaponHud(sf::RenderWindow &i_window, Window &i_wind) {
                                              : static_cast<float>(info.m_rounds) / std::max(1, info.m_magazine)),
                        3.f * scale}, accent);
     i_window.draw(m_hudShapes);
+    GAMELL_PROFILE_COUNT(hudDraws, 1);
 }
 
 bool State_Game::IsAiming() {
@@ -779,6 +826,7 @@ void State_Game::ShowMessage(const sf::String &i_text) {
 }
 
 void State_Game::DrawMessage(sf::RenderWindow &i_window, Window &i_wind) {
+    GAMELL_PROFILE_SCOPE("Overlay / message");
     if (m_messageTime <= 0.f || !m_hudFont || m_message.isEmpty()) { return; }
     const sf::Vector2f size(i_window.getSize());
     const float scale = size.y / 1080.f;
@@ -795,8 +843,7 @@ void State_Game::DrawMessage(sf::RenderWindow &i_window, Window &i_wind) {
                                                          *i_wind.GetUIView());
     m_hudText.setPosition(centre);
     i_window.draw(m_hudText);
-    m_hudText.setOutlineThickness(0.f);
-    m_hudText.setOrigin(0.f, 0.f);
+    GAMELL_PROFILE_COUNT(hudDraws, 1);
 }
 
 void State_Game::AimHold(EventDetails *i_details) {
@@ -889,6 +936,7 @@ namespace {
 }
 
 void State_Game::DrawControlsLegend(sf::RenderWindow &i_window, Window &i_wind) {
+    GAMELL_PROFILE_SCOPE("Overlay / controls");
     if (!m_hudFont) { return; }
     EventManager *events = m_stateManager->GetSharedContext()->m_eventManager;
     const sf::Vector2f size(i_window.getSize());
@@ -897,12 +945,19 @@ void State_Game::DrawControlsLegend(sf::RenderWindow &i_window, Window &i_wind) 
     i_window.setView(*i_wind.GetUIView());
     if (!m_showControls) {
         if (m_controlsHint <= 0.f) { return; }
-        m_hudText.setString(sf::String(KeyOf(*events, "Game_Controls")) + Utf8(LegendHint));
-        m_hudText.setCharacterSize(static_cast<unsigned int>(22 * scale));
-        m_hudText.setFillColor(sf::Color(dim.r, dim.g, dim.b, static_cast<sf::Uint8>(std::min(1.f, m_controlsHint) * 200)));
-        m_hudText.setOrigin(0.f, 0.f);
-        m_hudText.setPosition(40.f * scale, 36.f * scale);
-        i_window.draw(m_hudText);
+        GAMELL_PROFILE_SCOPE("Overlay / controls hint");
+        const auto key = KeyOf(*events, "Game_Controls");
+        if (key != m_hintKey || m_hudLabels[4].getString().isEmpty()) {
+            m_hintKey = key;
+            m_hudLabels[4].setString(sf::String(key) + Utf8(LegendHint));
+            GAMELL_PROFILE_COUNT(hudRebuilds, 1);
+        }
+        m_hudLabels[4].setCharacterSize(static_cast<unsigned int>(22 * scale));
+        m_hudLabels[4].setFillColor(sf::Color(dim.r, dim.g, dim.b, static_cast<sf::Uint8>(std::min(1.f, m_controlsHint) * 200)));
+        m_hudLabels[4].setOrigin(0.f, 0.f);
+        m_hudLabels[4].setPosition(40.f * scale, 36.f * scale);
+        i_window.draw(m_hudLabels[4]);
+        GAMELL_PROFILE_COUNT(hudDraws, 1);
         return;
     }
     const float left = 60.f * scale, top = 60.f * scale, rowHeight = 40.f * scale;
@@ -913,13 +968,19 @@ void State_Game::DrawControlsLegend(sf::RenderWindow &i_window, Window &i_wind) 
          sf::Color(6, 10, 14, 215));
     Quad(m_hudShapes, {left - 24.f * scale, top - 24.f * scale, 6.f * scale, height}, accent);
     i_window.draw(m_hudShapes);
-    const auto put = [&](const sf::String &i_string, float x, float y, unsigned int i_size, sf::Color i_color) {
-        m_hudText.setString(i_string);
-        m_hudText.setCharacterSize(static_cast<unsigned int>(i_size * scale));
-        m_hudText.setFillColor(i_color);
-        m_hudText.setOrigin(0.f, 0.f);
-        m_hudText.setPosition(x, y);
-        i_window.draw(m_hudText);
+    GAMELL_PROFILE_COUNT(hudDraws, 1);
+    GAMELL_PROFILE_SCOPE("Overlay / expanded legend");
+    std::size_t next = 0;
+    const auto put = [&](const sf::String &label, float x, float y, unsigned sizePx, sf::Color color) {
+        if (next == m_legendLabels.size()) { m_legendLabels.emplace_back(); }
+        auto &line = m_legendLabels[next++];
+        line.setFont(*m_hudFont);
+        line.setString(label);
+        line.setCharacterSize(static_cast<unsigned>(sizePx * scale));
+        line.setFillColor(color);
+        line.setPosition(x, y);
+        i_window.draw(line);
+        GAMELL_PROFILE_COUNT(hudDraws, 1);
     };
     put(Utf8(LegendTitle), left, top, 34, text);
     float y = top + rowHeight * 1.4f;

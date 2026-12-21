@@ -1,3 +1,4 @@
+#include "dev/Profiler.h"
 #include "EntityManagerNew.h"
 #include "SystemManager.h"
 #include "C_SpriteSheet.h"
@@ -15,6 +16,7 @@
 #include "C_Type.h"
 #include "C_HP.h"
 #include "C_Weapon.h"
+#include "C_Skeleton.h"
 
 EntityManagerNew::EntityManagerNew(SystemManager *i_systemMgr, TextureManager *i_textureMgr
                                    , InventoryManager *i_inventoryMgr) : m_systems(i_systemMgr),
@@ -36,6 +38,7 @@ EntityManagerNew::EntityManagerNew(SystemManager *i_systemMgr, TextureManager *i
     AddComponentType<C_Type>(Component::Type);
     AddComponentType<C_HP>(Component::HP);
     AddComponentType<C_Weapon>(Component::Weapon);
+    AddComponentType<C_Skeleton>(Component::Skeleton);
 }
 
 EntityManagerNew::~EntityManagerNew() {
@@ -44,9 +47,11 @@ EntityManagerNew::~EntityManagerNew() {
 
 //this functions adds components to the entity based on the bitmask provided in .entity file
 int EntityManagerNew::AddEntity(const Bitmask &i_mask) {
+    GAMELL_PROFILE_SCOPE("ECS / create entity");
     unsigned int entity = m_idCounter;
     if (!m_entities.emplace(entity, EntityData(0, ComponentContainer())).second) { return -1; }
     ++m_idCounter;
+    GAMELL_PROFILE_PLOT("ECS / live entities", m_entities.size());
     for (unsigned int i = 0; i < N_COMPONENT_TYPES; ++i) {
         if (i_mask.getBit(i)) { AddComponent(entity, (Component) i); }
     }
@@ -56,6 +61,7 @@ int EntityManagerNew::AddEntity(const Bitmask &i_mask) {
 }
 
 int EntityManagerNew::AddEntity(const std::string &i_file) {
+    GAMELL_PROFILE_SCOPE_TEXT("ECS / load entity file", i_file);
     int entityId = -1;
     std::ifstream file;
     file.open(Utils::GetWorkingDirectory() + "Assets/Entities/" + i_file + ".entity");
@@ -95,6 +101,15 @@ int EntityManagerNew::AddEntity(const std::string &i_file) {
                 if (m_inventoryManager) {
                     inventory->SetInventoryManager(m_inventoryManager);
                 }
+
+            }else if (component->getComponentType() == Component::Skeleton) {
+                auto* skeleton = (C_Skeleton*) component;
+                auto* context  = m_systems->GetSharedContext();
+                if (context && context->m_skeletonManager) {
+                    GAMELL_PROFILE_SCOPE("OpenBone / Create skeleton");
+                    skeleton->Create(context->m_skeletonManager);
+                }
+
             }
         }
     }
@@ -103,19 +118,23 @@ int EntityManagerNew::AddEntity(const std::string &i_file) {
 }
 
 bool EntityManagerNew::RemoveEntity(const EntityId &i_id) {
+    GAMELL_PROFILE_FUNCTION();
     auto itr = m_entities.find(i_id);
     if (itr == m_entities.end()) { return false; }
     while (itr->second.second.begin() != itr->second.second.end()) {
+        GAMELL_PROFILE_FREE(itr->second.second.back());
         delete itr->second.second.back();
         itr->second.second.pop_back();
     }
     m_entitiesIdsNames.erase(itr->first);
     m_entities.erase(itr);
+    GAMELL_PROFILE_PLOT("ECS / live entities", m_entities.size());
     m_systems->RemoveEntity(i_id);
     return true;
 }
 
 bool EntityManagerNew::AddComponent(const EntityId &i_id, const Component &i_component) {
+    GAMELL_PROFILE_FUNCTION();
     auto itr = m_entities.find(i_id);
     if (itr == m_entities.end()) { return false; }
     if (itr->second.first.getBit((unsigned int) i_component)) {
@@ -131,6 +150,7 @@ bool EntityManagerNew::AddComponent(const EntityId &i_id, const Component &i_com
 }
 
 bool EntityManagerNew::RemoveComponent(const EntityId &i_id, const Component &i_component) {
+    GAMELL_PROFILE_FUNCTION();
     auto itr = m_entities.find(i_id);
     if (itr == m_entities.end()) { return false; }
     if (!itr->second.first.getBit((unsigned int) i_component)) {
@@ -141,6 +161,7 @@ bool EntityManagerNew::RemoveComponent(const EntityId &i_id, const Component &i_
         return c->getComponentType() == i_component;
     });
     if (component == container.end()) { return false; }
+    GAMELL_PROFILE_FREE(*component);
     delete (*component);
     container.erase(component);
     itr->second.first.clearBit((unsigned int) i_component);
@@ -163,13 +184,18 @@ std::string &EntityManagerNew::GetEntityName(const EntityId &i_id) {
 }
 
 void EntityManagerNew::Purge() {
+    GAMELL_PROFILE_FUNCTION();
     m_systems->PurgeEntities();
     for (auto &entity: m_entities) {
-        for (auto &component: entity.second.second) { delete component; }
+        for (auto &component: entity.second.second) {
+            GAMELL_PROFILE_FREE(component);
+            delete component;
+        }
         entity.second.second.clear();
         entity.second.first.Clear();
     }
     m_entities.clear();
+    GAMELL_PROFILE_PLOT("ECS / live entities", 0);
     m_entitiesIdsNames.clear();
     m_idCounter = 0;
 }

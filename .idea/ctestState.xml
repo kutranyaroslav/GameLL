@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="CidrCTestProjectState">
+    <ctestState>
+      <lineNumber testId="path:GameLL/CMakeLists.txt test:GameLL.UnitTests" value="108" />
+      <lineNumber testId="path:GameLL/CMakeLists.txt test:SoundEmitter.SingleFrame" value="103" />
+    </ctestState>
+  </component>
+</project>

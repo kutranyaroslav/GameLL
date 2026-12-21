@@ -1,3 +1,4 @@
+#include "dev/Profiler.h"
 #include "GUI_Manager.h"
 #include "GUI_ItemPreview.h"
 #include "GUI_CameraFeed.h"
@@ -116,6 +117,7 @@ bool GUI_Manager::RemoveInterface(const StateType &i_state, const std::string &i
 }
 
 void GUI_Manager::Update(float i_dT) {
+    GAMELL_PROFILE_SCOPE("GUI_Manager::Update");
     sf::Vector2i mousePxPos = m_eventMgr->GetMousePos(m_context->m_wind->GetRenderWindow());
 
     // GUI elements are positioned in the UI view, so hover and click handling
@@ -142,6 +144,7 @@ void GUI_Manager::Update(float i_dT) {
 }
 
 void GUI_Manager::Draw(sf::RenderWindow *i_wind) {
+    GAMELL_PROFILE_SCOPE("GUI_Manager::Draw");
     auto state = m_interfaces.find(m_currentState);
     if (state == m_interfaces.end()) { return; }
     for (auto &itr: state->second) {
@@ -279,6 +282,7 @@ GUI_ElementType GUI_Manager::StringToType(const std::string &i_string) {
 }
 
 bool GUI_Manager::LoadInterface(const StateType &i_state, const std::string &i_interface, const std::string &i_name) {
+    GAMELL_PROFILE_SCOPE("GUI_Manager::LoadInterface");
     std::string InterfaceName;
     std::ifstream file;
     std::string fullpath;
@@ -332,6 +336,7 @@ bool GUI_Manager::LoadInterface(const StateType &i_state, const std::string &i_i
 }
 
 void GUI_Manager::OnResize(const sf::Vector2u &i_size) {
+    GAMELL_PROFILE_SCOPE("GUI_Manager::OnResize");
     float scaleX = (float) i_size.x / GetSharedContext()->m_wind->GetWindowedSize().x;
     float scaleY = (float) i_size.y / GetSharedContext()->m_wind->GetWindowedSize().y;
     for (auto itr = m_interfaces.begin(); itr != m_interfaces.end(); itr++) {
@@ -346,6 +351,7 @@ void GUI_Manager::OnResize(const sf::Vector2u &i_size) {
 }
 
 bool GUI_Manager::LoadStyle(const std::string &i_file, GUI_Element *i_element) {
+    GAMELL_PROFILE_SCOPE("GUI_Manager::LoadStyle");
     if (!i_element) { return false; }
     std::string currentState;
     GUI_Style parentStyle;

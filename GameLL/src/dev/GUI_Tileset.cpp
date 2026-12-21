@@ -277,6 +277,7 @@ void GUI_Tileset::UpdateHitboxFromMouse(const sf::Vector2f& i_mousePos)
 		tile->m_collisionBounds = sf::FloatRect(left, top,
 			std::max(1.f, right - left), std::max(1.f, bottom - top));
 		tile->m_hasCustomCollisionBounds = true;
+		if (m_world && m_world->GetCurrentMap()) { m_world->GetCurrentMap()->InvalidateShadows(); }
 		// The collision system only tests tiles marked solid, so creating a
 		// hitbox also enables collision for this tile.
 		tile->m_solid = true;

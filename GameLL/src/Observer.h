@@ -1,4 +1,5 @@
 #pragma once
+#include "dev/Profiler.h"
 #include <vector>
 #include <algorithm>
 #include <queue>
@@ -68,6 +69,7 @@ public:
     }
 
     void BroadCast(const Message &i_msg) {
+        GAMELL_PROFILE_COUNT(deliveries, m_observers.size());
         for (auto &itr: m_observers) {
             itr->Notify(i_msg);
         }
@@ -90,16 +92,20 @@ public:
     }
 
     void Dispatch(const Message &i_msg) {
+        GAMELL_PROFILE_SCOPE_VALUE("Messages / dispatch", i_msg.m_type);
+        GAMELL_PROFILE_COUNT(messages, 1);
         auto itr = m_communicators.find((EntityMessage) i_msg.m_type);
         if (itr == m_communicators.end()) { return; }
         itr->second.BroadCast(i_msg);
     }
 
     void QueueMessage(const Message &i_msg) {
+        GAMELL_PROFILE_COUNT(queued, 1);
         m_queuedMessages.push(i_msg);
     }
 
     void ProcessQueuedMessages() {
+        GAMELL_PROFILE_SCOPE_VALUE("Messages / process queue", m_queuedMessages.size());
         while (!m_queuedMessages.empty()) {
             Dispatch(m_queuedMessages.front());
             m_queuedMessages.pop();

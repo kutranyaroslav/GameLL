@@ -1,0 +1,14 @@
+|EntityEvents,Texture, Size, Scale, AnimationType, |Animation, RenderPart
+1 DoorBunker
+2 99 99
+3 1.0 1.0
+|RenderPart|localX|localY|width|height|layerOffset|
+6 0 32 99 67 -1
+6 0 0 99 32 1
+|Type|Name|StartFrame|EndFrame(E)|EndFrame(W)|EndFrame(N)|EndFram(S)|Row|FrameTime|FrameActionStart|End|Looping|
+4 Directional
+5 Door_Closed 0 0 0 0 0 2 0.1 -1 -1 1
+5 Door_Opened 0 0 0 0 0 3 0.1 -1 -1 1
+5 Door_Close 0 6 6 6 6 0 0.1 -1 -1 0
+5 Door_Open 0 6 6 6 6 1 0.1 -1 -1 0
+OpenDoorPosts 0 29 19 40 81 29 18 40

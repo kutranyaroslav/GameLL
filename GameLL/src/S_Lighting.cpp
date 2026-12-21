@@ -1,9 +1,14 @@
+#include "dev/Profiler.h"
+#include "dev/TracyGL.h"
 #include "S_Lighting.h"
 #include "C_Position.h"
 #include "C_LightSource.h"
 #include "SystemManager.h"
 #include "S_Weapon.h"
-#include "Ballistics.h"
+#include "S_Interaction.h"
+#include "C_Interactable.h"
+#include "C_Collidable.h"
+#include <chrono>
 #include "C_Movable.h"
 #include "C_State.h"
 #include "C_Type.h"
@@ -19,10 +24,6 @@ S_Lighting::S_Lighting(SystemManager *i_systemMgr) : S_Base(System::Lighting, i_
     req.turnOnBit((unsigned int) Component::Position);
     req.turnOnBit((unsigned int) Component::LightSource);
     m_requiredComponents.push_back(req);
-    req.Clear();
-
-    m_fan.setPrimitiveType(sf::TriangleFan);
-    m_fan.resize(LIGHT_SEGMENTS + 2);
 }
 
 S_Lighting::~S_Lighting() {
@@ -40,128 +41,200 @@ void S_Lighting::LoadMaterial(const std::string &i_materialName) {
 void S_Lighting::LoadMaterials() {
 }
 
-void S_Lighting::Render(Window *i_wind) {
-    if (!i_wind) { return; }
-    sf::RenderTexture *lightmap = i_wind->GetLightmapTexture();
-    sf::RenderTexture *scene = i_wind->GetSceneTexture();
-    if (!lightmap || !scene) { return; }
-    if (lightmap->getSize().x == 0 || lightmap->getSize().y == 0) { return; }
-
-    // Ambient first: everything the lights miss keeps this much of its colour.
-    lightmap->clear(m_ambient);
-    // Lights are placed in world coordinates, so the map has to be looking at
-    // the same part of the world the scene is.
-    lightmap->setView(scene->getView());
-
-    EntityManagerNew *entities = m_systemMgr->GetEntityManager();
-    if (!entities) {
-        lightmap->display();
-        return;
+namespace {
+    sf::FloatRect ViewBounds(const sf::View &view) {
+        const float radians = view.getRotation() * Lighting::Tau / 360.f;
+        const float c = std::abs(std::cos(radians)), s = std::abs(std::sin(radians));
+        const auto size = view.getSize();
+        const sf::Vector2f extent(c*size.x + s*size.y, c*size.y + s*size.x);
+        return {view.getCenter() - extent * .5f, extent};
     }
-
-    for (auto &entity: m_entities) {
-        C_Position *position = entities->GetComponent<C_Position>(entity, Component::Position);
-        C_LightSource *light = entities->GetComponent<C_LightSource>(entity, Component::LightSource);
-        if (!position || !light) { continue; }
-
-        const sf::Vector2f centre = position->GetPosition() + light->GetOffset();
-        const float radius = light->GetRadius();
-        if (radius <= 0.f) { continue; }
-
-        const sf::Color base = light->GetColour();
-        const float intensity = light->GetIntensity() < 0.f ? 0.f : light->GetIntensity();
-        const float peak = intensity > 1.f ? 1.f : intensity;
-        sf::Color hot(
-            static_cast<sf::Uint8>(base.r * peak),
-            static_cast<sf::Uint8>(base.g * peak),
-            static_cast<sf::Uint8>(base.b * peak));
-        DrawLight(*lightmap, centre, radius, hot);
-    }
-
-    // Muzzle flashes light their surroundings, and tracers and sparks glow by
-    // themselves instead of being darkened by the multiply.
-    if (auto *weapons = m_systemMgr->GetSystem<S_Weapon>(System::Weapon)) {
-        m_transient.clear();
-        weapons->GetEffects().CollectLights(m_transient);
-        for (const auto &light: m_transient) {
-            const float strength = light.m_color.a / 255.f;
-            DrawLight(*lightmap, light.m_position, light.m_radius,
-                      sf::Color(static_cast<sf::Uint8>(light.m_color.r * strength),
-                                static_cast<sf::Uint8>(light.m_color.g * strength),
-                                static_cast<sf::Uint8>(light.m_color.b * strength)));
-        }
-        weapons->GetEffects().RenderEmissive(*lightmap);
-    }
-    DrawFlashlight(*lightmap, std::min(0.1f, m_frameClock.restart().asSeconds()));
-
-    lightmap->display();
 }
 
-void S_Lighting::DrawLight(sf::RenderTarget &i_lightmap, sf::Vector2f i_centre, float i_radius, sf::Color i_hot,
-                           float i_direction, float i_arc) {
-    constexpr float tau = 6.2831853f;
-    SharedContext *context = m_systemMgr->GetSharedContext();
-    Map *map = m_shadows && context && context->m_world ? context->m_world->GetCurrentMap() : nullptr;
-    Ballistics::SolidTileQuery solid;
-    sf::FloatRect inside;
-    const int cellX = static_cast<int>(std::floor(i_centre.x / Sheet::Tile_Size));
-    const int cellY = static_cast<int>(std::floor(i_centre.y / Sheet::Tile_Size));
-    // A light inside a wall (a lamp placed on one) shines as before rather than not at all.
-    if (map && !map->SolidTileBounds(cellX, cellY, inside)) {
-        solid = [map](int x, int y, sf::FloatRect &o_bounds) { return map->SolidTileBounds(x, y, o_bounds); };
-    }
-    const bool cone = i_arc < tau - 1e-4f;
-    const std::vector<sf::Vector2f> outline = Ballistics::LightOutline(
-        i_centre, i_radius, static_cast<float>(Sheet::Tile_Size), solid, 96, i_direction, i_arc);
-    if (outline.empty()) { return; }
-
-    const auto shade = [&](sf::Vector2f i_point) {
-        const sf::Vector2f to = i_point - i_centre;
-        const float distance = std::sqrt(to.x * to.x + to.y * to.y);
-        float strength = std::max(0.f, 1.f - distance / i_radius);
-        if (cone && distance > 0.001f) {
-            // Soft edges like a real flashlight: full strength in the middle, a smooth
-            // fade over the outer 60% of the cone.
-            float offset = std::atan2(to.y, to.x) - i_direction;
-            offset = std::fmod(offset + tau * 1.5f, tau) - tau * 0.5f;
-            const float edge = std::clamp((i_arc * 0.5f - std::abs(offset)) / (i_arc * 0.5f * 0.6f), 0.f, 1.f);
-            strength *= edge * edge * (3.f - 2.f * edge);
-        }
-        return sf::Vertex(i_point, sf::Color(i_hot.r, i_hot.g, i_hot.b, static_cast<sf::Uint8>(i_hot.a * strength)));
-    };
-    // Rings along every ray, so both the distance fade and a cone's edge fade are
-    // shaded across the whole shape, not just at its rim.
-    constexpr float rings[] = {0.f, 0.15f, 0.4f, 0.7f, 1.f};
-    const std::size_t count = outline.size();
-    const std::size_t spans = cone ? count - 1 : count;
-    m_shape.clear();
-    m_shape.setPrimitiveType(sf::Triangles);
-    for (std::size_t i = 0; i < spans; ++i) {
-        const sf::Vector2f a = outline[i], b = outline[(i + 1) % count];
-        for (std::size_t r = 0; r + 1 < std::size(rings); ++r) {
-            const sf::Vector2f a0 = i_centre + (a - i_centre) * rings[r], a1 = i_centre + (a - i_centre) * rings[r + 1];
-            const sf::Vector2f b0 = i_centre + (b - i_centre) * rings[r], b1 = i_centre + (b - i_centre) * rings[r + 1];
-            // The centre of a cone takes the shade of a point just in front of it, so the
-            // edge fade reaches all the way in; an all-round light is hot at its centre.
-            const sf::Color centre = cone ? shade(i_centre + (a + b - i_centre * 2.f) * 0.02f).color : i_hot;
-            const sf::Vertex va0 = r == 0 ? sf::Vertex(i_centre, centre) : shade(a0);
-            const sf::Vertex vb0 = r == 0 ? va0 : shade(b0);
-            const sf::Vertex va1 = shade(a1), vb1 = shade(b1);
-            m_shape.append(va0);
-            m_shape.append(va1);
-            m_shape.append(vb1);
-            if (r > 0) {
-                m_shape.append(va0);
-                m_shape.append(vb1);
-                m_shape.append(vb0);
+void S_Lighting::CollectOccluders(Lighting::Field &field) {
+    GAMELL_PROFILE_SCOPE("Shadows / Collect Occluders");
+    m_dynamic.clear();
+    auto *interaction = m_systemMgr->GetSystem<S_Interaction>(System::Interaction);
+    auto *entities = m_systemMgr->GetEntityManager();
+    if (interaction && entities) {
+        for (auto id : interaction->GetEntities()) {
+            auto *actor = entities->GetComponent<C_Interactable>(id, Component::Interactable);
+            if (!actor) { continue; }
+            const auto &material = actor->Shadow();
+            const bool door = actor->GetType() == InteractionType::Door;
+            if (door && actor->GetDoorOpened()) { continue; }
+            if (material.policy == Lighting::Policy::Explicit) {
+                if (auto *pos = entities->GetComponent<C_Position>(id, Component::Position)) {
+                    material.Append(m_dynamic, pos->GetPosition(), false, {}, (Lighting::Id(1) << 63) | id);
+                }
+            } else if (door && material.policy == Lighting::Policy::Legacy) {
+                if (auto *body = entities->GetComponent<C_Collidable>(id, Component::Collidable)) {
+                    m_dynamic.push_back({body->GetCollidable()});
+                }
             }
         }
     }
-    // Additive so overlapping lights build up instead of replacing.
-    i_lightmap.draw(m_shape, sf::BlendAdd);
+    field.ReplaceDynamic(m_dynamic);
 }
 
-void S_Lighting::DrawFlashlight(sf::RenderTarget &i_lightmap, float i_dT) {
+void S_Lighting::CollectLights() {
+    GAMELL_PROFILE_SCOPE("Lighting / Collect Lights");
+    auto *entities = m_systemMgr->GetEntityManager();
+    m_lights.clear();
+    if (!entities) { return; }
+    for (auto id : m_entities) {
+        auto *pos = entities->GetComponent<C_Position>(id, Component::Position);
+        auto *source = entities->GetComponent<C_LightSource>(id, Component::LightSource);
+        if (!pos || !source) { continue; }
+        auto hot = source->GetColour();
+        const float peak = source->Enabled() && source->GetIntensity() > 0
+            ? std::min(source->GetIntensity(), 1.f) : 0.f;
+        hot.a = static_cast<sf::Uint8>(hot.a * peak);
+        m_lights.push_back({source->Key(), pos->GetPosition() + source->GetOffset(), source->GetRadius(),
+                            hot, source->Angle(), source->Arc(), source->Shadows(),
+                            entities->HasComponent(id, Component::Movable)});
+    }
+    if (auto *weapons = m_systemMgr->GetSystem<S_Weapon>(System::Weapon)) {
+        GAMELL_PROFILE_SCOPE("Lighting / Transient Lights");
+        m_transient.clear();
+        weapons->GetEffects().CollectLights(m_transient);
+        for (const auto &light : m_transient) {
+            m_lights.push_back({0, light.m_position, light.m_radius, light.m_color});
+        }
+    }
+    DrawFlashlight(std::min(.1f, m_frameClock.restart().asSeconds()));
+}
+
+void S_Lighting::Render(Window *window) {
+    GAMELL_PROFILE_SCOPE("Lighting / Total");
+    if (!window || !window->LightingEnabled()) { return; }
+    auto *target = window->GetLightmapTexture();
+    if (!target || !target->getSize().x || !target->getSize().y) { return; }
+#ifdef TRACY_ENABLE
+    const auto start = std::chrono::steady_clock::now();
+#endif
+    const auto mode = static_cast<Lighting::Overlay>(window->LightDebugMode());
+    const auto &view = window->GetSceneTexture()->getView();
+    target->setView(view);
+    auto *ctx = m_systemMgr->GetSharedContext();
+    Map *map = ctx && ctx->m_world ? ctx->m_world->GetCurrentMap() : nullptr;
+    auto &field = map ? map->ShadowField() : m_empty;
+    {
+        GAMELL_PROFILE_SCOPE("Lighting / Occlusion Update");
+        CollectOccluders(field);
+#ifdef TRACY_ENABLE
+        GAMELL_PROFILE_PLOT("Shadows / Occlusion Update ms", (std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - start).count()));
+#endif
+    }
+    CollectLights();
+    const bool mask = mode == Lighting::Overlay::Mask;
+    const bool blockers = mode == Lighting::Overlay::Occluders;
+    if (mask) {
+        for (auto &light : m_lights) {
+            if (light.hot.a && (light.hot.r || light.hot.g || light.hot.b)) { light.hot = sf::Color::White; }
+        }
+    }
+    m_pipeline.Build(field, m_lights, ViewBounds(view), m_shadows, ctx ? ctx->m_jobs : nullptr);
+    {
+        GAMELL_PROFILE_SCOPE("Lighting / Lightmap");
+        GAMELL_PROFILE_GPU("GPU / Lightmap");
+        target->clear(mode == Lighting::Overlay::Emissive || mask || blockers
+                      ? sf::Color::Black : m_ambient);
+        if (!m_initialized) {
+            m_renderer.Initialize(Utils::GetWorkingDirectory() + "Assets/Shaders/");
+            m_initialized = true;
+        }
+        GAMELL_PROFILE_COUNT(targetSwitches, 1);
+        if (mask) {
+            GAMELL_PROFILE_SCOPE("Shadows / Mask Generation");
+            // White vertices encode transmission alone, with no falloff or tint.
+            for (const auto &batch : m_pipeline.Batches()) {
+                target->draw(batch.triangles.data(), batch.triangles.size(), sf::Triangles, sf::BlendAdd);
+                m_pipeline.RecordDraw();
+            }
+        } else if (blockers) {
+            const auto viewRect = ViewBounds(view);
+            for (const auto *shapes : {&field.Static(), &field.Dynamic()}) {
+                for (const auto &s : *shapes) {
+                    if (!viewRect.intersects(s.bounds)) { continue; }
+                    sf::RectangleShape box(s.bounds.getSize());
+                    box.setPosition(s.bounds.getPosition());
+                    box.setFillColor(sf::Color(255,255,255,sf::Uint8(255 * (1 - s.transmission))));
+                    target->draw(box);
+                }
+            }
+        } else if (mode != Lighting::Overlay::Emissive) {
+            m_renderer.Draw(*target, m_pipeline);
+        }
+        if (!mask && !blockers) {
+            if (auto *weapons = m_systemMgr->GetSystem<S_Weapon>(System::Weapon)) {
+                weapons->GetEffects().RenderEmissive(*target);
+            }
+        }
+        window->FinishLightmap();
+    }
+    m_pipeline.Plot(field);
+    GAMELL_PROFILE_COUNT(lightDraws, m_pipeline.Counters().draws);
+    GAMELL_PROFILE_COUNT(vertices, m_pipeline.Counters().vertices);
+    if (mode != Lighting::Overlay::Geometry) { field.Acknowledge(); }
+#ifdef TRACY_ENABLE
+    GAMELL_PROFILE_PLOT("Lighting / Frame Time", (std::chrono::duration<double, std::milli>(
+        std::chrono::steady_clock::now() - start).count()));
+#endif
+}
+
+void S_Lighting::DrawDebug(sf::RenderTarget &target, Map &map) {
+    auto *ctx = m_systemMgr->GetSharedContext();
+    if (!ctx || !ctx->m_wind) { return; }
+    const auto mode = static_cast<Lighting::Overlay>(ctx->m_wind->LightDebugMode());
+    if (mode == Lighting::Overlay::Collision || mode == Lighting::Overlay::Layers) {
+        GAMELL_PROFILE_SCOPE("Map / Diagnostic tile outlines");
+        const auto size = map.GetMapSize();
+        if (!size.x || !size.y) { return; }
+        const auto view = ViewBounds(target.getView());
+        const sf::Color colors[] = {sf::Color::Blue, sf::Color::Cyan, sf::Color::Green,
+                                    sf::Color::Yellow, sf::Color::Red, sf::Color::Magenta};
+        for (const auto &entry : *map.GetTileMap()) {
+            const auto *tile = entry.second;
+            if (!tile || !tile->m_properties) { continue; }
+            const auto &info = *tile->m_properties;
+            const auto origin = sf::Vector2f(tile->m_cell) * float(Sheet::Tile_Size);
+            sf::FloatRect rect;
+            sf::Color color;
+            if (mode == Lighting::Overlay::Collision) {
+                if (!info.m_solid) { continue; }
+                rect = info.GetCollisionBounds();
+                rect.left += origin.x;
+                rect.top += origin.y;
+                color = sf::Color(255,160,50);
+            } else {
+                // Inset each visual layer so coincident placements stay distinguishable.
+                const auto layer = entry.first / size.x / size.y;
+                const float inset = 2.f * layer;
+                const float side = Sheet::Tile_Size - 2*inset;
+                rect = {origin.x+inset, origin.y+inset, side, side};
+                color = colors[layer % std::size(colors)];
+            }
+            if (!view.intersects(rect)) { continue; }
+            sf::RectangleShape outline(rect.getSize());
+            outline.setPosition(rect.getPosition());
+            outline.setOutlineThickness(-1);
+            outline.setOutlineColor(color);
+            outline.setFillColor(sf::Color::Transparent);
+            target.draw(outline);
+        }
+        return;
+    }
+    if (mode != Lighting::Overlay::Geometry && mode != Lighting::Overlay::Visibility) { return; }
+    auto &field = map.ShadowField();
+    if (mode == Lighting::Overlay::Geometry) { CollectOccluders(field); }
+    m_pipeline.DrawDebug(target, field, m_lights, ViewBounds(target.getView()), mode);
+    field.Acknowledge();
+}
+
+void S_Lighting::DrawFlashlight(float i_dT) {
+    GAMELL_PROFILE_SCOPE("S_Lighting::DrawFlashlight");
     if (!m_flashlightOn) { return; }
     EntityManagerNew *entities = m_systemMgr->GetEntityManager();
     for (EntityId entity: m_entities) {
@@ -189,8 +262,8 @@ void S_Lighting::DrawFlashlight(sf::RenderTarget &i_lightmap, float i_dT) {
         const float rate = aiming ? 22.f : 9.f;
         m_flashlightAngle += delta * std::min(1.f, rate * i_dT);
         const sf::Vector2f forward(std::cos(m_flashlightAngle), std::sin(m_flashlightAngle));
-        DrawLight(i_lightmap, position->GetPosition() + forward * 6.f, 300.f, sf::Color(255, 240, 214, 230),
-                  m_flashlightAngle, 0.95f);
+        m_lights.push_back({Lighting::Id(1) << 63, position->GetPosition() + forward * 6.f, 300.f,
+                            sf::Color(255, 240, 214, 230), m_flashlightAngle, 0.95f, true, true});
         return;
     }
 }

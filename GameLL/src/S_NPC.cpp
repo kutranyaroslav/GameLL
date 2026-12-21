@@ -2,6 +2,7 @@
 // Created by mariakutran on 01.12.2026.
 //
 
+#include "dev/Profiler.h"
 #include "S_NPC.h"
 #include "StateManager.h"
 #include "World.h"
@@ -31,6 +32,7 @@ void S_NPC::LoadMaterials() {
 }
 
 EntityId S_NPC::FindTheClosestNpc(const sf::Vector2f &i_pos, const int &maxDist) {
+    GAMELL_PROFILE_SCOPE("S_NPC::FindTheClosestNpc");
     EntityId closest = InvalidEntityId;
     float distance = 0.f;
     if (maxDist > 0) { distance = maxDist * maxDist; } else { distance = 0.f; }

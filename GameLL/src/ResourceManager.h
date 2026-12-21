@@ -1,4 +1,5 @@
 #pragma once
+#include "dev/Profiler.h"
 #include<string>
 #include<sstream>
 #include<fstream>
@@ -36,9 +37,13 @@ public:
         }
         auto path = m_paths.find(i_id);
         if (path == m_paths.end()) { return false; }
+        // Cache hits return above. Only synchronous loads carry a resource id.
+        GAMELL_PROFILE_SCOPE_TEXT("Resource / cache miss", i_id);
         T *resource = Load(path->second);
         if (!resource) { return false; }
         m_resources.emplace(i_id, std::make_pair(resource, 1));
+        GAMELL_PROFILE_ALLOC(resource, sizeof(T));
+        GAMELL_PROFILE_COUNT(loads, 1);
         return true;
     }
 
@@ -51,7 +56,10 @@ public:
     }
 
     void PurgeResources() {
+        GAMELL_PROFILE_SCOPE_VALUE("Resource / purge", m_resources.size());
+        GAMELL_PROFILE_COUNT(unloads, m_resources.size());
         while (m_resources.begin() != m_resources.end()) {
+            GAMELL_PROFILE_FREE(m_resources.begin()->second.first);
             delete m_resources.begin()->second.first;
             m_resources.erase(m_resources.begin());
         }
@@ -64,12 +72,16 @@ public:
     bool Unload(const std::string &i_id) {
         auto itr = m_resources.find(i_id);
         if (itr == m_resources.end()) { return false; }
+        GAMELL_PROFILE_SCOPE_TEXT("Resource / unload", i_id);
+        GAMELL_PROFILE_FREE(itr->second.first);
+        GAMELL_PROFILE_COUNT(unloads, 1);
         delete itr->second.first;
         m_resources.erase(itr);
         return true;
     }
 
     void LoadPaths(const std::string &i_pathFile) {
+        GAMELL_PROFILE_SCOPE_TEXT("Resource / read paths", i_pathFile);
         std::ifstream paths;
         std::string directory = Utils::GetWorkingDirectory();
         std::string fullway = directory + "nav//" + i_pathFile;
@@ -77,6 +89,8 @@ public:
         if (paths.is_open()) {
             std::string line;
             while (std::getline(paths, line)) {
+                if (!line.empty() && line.back() == '\r') { line.pop_back(); }
+                if (line.empty()) { continue; }
                 if (line[0] == '|') { continue; }
                 std::stringstream keystream(line);
                 std::string pathName;

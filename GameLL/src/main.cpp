@@ -1,3 +1,4 @@
+#include "dev/Profiler.h"
 #include "Game.h"
 #include "Settings.h"
 
@@ -35,6 +36,7 @@ namespace {
     }
 
     int Run(int argc, char **argv) {
+        GAMELL_PROFILE_THREAD("GameLL / Main");
         Game game;
         for (int i = 1; i < argc; ++i) {
             if (std::strcmp(argv[i], "--smoke") == 0 && i + 1 < argc) {
@@ -52,9 +54,14 @@ namespace {
             }
         }
         while (!game.getWindow()->IsDone()) {
-            game.Update();
-            game.Render();
-            game.LateUpdate();
+            GAMELL_PROFILE_BEGIN_FRAME();
+            {
+                GAMELL_PROFILE_SCOPE("Frame");
+                game.Update();
+                game.Render();
+                game.LateUpdate();
+            }
+            GAMELL_PROFILE_FRAME();
         }
         if (game.IsSmokeRunning()) {
             // Something closed the game (a Quit selected by mistake, say) before the

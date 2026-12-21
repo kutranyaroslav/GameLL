@@ -2,6 +2,7 @@
 // Created by mariakutran on 19.09.2026.
 //
 
+#include "dev/Profiler.h"
 #include "CraftManager.h"
 
 CraftManager::CraftManager(ItemManager *i_itemManager) : m_itemManager(i_itemManager) {
@@ -14,6 +15,7 @@ CraftManager::~CraftManager() {
 
 
 void CraftManager::LoadRecepies(const std::string &i_path) {
+    GAMELL_PROFILE_SCOPE("CraftManager::LoadRecepies");
     std::string path = Utils::GetWorkingDirectory() + "nav/" + i_path;
     std::fstream file;
     file.open(path);

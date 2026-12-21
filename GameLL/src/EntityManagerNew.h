@@ -1,4 +1,5 @@
 #pragma once
+#include "dev/Profiler.h"
 #include "Bitmask.h"
 #include "C_Base.h"
 #include "C_Position.h"
@@ -62,7 +63,11 @@ public:
 private:
     template<class T>
     void AddComponentType(const Component &i_id) {
-        m_cFactory[i_id] = []()-> C_Base * { return new T(); };
+        m_cFactory[i_id] = []() -> C_Base * {
+            C_Base *component = new T();
+            GAMELL_PROFILE_ALLOC(component, sizeof(T));
+            return component;
+        };
     }
 
 

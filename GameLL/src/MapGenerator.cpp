@@ -1,3 +1,4 @@
+#include "dev/Profiler.h"
 #include "MapGenerator.h"
 #include "Utilitites.h"
 #include <algorithm>
@@ -328,6 +329,7 @@ namespace {
 }
 
 MapGenerator::Result MapGenerator::Generate(std::uint32_t i_seed, const std::string &i_name, int i_width, int i_height) {
+    GAMELL_PROFILE_SCOPE("MapGenerator::Generate");
     i_width = std::max(24, i_width);
     i_height = std::max(18, i_height);
     Builder builder(i_seed, i_width, i_height);

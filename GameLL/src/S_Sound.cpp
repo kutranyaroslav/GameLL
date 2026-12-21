@@ -1,3 +1,4 @@
+#include "dev/Profiler.h"
 #include "S_Sound.h"
 #include "World.h"
 
@@ -43,6 +44,7 @@ void S_Sound::LoadMaterial(const std::string &i_materialName) {
 }
 
 void S_Sound::LoadMaterials() {
+    GAMELL_PROFILE_SCOPE("S_Sound::LoadMaterials");
     std::string path = Utils::GetWorkingDirectory() + "src/Materials/";
     std::error_code listError;
     for (const auto &entry: std::filesystem::directory_iterator(path, listError)) {
@@ -78,6 +80,7 @@ void S_Sound::Update(float i_dT) {
 }
 
 void S_Sound::HandleEvent(const EntityId &i_entity, const EntityEvent &i_event) {
+    GAMELL_PROFILE_SCOPE("S_Sound::HandleEvent");
     switch (i_event) {
         case EntityEvent::Door_Open: {
             EntityManagerNew *entities = m_systemMgr->GetEntityManager();
@@ -120,6 +123,7 @@ void S_Sound::HandleEvent(const EntityId &i_entity, const EntityEvent &i_event) 
 }
 
 void S_Sound::Notify(const Message &i_message) {
+    GAMELL_PROFILE_SCOPE("S_Sound::Notify");
     if (!HasEntity(i_message.m_receiver)) { return; }
     EntityManagerNew *entities = m_systemMgr->GetEntityManager();
     bool isListener = entities->HasComponent(i_message.m_receiver, Component::SoundListener);
@@ -280,6 +284,7 @@ sf::Vector3f S_Sound::MakeSoundPosition(const sf::Vector2f &i_pos, unsigned int 
 
 void S_Sound::EmitSound(const EntityId &i_entity, const EntitySound &i_sound, bool i_useId, bool i_relative
                         , int i_checkFrame, const std::string &i_overrideSound) {
+    GAMELL_PROFILE_SCOPE("S_Sound::EmitSound");
     if (!HasEntity(i_entity)) { return; }
     if (!m_systemMgr->GetEntityManager()->GetComponent<C_SoundEmitter>(i_entity, Component::SoundEmitter)) { return; }
     EntityManagerNew *entities = m_systemMgr->GetEntityManager();

@@ -1,3 +1,4 @@
+#include "dev/Profiler.h"
 #include "S_Control.h"
 
 S_Control::S_Control(SystemManager *i_systemMgr) : S_Base(System::Control, i_systemMgr) {
@@ -10,6 +11,7 @@ S_Control::S_Control(SystemManager *i_systemMgr) : S_Base(System::Control, i_sys
 }
 
 void S_Control::HandleEvent(const EntityId &i_entity, const EntityEvent &i_event) {
+    GAMELL_PROFILE_SCOPE("S_Control::HandleEvent");
     switch (i_event) {
         case EntityEvent::Moving_Left:
             MoveEntity(i_entity, Direction::Left);

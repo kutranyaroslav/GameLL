@@ -1,3 +1,4 @@
+#include "dev/Profiler.h"
 #include "State_Developement.h"
 #include "World.h"
 #include <algorithm>
@@ -10,6 +11,7 @@ State_Developement::State_Developement(StateManager* i_stateManager)
 
 void State_Developement::onCreate()
 {
+    GAMELL_PROFILE_SCOPE("State_Developement::onCreate");
 	m_view = m_stateManager->GetSharedContext()->m_wind->GetUIView();
 	EventManager* evMgr = m_stateManager->GetSharedContext()->m_eventManager;
 	World* world = m_stateManager->GetSharedContext()->m_world;
@@ -189,6 +191,7 @@ void State_Developement::Draw()
 
 void State_Developement::Update(const sf::Time& i_time)
 {
+    GAMELL_PROFILE_SCOPE("State_Developement::Update");
 	SharedContext* context = m_stateManager->GetSharedContext();
 	if (!context || !context->m_guiManager || !context->m_world) { return; }
 	GUI_Manager* gui = context->m_guiManager;
@@ -224,6 +227,7 @@ void State_Developement::Update(const sf::Time& i_time)
 }
 void State_Developement::React(EventDetails* i_details)
 {
+    GAMELL_PROFILE_SCOPE("State_Developement::React");
 	if (!i_details) { return; }
 	SharedContext* context = m_stateManager->GetSharedContext();
 	GUI_Manager* gui = context->m_guiManager;
@@ -351,6 +355,7 @@ void State_Developement::PopulateTilesetDropdown()
 
 void State_Developement::SelectTileset(const std::string& i_tilesetName)
 {
+    GAMELL_PROFILE_SCOPE("State_Developement::SelectTileset");
 	if (i_tilesetName.empty()) { return; }
 	SharedContext* context = m_stateManager->GetSharedContext();
 	World* world = context->m_world;

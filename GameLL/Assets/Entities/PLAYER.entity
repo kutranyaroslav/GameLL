@@ -1,5 +1,5 @@
 Name Player
-Attributes 31743
+Attributes 97279
 |Component|ID|Indidividual attributes
 |Position|ID|x|y|elevation|
 Component 0 0 0 2
@@ -25,3 +25,4 @@ Component 9 18 1.6 34 70 3 255 170 90
 Component 11
 Component 12 0
 Component 14
+Component 16 Humanoid 2.0 0 -18 0 0 default -70 70 12

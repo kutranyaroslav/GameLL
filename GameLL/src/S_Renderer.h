@@ -3,8 +3,12 @@
 #include "Window.h"
 #include "Directions.h"
 #include "C_SpriteSheet.h"
+#include <algorithm>
+#include <cmath>
 
 
+class World;
+class C_Position;
 class S_Renderer : public S_Base {
 public:
     S_Renderer(SystemManager *i_systemMgr);
@@ -17,6 +21,7 @@ public:
 
     void Notify(const Message &i_message) override;
 
+    void RenderWorld(sf::RenderTarget &target, const sf::View &view, World *world);
     void Render(Window *window, unsigned int layer);
 
     void Render(sf::RenderTarget &target, const sf::View &view, unsigned int layer);
@@ -41,7 +46,18 @@ public:
     void SetContactShadows(bool i_on) { m_contactShadows = i_on; }
 
 private:
-    void DrawContactShadow(sf::RenderTarget &i_target, sf::Vector2f i_feet, float i_radiusX);
+    // Only valid inside a synchronous RenderWorld/Render call. Never shared with jobs.
+    struct Command {
+        EntityId id;
+        C_Position *position;
+        SpriteSheet *sheet;
+        bool parts, door;
+    };
+    void Prepare(const sf::View &view);
+    void DrawPrepared(sf::RenderTarget &target, unsigned layer);
+    std::vector<std::vector<Command>> m_layers;
+    std::vector<sf::Vertex> m_vertices;
+    void DrawContactShadow(sf::RenderTarget &i_target, sf::Vector2f i_feet, float i_radiusX, bool packed);
 
     bool m_contactShadows = true;
     sf::VertexArray m_shadow;

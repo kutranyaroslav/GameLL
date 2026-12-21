@@ -1,3 +1,6 @@
+#include "dev/Profiler.h"
+#include "dev/TracyGL.h"
+#include "lighting/Lighting.h"
 #include "Window.h"
 #include "Settings.h"
 #include "GUI_Manager.h"
@@ -49,6 +52,7 @@ void Window::Setup(const std::string &i_title, const sf::Vector2u &i_size) {
 }
 
 void Window::Create() {
+    GAMELL_PROFILE_SCOPE("Window / create");
     auto style = (m_isFullScreen ? sf::Style::Fullscreen : sf::Style::Default);
     sf::VideoMode mode = m_isFullScreen
                              ? sf::VideoMode::getDesktopMode()
@@ -69,6 +73,8 @@ sf::Vector2u Window::SceneSize() const {
 }
 
 void Window::CreateSceneTargets() {
+    m_compositeDirty = true;
+    GAMELL_PROFILE_SCOPE("Window / resize targets");
     const sf::Vector2u size = SceneSize();
     if (size.x == 0 || size.y == 0) { return; }
     // Resize events arrive continuously while the window is dragged and create()
@@ -90,6 +96,7 @@ void Window::CreateSceneTargets() {
 }
 
 void Window::SetImageStyle(ImageStyle i_style) {
+    m_compositeDirty = true;
     m_imageStyle = i_style;
     m_redKeep = 0.f;
     m_dither = 0.f;
@@ -161,6 +168,8 @@ void Window::DrawFlash() {
 }
 
 void Window::LoadShaders() {
+    m_compositeDirty = true;
+    GAMELL_PROFILE_SCOPE("Window / load shaders");
     if (!m_context || !m_context->m_shaderManager) { return; }
     if (m_context->m_shaderManager->RequireResource("composite")) {
         m_compositeShader = m_context->m_shaderManager->GetResource("composite");
@@ -169,6 +178,8 @@ void Window::LoadShaders() {
 }
 
 void Window::OnResize(const sf::Vector2u &i_size) {
+    m_compositeDirty = true;
+    GAMELL_PROFILE_SCOPE("Window / resize");
     m_windowSize = i_size;
     // Resize events arrive continuously while the window is dragged and
     // create() reallocates the GPU target every time, so only do it when the
@@ -194,9 +205,13 @@ void Window::Destroy() {
 }
 
 void Window::Update() {
+    GAMELL_PROFILE_SCOPE("Input / window events and bindings");
     sf::Event event;
     bool toggleFullscreen = false;
     while (m_window.pollEvent(event)) {
+        if (event.type == sf::Event::KeyReleased && event.key.code == sf::Keyboard::F7) {
+            m_lightDebug = (m_lightDebug + 1) % unsigned(Lighting::Overlay::Count);
+        }
         // Alt+Enter switches fullscreen (handled here: bindings have no modifiers, and
         // Enter alone must still accept menu items).
         if (event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::Enter && event.key.alt) {
@@ -236,37 +251,53 @@ void Window::ToggleFullScreen(EventDetails *i_details) {
 }
 
 void Window::BeginDraw(bool i_drawScene) {
+    GAMELL_PROFILE_SCOPE("Rendering / clear");
     m_window.clear(sf::Color::Black);
+    GAMELL_PROFILE_GPU_BEGIN();
+    m_lightmapReady = false;
     if (!i_drawScene) { return; }
     m_sceneTexture.clear(sf::Color::Black);
-    // White, not the ambient colour: a state that never builds a light map
-    // leaves the scene at full brightness instead of pitch black.
-    m_lightmapTexture.clear(sf::Color::White);
+    // A state without a completed light map needs no multiply pass.
 }
 
-void Window::EndDraw() { m_window.display(); }
+void Window::EndDraw() {
+    // SFML 2 performs both the swap and any FPS limiter sleep inside display().
+    // Keep its pacing intact. These plots describe requests, not measured GPU time.
+    GAMELL_PROFILE_PLOT("Window / VSync requested", m_verticalSync);
+    GAMELL_PROFILE_PLOT("Window / FPS limit", m_verticalSync ? m_frameLimitFallback : m_frameLimit);
+    GAMELL_PROFILE_GPU_COLLECT();
+    GAMELL_PROFILE_DISPLAY(m_verticalSync, m_verticalSync ? m_frameLimitFallback : m_frameLimit);
+    m_window.display();
+}
 // Multiplies the light map into the scene in place. No shader: the map already
 // carries the ambient level, so a multiply blend darkens everything the lights
 // did not reach, and it still works on a driver with no GLSL at all.
 void Window::ApplyLightmap() {
-    if (!m_lightingEnabled) { return; }
+    GAMELL_PROFILE_SCOPE("Lighting / Composite");
+    if (!m_lightingEnabled || !m_lightmapReady) { return; }
     const sf::Vector2u lightSize = m_lightmapTexture.getSize();
     const sf::Vector2u sceneSize = m_sceneTexture.getSize();
     if (lightSize.x == 0 || lightSize.y == 0 || sceneSize.x == 0 || sceneSize.y == 0) { return; }
-    m_lightmapTexture.display();
+    GAMELL_PROFILE_GPU("GPU / Lightmap multiply");
+    GAMELL_PROFILE_COUNT(targetSwitches, 1);
     m_sceneTexture.setView(m_sceneTexture.getDefaultView());
     sf::Sprite lightmap(m_lightmapTexture.getTexture());
     lightmap.setScale(static_cast<float>(sceneSize.x) / lightSize.x, static_cast<float>(sceneSize.y) / lightSize.y);
-    m_sceneTexture.draw(lightmap, sf::BlendMultiply);
+    const bool debugMap = m_lightDebug >= unsigned(Lighting::Overlay::Lightmap);
+    m_sceneTexture.draw(lightmap, debugMap ? sf::BlendNone : sf::BlendMultiply);
     m_sceneTexture.display();
 }
 
 void Window::DisplayScene() {
-    m_sceneTexture.display();
-    ApplyLightmap();
+    GAMELL_PROFILE_SCOPE("Rendering / scene composite");
+    if (m_lightingEnabled && m_lightmapReady) { ApplyLightmap(); }
+    else {
+        GAMELL_PROFILE_SCOPE("Rendering / finish scene texture");
+        m_sceneTexture.display();
+    }
     // After the light map, so the bright pass sees the lit image: a lit
     // surface glows, one left in the dark does not.
-    m_postProcessor.ApplyBloom(m_sceneTexture, m_bloomThreshold, m_bloomIntensity);
+    if (m_lightDebug < unsigned(Lighting::Overlay::Lightmap)) { m_postProcessor.ApplyBloom(m_sceneTexture, m_bloomThreshold, m_bloomIntensity); }
     sf::Sprite full(m_sceneTexture.getTexture());
     // A low-resolution scene is blown up to the window with whole, sharp pixels.
     full.setScale(static_cast<float>(m_windowSize.x) / static_cast<float>(m_sceneTexture.getSize().x),
@@ -279,25 +310,34 @@ void Window::DisplayScene() {
     // what a full screen pass needs.
     m_window.setView(m_uiView);
 
-    if (m_compositeShader) {
-        m_compositeShader->setUniform("texture", sf::Shader::CurrentTexture);
-        m_compositeShader->setUniform("resolution", sf::Glsl::Vec2((float) m_windowSize.x, (float) m_windowSize.y));
+    GAMELL_PROFILE_SCOPE("Shaders / Composite Pass");
+    GAMELL_PROFILE_GPU("GPU / Composite");
+    GAMELL_PROFILE_COUNT(targetSwitches, 1);
+    if (m_compositeShader && m_lightDebug < unsigned(Lighting::Overlay::Lightmap)) {
+        GAMELL_PROFILE_COUNT(shaderPasses, 1);
+        GAMELL_PROFILE_COUNT(shaderChanges, 1);
+        if (m_compositeDirty) {
+            GAMELL_PROFILE_SCOPE("Shaders / composite parameters");
+            m_compositeShader->setUniform("texture", sf::Shader::CurrentTexture);
+            m_compositeShader->setUniform("resolution", sf::Glsl::Vec2((float) m_windowSize.x, (float) m_windowSize.y));
+            m_compositeShader->setUniform("vignetteStrength", m_vignetteStrength);
+            m_compositeShader->setUniform("grainStrength", m_grainStrength);
+            m_compositeShader->setUniform("aberrationStrength", m_aberrationStrength);
+            m_compositeShader->setUniform("scanlineStrength", m_scanlineStrength);
+            m_compositeShader->setUniform("lift", m_lift);
+            m_compositeShader->setUniform("gamma", m_gamma);
+            m_compositeShader->setUniform("gain", m_gain);
+            m_compositeShader->setUniform("saturation", m_saturation);
+            m_compositeShader->setUniform("tint", m_tint);
+            m_compositeShader->setUniform("redKeep", m_redKeep);
+            m_compositeShader->setUniform("dither", m_dither);
+            m_compositeShader->setUniform("levels", m_levels);
+            m_compositeShader->setUniform("curvature", m_curvature);
+            m_compositeShader->setUniform("pixelSize", static_cast<float>(m_windowSize.y) /
+                                                       static_cast<float>(std::max(1u, m_sceneTexture.getSize().y)));
+            m_compositeDirty = false;
+        }
         m_compositeShader->setUniform("time", m_fxClock.getElapsedTime().asSeconds());
-        m_compositeShader->setUniform("vignetteStrength", m_vignetteStrength);
-        m_compositeShader->setUniform("grainStrength", m_grainStrength);
-        m_compositeShader->setUniform("aberrationStrength", m_aberrationStrength);
-        m_compositeShader->setUniform("scanlineStrength", m_scanlineStrength);
-        m_compositeShader->setUniform("lift", m_lift);
-        m_compositeShader->setUniform("gamma", m_gamma);
-        m_compositeShader->setUniform("gain", m_gain);
-        m_compositeShader->setUniform("saturation", m_saturation);
-        m_compositeShader->setUniform("tint", m_tint);
-        m_compositeShader->setUniform("redKeep", m_redKeep);
-        m_compositeShader->setUniform("dither", m_dither);
-        m_compositeShader->setUniform("levels", m_levels);
-        m_compositeShader->setUniform("curvature", m_curvature);
-        m_compositeShader->setUniform("pixelSize", static_cast<float>(m_windowSize.y) /
-                                                   static_cast<float>(std::max(1u, m_sceneTexture.getSize().y)));
         m_window.draw(full, m_compositeShader);
     } else {
         m_window.draw(full);

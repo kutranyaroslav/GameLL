@@ -1,0 +1,10 @@
+Name DoorBunker
+Attributes 5223
+Component 0 0 0 2
+Component 1 DoorBunker
+Component 2 8
+Component 5 80 40 0 0 1
+|SoundEmitter|sound|
+Component 6 Door_Open=DoorBunker1_Open:0,5 Door_Close=DoorBunker1_Close:0,5
+Component 10 1 0 0 3
+Component 12 3

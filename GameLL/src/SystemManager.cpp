@@ -1,3 +1,4 @@
+#include "dev/Profiler.h"
 #include "SystemManager.h"
 #include "EntityManagerNew.h"
 #include "S_Base.h"
@@ -14,6 +15,7 @@
 #include "S_HP.h"
 #include "S_Weapon.h"
 #include "S_NPC.h"
+#include "S_SkeletonAnimation.h"
 
 SystemManager::SystemManager() : m_entityManager(nullptr), m_context(nullptr) {
     m_systems[System::Control] = new S_Control(this);
@@ -29,6 +31,7 @@ SystemManager::SystemManager() : m_entityManager(nullptr), m_context(nullptr) {
     m_systems[System::Health] = new S_HP(this);
     m_systems[System::Weapon] = new S_Weapon(this);
     m_systems[System::NPC] = new S_NPC(this);
+    m_systems[System::SkeletonAnimation] = new S_SkeletonAnimation(this);
 }
 
 SystemManager::~SystemManager() { PurgeSystems(); }
@@ -58,7 +61,9 @@ void SystemManager::AddEvent(const EntityId &i_entity,
 }
 
 void SystemManager::Update(float i_dT) {
+    GAMELL_PROFILE_SCOPE("ECS / update");
     for (auto &itr: m_systems) {
+        GAMELL_PROFILE_SYSTEM(itr.first, itr.second->GetEntities().size());
         itr.second->Update(i_dT);
     }
     HandleEvents();
@@ -66,9 +71,11 @@ void SystemManager::Update(float i_dT) {
 }
 
 void SystemManager::HandleEvents() {
+    GAMELL_PROFILE_SCOPE("ECS / process entity events");
     for (auto &event: m_entityEvents) {
         EventId id = 0;
         while (event.second.ProcessEvents(id)) {
+            GAMELL_PROFILE_COUNT(events, 1);
             for (auto &system: m_systems) {
                 if (system.second->HasEntity(event.first)) {
                     system.second->HandleEvent(event.first, static_cast<EntityEvent>(id));
@@ -102,6 +109,7 @@ void SystemManager::DrawParticles(Window *i_wind) {
 
 //here we check entity for suitable components and then add it to the systems
 void SystemManager::EntityModified(const EntityId &i_entity, const Bitmask &i_bits) {
+    GAMELL_PROFILE_SCOPE("ECS / refresh membership");
     for (auto &itr: m_systems) {
         S_Base *system = itr.second;
         //if (itr.first == System::Sound) { __debugbreak(); }
@@ -124,6 +132,7 @@ void SystemManager::RemoveEntity(const EntityId &i_entity) {
 }
 
 void SystemManager::PurgeEntities() {
+    GAMELL_PROFILE_FUNCTION();
     for (auto &system: m_systems) {
         system.second->Purge();
     }

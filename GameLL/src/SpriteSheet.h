@@ -70,6 +70,10 @@ public:
     Anim_Base *GetCurrentAnim();
 
     sf::Sprite *GetSprite();
+    const std::vector<SpritePart> &Parts() const { return m_parts; }
+    void AppendLayer(std::vector<sf::Vertex> &out, unsigned base, unsigned layer, bool parts,
+                     sf::Vector2f offset = {}) const;
+    const sf::Texture *PackedTexture(sf::Vector2f &offset) const;
 
     // How many rows a clip's directions are rotated by in its texture. A sheet sets it
     // with "RowShift <clip> <rows>"; sheets that set none keep the old rule (Targeting_Run
@@ -85,6 +89,9 @@ private:
     std::string m_texture;
     std::unordered_map<EntityState, std::vector<std::string> > m_actionsToAnimations;
     sf::Sprite m_sprite;
+    const sf::Texture *m_atlas = nullptr;
+    const sf::Texture *m_original = nullptr;
+    sf::Vector2f m_atlasOffset;
     sf::Vector2i m_spriteSize;
     sf::Vector2f m_spriteScale;
     Direction m_direction;

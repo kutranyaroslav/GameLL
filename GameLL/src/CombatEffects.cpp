@@ -1,3 +1,4 @@
+#include "dev/Profiler.h"
 #include "CombatEffects.h"
 
 #include <algorithm>
@@ -118,6 +119,7 @@ void CombatEffects::AddLight(sf::Vector2f i_position, float i_radius, sf::Color 
 }
 
 void CombatEffects::Update(float i_dT) {
+    GAMELL_PROFILE_SCOPE("CombatEffects::Update");
     m_frameLights.clear();
     if (i_dT <= 0.f) { return; }
     for (auto &blast: m_blasts) { blast.m_age += i_dT; }
@@ -194,6 +196,7 @@ void CombatEffects::BuildGlow(sf::VertexArray &o_vertices) const {
 }
 
 void CombatEffects::Render(sf::RenderTarget &i_target) {
+    GAMELL_PROFILE_SCOPE("CombatEffects::Render");
     m_solid.clear();
     for (const auto &decal: m_decals) {
         const float fade = std::min(1.f, (decal.m_life - decal.m_age) / 2.f); // fades over its last 2 s
@@ -218,6 +221,7 @@ void CombatEffects::Render(sf::RenderTarget &i_target) {
 }
 
 void CombatEffects::RenderEmissive(sf::RenderTarget &i_lightmap) {
+    GAMELL_PROFILE_SCOPE("CombatEffects::RenderEmissive");
     BuildGlow(m_glow);
     if (m_glow.getVertexCount()) { i_lightmap.draw(m_glow, sf::BlendAdd); }
 }

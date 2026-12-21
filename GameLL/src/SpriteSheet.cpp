@@ -97,10 +97,9 @@ bool SpriteSheet::LoadSheet(const std::string &i_file, const EntityState *previe
                         continue;
                     }
                     m_texture = texture;
-                    if (!m_textureManager->GetResource(texture)) {
-                    } else {
-                    }
-                    m_sprite.setTexture(*m_textureManager->GetResource(m_texture));
+                    m_original = m_textureManager->GetResource(texture);
+                    m_sprite.setTexture(*m_original);
+                    m_atlas = m_textureManager->AtlasFor(texture, m_atlasOffset);
                     break;
                 }
                 case SheetProperties::Size: {
@@ -134,7 +133,11 @@ bool SpriteSheet::LoadSheet(const std::string &i_file, const EntityState *previe
                         std::cerr << "unknown type of animations " << "\n ";
                         continue;
                     }
-                    keystream >> *anim;
+                    if (!(keystream >> *anim)) {
+                        std::cerr << "Invalid animation timing or fields for " << name << '\n';
+                        delete anim;
+                        continue;
+                    }
                     anim->SetSpriteSheet(this);
                     anim->SetName(name);
                     anim->Reset();
@@ -295,6 +298,7 @@ void SpriteSheet::ReleaseSheet() {
         m_textureManager->ReleaseResource(m_texture);
         m_texture.clear();
     }
+    m_original = m_atlas = nullptr;
     m_animationCurrent = nullptr;
     while (m_animations.begin() != m_animations.end()) {
         delete m_animations.begin()->second;
@@ -350,7 +354,7 @@ bool SpriteSheet::SetAnimation(const std::string &name, const bool &play, const 
     if (!texture) { return false; }
 
     if (m_animationCurrent == clip->second &&
-        m_sprite.getTexture() == texture) {
+        m_sprite.getTexture() == texture && (!play || m_animationCurrent->IsPlaying())) {
         return false;
     }
 
@@ -360,6 +364,7 @@ bool SpriteSheet::SetAnimation(const std::string &name, const bool &play, const 
 
     m_sprite.setTexture(*texture);
     m_animationCurrent = clip->second;
+    GAMELL_PROFILE_COUNT(clipRestarts, 1);
     m_animationCurrent->SetLooping(loop);
     m_animationCurrent->Reset(); // Applies frame zero to the new texture.
     if (play) { m_animationCurrent->Play(); }
@@ -393,31 +398,50 @@ void SpriteSheet::Draw(sf::RenderTarget *i_wind) {
 void SpriteSheet::DrawOnLayer(sf::RenderTarget &i_wind,
                               unsigned int i_entityLayer, unsigned int i_drawingLayer, bool useParts) {
     if (!useParts || m_parts.empty()) {
-        if (i_entityLayer == i_drawingLayer) {
-            i_wind.draw(m_sprite);
-        }
+        if (i_entityLayer == i_drawingLayer) { i_wind.draw(m_sprite); }
         return;
     }
-    const sf::IntRect frame = m_sprite.getTextureRect();
-    for (const SpritePart &part: m_parts) {
-        const long long partLayer = static_cast<long long>(i_entityLayer) + part.layerOffset;
-        if (partLayer != static_cast<long long>(i_drawingLayer)) {
-            continue;
-        }
-        const sf::IntRect &region = part.rectangle;
-        sf::Sprite piece = m_sprite;
-        piece.setTextureRect(sf::IntRect(
-            frame.left + region.left,
-            frame.top + region.top,
-            region.width,
-            region.height
-        ));
-        piece.setOrigin(m_sprite.getOrigin().x - region.left,
-                        m_sprite.getOrigin().y - region.top);
-        i_wind.draw(piece);
+    std::vector<sf::Vertex> vertices;
+    AppendLayer(vertices, i_entityLayer, i_drawingLayer, true);
+    if (!vertices.empty()) {
+        i_wind.draw(vertices.data(), vertices.size(), sf::Triangles, sf::RenderStates(m_sprite.getTexture()));
     }
 }
 
+const sf::Texture *SpriteSheet::PackedTexture(sf::Vector2f &offset) const {
+    if (!m_atlas || m_sprite.getTexture() != m_original || m_original->isSmooth() ||
+        m_original->isRepeated()) { return nullptr; }
+    const auto r = m_sprite.getTextureRect();
+    const auto s = m_original->getSize();
+    if (r.left < 0 || r.top < 0 || r.width <= 0 || r.height <= 0 ||
+        r.left+r.width > int(s.x) || r.top+r.height > int(s.y)) { return nullptr; }
+    offset = m_atlasOffset;
+    return m_atlas;
+}
+
+void SpriteSheet::AppendLayer(std::vector<sf::Vertex> &out, unsigned base, unsigned layer, bool parts,
+                              sf::Vector2f offset) const {
+    auto frame = m_sprite.getTextureRect();
+    frame.left += int(offset.x);
+    frame.top += int(offset.y);
+    const auto &transform = m_sprite.getTransform();
+    const auto color = m_sprite.getColor();
+    auto append = [&](sf::IntRect region) {
+        const auto corner = [&](int dx, int dy) {
+            return sf::Vertex(transform.transformPoint(float(region.left+std::abs(dx)), float(region.top+std::abs(dy))),
+                color, {float(frame.left+region.left+dx), float(frame.top+region.top+dy)});
+        };
+        const auto a=corner(0,0), b=corner(0,region.height), c=corner(region.width,0), d=corner(region.width,region.height);
+        out.insert(out.end(), {a,b,c,c,b,d});
+    };
+    if (!parts || m_parts.empty()) {
+        if (base == layer) { append({0,0,frame.width,frame.height}); }
+    } else {
+        for (const auto &part : m_parts) {
+            if (static_cast<long long>(base)+part.layerOffset == layer) { append(part.rectangle); }
+        }
+    }
+}
 
 Anim_Base *SpriteSheet::GetCurrentAnim() {
     return m_animationCurrent;

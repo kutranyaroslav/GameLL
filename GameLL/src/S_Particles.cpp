@@ -1,8 +1,11 @@
+#include "dev/Profiler.h"
+#include "dev/TracyGL.h"
 #include "S_Particles.h"
 #include "C_Position.h"
 #include "C_Particles.h"
 #include "SystemManager.h"
 #include <cmath>
+#include <algorithm>
 
 namespace {
     const float PI = 3.14159265f;
@@ -36,6 +39,7 @@ float S_Particles::Range(float i_min, float i_max) {
 }
 
 void S_Particles::Update(float i_dT) {
+    GAMELL_PROFILE_SCOPE("Particles / age and spawn");
     EntityManagerNew *entities = m_systemMgr->GetEntityManager();
     if (!entities) { return; }
     if (i_dT <= 0.f) { return; }
@@ -84,6 +88,7 @@ void S_Particles::Update(float i_dT) {
 }
 
 void S_Particles::Render(Window *i_wind) {
+    GAMELL_PROFILE_SCOPE("S_Particles::Render");
     if (!i_wind) { return; }
     sf::RenderTexture *scene = i_wind->GetSceneTexture();
     if (!scene || scene->getSize().x == 0) { return; }
@@ -91,32 +96,39 @@ void S_Particles::Render(Window *i_wind) {
     EntityManagerNew *entities = m_systemMgr->GetEntityManager();
     if (!entities) { return; }
 
-    for (auto &entity: m_entities) {
-        C_Particles *emitter = entities->GetComponent<C_Particles>(entity, Component::Particles);
-        if (!emitter) { continue; }
-
-        std::vector<C_Particles::Particle> &pool = emitter->GetParticles();
-        if (pool.empty()) { continue; }
-
-        const sf::Color base = emitter->GetColour();
-        const float half = emitter->GetSize() * 0.5f;
-
-        m_quads.clear();
-        m_quads.resize(pool.size() * 4);
-        for (size_t i = 0; i < pool.size(); ++i) {
-            const sf::Vector2f &c = pool[i].position;
-            // Fade out over the particle's life.
-            const float t = pool[i].maxLife > 0.f ? (pool[i].life / pool[i].maxLife) : 0.f;
-            const sf::Color colour(base.r, base.g, base.b,
-                                   static_cast<sf::Uint8>(255.f * (t < 0.f ? 0.f : (t > 1.f ? 1.f : t))));
-
-            m_quads[i * 4 + 0] = sf::Vertex(sf::Vector2f(c.x - half, c.y - half), colour);
-            m_quads[i * 4 + 1] = sf::Vertex(sf::Vector2f(c.x + half, c.y - half), colour);
-            m_quads[i * 4 + 2] = sf::Vertex(sf::Vector2f(c.x + half, c.y + half), colour);
-            m_quads[i * 4 + 3] = sf::Vertex(sf::Vector2f(c.x - half, c.y + half), colour);
+    m_quads.clear();
+    const auto &view = scene->getView();
+    const float a = view.getRotation() * PI / 180.f;
+    const float c = std::abs(std::cos(a)), s = std::abs(std::sin(a));
+    const auto h = view.getSize() * .5f;
+    const sf::Vector2f extent(c*h.x+s*h.y,s*h.x+c*h.y);
+    const auto lo = view.getCenter()-extent, hi = view.getCenter()+extent;
+    {
+        GAMELL_PROFILE_SCOPE("Particles / prepare vertices");
+        for (auto entity : m_entities) {
+            auto *emitter = entities->GetComponent<C_Particles>(entity, Component::Particles);
+            if (!emitter) { continue; }
+            const auto &pool = emitter->GetParticles();
+            GAMELL_PROFILE_COUNT(particles, pool.size());
+            const sf::Color base = emitter->GetColour();
+            const float half = std::abs(emitter->GetSize())*.5f;
+            for (const auto &p : pool) {
+                const auto pos = p.position;
+                if (pos.x+half < lo.x || pos.x-half > hi.x || pos.y+half < lo.y || pos.y-half > hi.y) { continue; }
+                const float t = p.maxLife > 0 ? std::clamp(p.life/p.maxLife,0.f,1.f) : 0.f;
+                const sf::Color color(base.r,base.g,base.b,sf::Uint8(255*t));
+                m_quads.append({{pos.x-half,pos.y-half},color});
+                m_quads.append({{pos.x+half,pos.y-half},color});
+                m_quads.append({{pos.x+half,pos.y+half},color});
+                m_quads.append({{pos.x-half,pos.y+half},color});
+            }
         }
-        // Additive so overlapping particles build up into something the bright
-        // pass will pick out.
-        scene->draw(m_quads, sf::BlendAdd);
+    }
+    if (m_quads.getVertexCount()) {
+        GAMELL_PROFILE_GPU("GPU / Particles");
+        GAMELL_PROFILE_COUNT(particleDraws, 1);
+        GAMELL_PROFILE_COUNT(visibleParticles, m_quads.getVertexCount()/4);
+        GAMELL_PROFILE_COUNT(vertices, m_quads.getVertexCount());
+        scene->draw(m_quads,sf::BlendAdd);
     }
 }

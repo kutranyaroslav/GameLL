@@ -1,4 +1,5 @@
 #pragma once
+#include "JobSystem.h"
 #include "Window.h"
 #include "CraftManager.h"
 #include "StateManager.h"
@@ -10,6 +11,7 @@
 #include "ItemManager.h"
 #include "CraftManager.h"
 #include "InventoryManager.h"
+#include "SkeletonManager.h"
 
 class Game {
 public :
@@ -85,11 +87,16 @@ private:
     std::size_t m_smokeStep = 0;
     unsigned int m_smokeFrame = 0;
     bool m_smokeActive = false;
+    unsigned m_smokeRate = 0;
+    sf::Clock m_paceClock;
+    sf::Int64 m_smokeElapsedUs = 0, m_smokeSimUs = 0;
     bool m_wasFocused = true;
 
+    JobSystem m_jobs;
     Window m_window;
     StateManager m_stateManager;
     TextureManager m_textureManager;
+    SkeletonManager m_skeletonManager;
     SharedContext m_context;
     //system manager must be define before entity manaager to avoid problems with purgin in game engine
     SystemManager m_systemManager;
@@ -102,6 +109,7 @@ private:
     CraftManager m_craftManager;
     InventoryManager m_inventoryManager;
     EntityManagerNew m_entityManager;
+
     World m_world;
     sf::Clock m_clock;
     sf::Clock m_frameClock;

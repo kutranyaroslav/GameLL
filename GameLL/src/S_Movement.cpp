@@ -1,3 +1,4 @@
+#include "dev/Profiler.h"
 #include "S_Movement.h"
 #include "Map.h"
 #include "C_Weapon.h"
@@ -103,6 +104,7 @@ const sf::Vector2f &S_Movement::GetTileFriction(unsigned int i_elevation, unsign
 
 void S_Movement::HandleEvent(const EntityId &i_entity,
                              const EntityEvent &i_event) {
+    GAMELL_PROFILE_SCOPE("S_Movement::HandleEvent");
     switch (i_event) {
         case EntityEvent::Colliding_X:
             StopEntity(i_entity, Axis::x);
@@ -118,6 +120,7 @@ void S_Movement::HandleEvent(const EntityId &i_entity,
 }
 
 void S_Movement::Notify(const Message &i_message) {
+    GAMELL_PROFILE_SCOPE("S_Movement::Notify");
     EntityManagerNew *eMgr = m_systemMgr->GetEntityManager();
     EntityMessage m = (EntityMessage) i_message.m_type;
 

@@ -1,3 +1,4 @@
+#include "dev/Profiler.h"
 #include "GUI_CameraFeed.h"
 #include "Utilitites.h"
 #include <cmath>
@@ -66,6 +67,7 @@ void GUI_CameraFeed::Update(float seconds) {
 }
 
 void GUI_CameraFeed::DrawOverlay(sf::RenderTarget *target) {
+    GAMELL_PROFILE_SCOPE("GUI_CameraFeed::DrawOverlay");
     if (!GetActive() || !m_sprite.getTexture()) { return; }
     const auto pixels = m_texture.getSize();
     m_sprite.setPosition(GetGlobalPosition());

@@ -1,5 +1,8 @@
+#include "dev/Profiler.h"
+#include "dev/TracyGL.h"
 #include "Map.h"
 #include "C_Type.h"
+#include "C_Interactable.h"
 #include "Settings.h"
 #include "S_Collision.h"
 #include "S_Movement.h"
@@ -107,9 +110,11 @@ bool Map::AddTileset(const std::string &i_name, const std::string &i_path, const
 }
 
 bool Map::RemoveTileset(const std::string &i_name) {
+    ClearTileCache();
     auto itr = m_tilesets.find(i_name);
     if (itr == m_tilesets.end()) { return false; }
     for (auto &itr2: itr->second) {
+        GAMELL_PROFILE_FREE(itr2.second);
         delete itr2.second;
     }
     itr->second.clear();
@@ -119,7 +124,9 @@ bool Map::RemoveTileset(const std::string &i_name) {
 }
 
 bool Map::SaveTilesetHitbox(const std::string &i_name, const TileInfo *i_tile) {
+    GAMELL_PROFILE_SCOPE("Map::SaveTilesetHitbox");
     if (!i_tile) { return false; }
+    InvalidateShadows();
     auto source = m_tilesetPaths.find(i_name);
     if (source == m_tilesetPaths.end()) { return false; }
     const std::string fileName = Utils::GetWorkingDirectory() + "nav/" + source->second;
@@ -208,6 +215,50 @@ std::vector<EntityPlacement> *Map::GetEntityPlacements() {
     return &m_entityPlacements;
 }
 
+void Map::SetTileShadow(TileInfo &tile, Lighting::Material material) {
+    tile.m_shadow = std::move(material);
+    InvalidateShadows();
+}
+
+void Map::SetShadowObject(const std::string &name, std::vector<Lighting::Shape> shapes) {
+    if (shapes.empty()) { m_objects.erase(name); }
+    else { m_objects[name] = std::move(shapes); }
+    InvalidateShadows();
+}
+
+Lighting::Field &Map::ShadowField() {
+    if (!m_shadowDirty) { return m_shadowField; }
+    GAMELL_PROFILE_SCOPE("Shadows / Geometry Build");
+    std::vector<Lighting::Shape> shapes;
+    shapes.reserve(m_tilemap.size() / 4);
+    for (const auto &placement : m_tilemap) {
+        const auto *tile = placement.second;
+        if (!tile || !tile->m_properties) { continue; }
+        const auto &info = *tile->m_properties;
+        // A linked door is represented once by the dynamic snapshot.
+        if (tile->m_linkedEntity >= 0 && m_context && m_context->m_entityManager) {
+            const auto *actor = m_context->m_entityManager->GetComponent<C_Interactable>(
+                tile->m_linkedEntity, Component::Interactable);
+            if (actor && actor->GetType() == InteractionType::Door) { continue; }
+        }
+        const auto cell = tile->m_cell;
+        const auto owner = 1 + Lighting::Id(cell.y) * m_maxMapSize.x + cell.x;
+        info.m_shadow.Append(shapes, sf::Vector2f(cell) * float(Sheet::Tile_Size),
+                             info.m_solid, info.GetCollisionBounds(), owner);
+    }
+    Lighting::Id owner = Lighting::Id(1) << 62;
+    for (const auto &object : m_objects) {
+        for (auto shape : object.second) {
+            shape.owner = owner;
+            shapes.push_back(shape);
+        }
+        ++owner;
+    }
+    m_shadowField.ReplaceStatic(std::move(shapes));
+    m_shadowDirty = false;
+    return m_shadowField;
+}
+
 bool Map::SolidTileBounds(int i_x, int i_y, sf::FloatRect &o_bounds) {
     if (i_x < 0 || i_y < 0) { return false; }
     for (unsigned int layer = 0; layer < Sheet::Num_Layers; ++layer) {
@@ -247,40 +298,91 @@ void Map::Update(float i_dT) {
     m_background.setPosition(viewSpace.left, viewSpace.top);
 }
 
-void Map::Draw(sf::RenderTarget &i_target, const sf::View &i_view, unsigned int i_layer) {
-    if (i_layer >= Sheet::Num_Layers) {
-        return;
-    }
-    sf::Vector2f center = i_view.getCenter();
-    sf::Vector2f size = i_view.getSize();
-    sf::FloatRect viewSpace(center.x - size.x * 0.5f, center.y - size.y * 0.5f, size.x, size.y);
+unsigned Map::OccupiedLayers(int x, int y) const {
+    if (x < 0 || y < 0 || unsigned(x) >= m_maxMapSize.x || unsigned(y) >= m_maxMapSize.y) { return 0; }
+    const auto found = m_occupied.find(ConvertCordinates(x,y,0));
+    return found == m_occupied.end() ? 0u : found->second;
+}
 
-    sf::Vector2i tileBegin(floor(viewSpace.left / Sheet::Tile_Size), floor(viewSpace.top / Sheet::Tile_Size));
-    sf::Vector2i tileEnd(ceil((viewSpace.left + viewSpace.width) / Sheet::Tile_Size),
-                         ceil((viewSpace.top + viewSpace.height) / Sheet::Tile_Size));
-    // Tiles are Tile_Size squares on a grid and never overlap, so batching them by
-    // texture draws the same picture with one draw call per tileset texture.
-    for (int x = tileBegin.x; x <= tileEnd.x; ++x) {
-        for (int y = tileBegin.y; y <= tileEnd.y; ++y) {
-            if (x < 0 || y < 0) { continue; }
-            Tile *tile = GetTile(x, y, i_layer);
-            if (!tile) { continue; }
-            if (tile->m_linkedEntity != -1) {
-                C_SpriteSheet *sprite = m_context->m_entityManager->GetComponent<C_SpriteSheet>
-                        (tile->m_linkedEntity, Component::SpriteSheet);
-                if (sprite && sprite->GetSpriteSheet()) { continue; }
+void Map::ClearTileCache() {
+    m_chunks.clear();
+    for (auto &visible : m_visible) { visible = {}; }
+}
+
+void Map::InvalidateTileVisual(unsigned x, unsigned y, unsigned layer) {
+    if (layer >= Sheet::Num_Layers) { return; }
+    const auto cx = x / ChunkSide, cy = y / ChunkSide;
+    if (m_chunks.erase(ConvertCordinates(cx,cy,layer))) { GAMELL_PROFILE_COUNT(tileDirty, 1); }
+    auto &visible = m_visible[layer];
+    if (visible.range.contains(int(cx),int(cy))) { visible.dirty = true; }
+}
+
+void Map::Draw(sf::RenderTarget &target, const sf::View &view, unsigned layer) {
+    GAMELL_PROFILE_SCOPE_VALUE("Rendering / tile layer", layer);
+    if (layer >= Sheet::Num_Layers) { return; }
+    auto &visible = m_visible[layer];
+    {
+        GAMELL_PROFILE_SCOPE("Map / collect visible tiles");
+        const auto size = view.getSize();
+        const float angle = view.getRotation() * .01745329252f;
+        const float c = std::abs(std::cos(angle)), s = std::abs(std::sin(angle));
+        sf::Vector2f half((c*size.x+s*size.y)/2,(s*size.x+c*size.y)/2);
+        const auto lo = view.getCenter()-half, hi = view.getCenter()+half;
+        constexpr float span = ChunkSide * Sheet::Tile_Size;
+        const int x0 = std::max(0,int(std::floor(lo.x/span)));
+        const int y0 = std::max(0,int(std::floor(lo.y/span)));
+        const int x1 = std::min(int((m_maxMapSize.x+ChunkSide-1)/ChunkSide),int(std::ceil(hi.x/span)));
+        const int y1 = std::min(int((m_maxMapSize.y+ChunkSide-1)/ChunkSide),int(std::ceil(hi.y/span)));
+        if (x1 <= x0 || y1 <= y0) { return; }
+        const sf::IntRect range(x0,y0,x1-x0,y1-y0);
+        GAMELL_PROFILE_COUNT(chunks, range.width*range.height);
+        if (visible.dirty || range != visible.range) {
+            visible.geometry.Clear();
+            visible.linked.clear();
+            for (int cx=x0; cx<x1; ++cx) {
+                for (int cy=y0; cy<y1; ++cy) {
+                    const auto key = ConvertCordinates(cx,cy,layer);
+                    auto [it, fresh] = m_chunks.try_emplace(key);
+                    auto &chunk = it->second;
+                    if (fresh) {
+                        GAMELL_PROFILE_SCOPE("Map / rebuild tile chunk");
+                        GAMELL_PROFILE_COUNT(rebuiltChunks, 1);
+                        for (unsigned x=cx*ChunkSide; x<(cx+1)*ChunkSide; ++x) {
+                            for (unsigned y=cy*ChunkSide; y<(cy+1)*ChunkSide; ++y) {
+                                auto *tile = GetTile(x,y,layer);
+                                if (!tile) { continue; }
+                                if (tile->m_linkedEntity != -1) { chunk.linked.push_back(tile); continue; }
+                                auto &sprite = tile->m_properties->m_sprite;
+                                sprite.setPosition(float(x*Sheet::Tile_Size),float(y*Sheet::Tile_Size));
+                                chunk.geometry.Add(sprite);
+                            }
+                        }
+                    }
+                    visible.geometry.Append(chunk.geometry);
+                    visible.linked.insert(visible.linked.end(),chunk.linked.begin(),chunk.linked.end());
+                }
             }
-
-
-            sf::Sprite &sprite = tile->m_properties->m_sprite;
-            sprite.setPosition(x * Sheet::Tile_Size, y * Sheet::Tile_Size);
-            m_tileBatch.Add(sprite);
+            visible.range = range;
+            visible.dirty = false;
         }
     }
-    m_tileBatch.Draw(i_target);
+    // Linked doors/items may gain or lose an entity sprite without a map edit.
+    for (const auto *tile : visible.linked) {
+        auto *component = m_context->m_entityManager->GetComponent<C_SpriteSheet>(
+            tile->m_linkedEntity,Component::SpriteSheet);
+        if (component && component->GetSpriteSheet()) { continue; }
+        auto &sprite = tile->m_properties->m_sprite;
+        sprite.setPosition(sf::Vector2f(tile->m_cell)*float(Sheet::Tile_Size));
+        m_dynamicTiles.Add(sprite);
+    }
+    if (visible.geometry.Empty() && visible.linked.empty()) { return; }
+    GAMELL_PROFILE_GPU("GPU / Tile layer");
+    visible.geometry.DrawCached(target);
+    if (!visible.linked.empty()) { m_dynamicTiles.Draw(target); }
 }
 
 bool Map::PlaceEditorEntity(const std::string &name, sf::Vector2f position, unsigned layer, int *placedId) {
+    GAMELL_PROFILE_SCOPE("Map::PlaceEditorEntity");
     if (m_mapFileName.empty() || layer >= Sheet::Num_Layers ||
         position.x < 0 || position.y < 0 || position.x >= m_maxMapSize.x * Sheet::Tile_Size ||
         position.y >= m_maxMapSize.y * Sheet::Tile_Size || (name == "PLAYER" && m_playerId >= 0)) {
@@ -364,6 +466,7 @@ int Map::PickEditorEntity(sf::Vector2f point, unsigned layer, sf::Vector2f &grab
 }
 
 void Map::DrawEntityHandles(sf::RenderTarget &target, unsigned layer, int selected) const {
+    GAMELL_PROFILE_SCOPE("Map::DrawEntityHandles");
     sf::RectangleShape handle({2.f * handleRadius, 2.f * handleRadius});
     handle.setOutlineThickness(1.5f);
     handle.setFillColor({24, 29, 38, 155});
@@ -408,6 +511,7 @@ bool Map::MoveEditorEntity(int id, sf::Vector2f position) {
 }
 
 bool Map::RemoveEditorEntity(int id) {
+    GAMELL_PROFILE_SCOPE("Map::RemoveEditorEntity");
     auto *entry = FindPlacement(id);
     if (!entry || !m_context->m_entityManager->RemoveEntity(id)) { return false; }
     entry->id = -1;
@@ -417,6 +521,7 @@ bool Map::RemoveEditorEntity(int id) {
 }
 
 bool Map::SaveTiles() {
+    GAMELL_PROFILE_SCOPE("Map::SaveTiles");
     if (m_mapFileName.empty()) { return false; }
     //saving of the header lines of the .map file 
     std::vector<std::string> headerLines;
@@ -441,6 +546,7 @@ bool Map::SaveTiles() {
         if (type == "SIZE") { hasSizeHeader = true; }
 
         if (type == "TILE") { reachedTiles = true; }
+        if (type == "SHADOW" && reachedTiles) { headerLines.push_back(line); continue; }
         if (type == "ENTITY") {
             auto found = saved.find(line);
             if (found != saved.end() && !found->second.empty()) {
@@ -573,9 +679,16 @@ bool Map::SaveTiles() {
 
 
 void Map::PurgeMap() {
+    GAMELL_PROFILE_SCOPE("Map::PurgeMap");
+    m_shadowField.Clear();
+    ClearTileCache();
+    m_occupied.clear();
+    m_objects.clear();
+    InvalidateShadows();
     m_entityPlacements.clear();
     m_tileCount = 0;
     for (auto &itr: m_tilemap) {
+        GAMELL_PROFILE_FREE(itr.second);
         delete itr.second;
     }
     m_tilemap.clear();
@@ -589,9 +702,12 @@ void Map::PurgeMap() {
 }
 
 void Map::PurgeTileSet() {
+    ClearTileCache();
+    GAMELL_PROFILE_SCOPE("Map::PurgeTileSet");
     for (auto &itr: m_tilesets) {
         TileSet &itr2 = itr.second;
         for (auto &tilepair: itr2) {
+            GAMELL_PROFILE_FREE(tilepair.second);
             delete tilepair.second;
         }
         itr2.clear();
@@ -603,6 +719,7 @@ void Map::PurgeTileSet() {
 
 bool Map::LoadTiles(const std::string &i_name, const std::string &i_path, const std::string &i_texture,
                     TileSet &i_outTiles) {
+    GAMELL_PROFILE_SCOPE_TEXT("Map / load tileset", i_path);
     std::ifstream file;
     file.open(Utils::GetWorkingDirectory() + "nav/" + i_path);
     if (file.is_open()) {
@@ -620,6 +737,7 @@ bool Map::LoadTiles(const std::string &i_name, const std::string &i_path, const 
             TileKey key{tileId, tileRow};
             ///Add texture of tile set by name Tilesheet in textures.cfg 
             TileInfo *tile = new TileInfo(m_context, i_texture, tileId, tileRow);
+            GAMELL_PROFILE_ALLOC(tile, sizeof(*tile));
             // Без этого SaveTiles писал пустое имя тайлсета в строку TILE ("TILE  0 0 15 5 0 0"),
             // а LoadMap такие строки молча пропускал - карта пустела от сессии к сессии.
             tile->m_tilesetName = i_name;
@@ -631,6 +749,9 @@ bool Map::LoadTiles(const std::string &i_name, const std::string &i_path, const 
             ParseConfigFloat(tokens[propertyStart + 1].value, tile->m_friction.y);
             ParseConfigFlag(tokens[propertyStart + 2].value, tile->m_deadly);
             ParseConfigFlag(tokens[propertyStart + 3].value, tile->m_solid);
+            if (!tile->m_shadow.Parse(line.substr(tokens[propertyStart + 3].end))) {
+                std::cerr << "Invalid Shadow suffix in " << i_name << " tile " << tileId << ',' << tileRow << '\n';
+            }
 
             std::stringstream tail(line.substr(tokens[propertyStart + 3].end));
             std::string firstTailToken;
@@ -667,6 +788,7 @@ bool Map::LoadTiles(const std::string &i_name, const std::string &i_path, const 
 
             if (!i_outTiles.emplace(key, tile).second) {
                 std::cout << "Dublicate file \n " << std::endl;
+                GAMELL_PROFILE_FREE(tile);
                 delete tile;
             }
         }
@@ -683,6 +805,7 @@ bool Map::IsPlayerEntity(int i_id) const {
 }
 
 void Map::LoadMap(const std::string &i_path) {
+    GAMELL_PROFILE_SCOPE_TEXT("Map / load map", i_path);
     if (m_tilesets.empty()) { return; }
     std::ifstream file;
     file.open(Utils::GetWorkingDirectory() + "Assets/maps/" + i_path);
@@ -694,7 +817,18 @@ void Map::LoadMap(const std::string &i_path) {
             std::stringstream keystream(line);
             std::string type;
             keystream >> type;
-            if (type == "TILE") {
+            if (type == "SHADOW") {
+                std::string name;
+                Lighting::Shape shape;
+                auto &r = shape.bounds;
+                if (keystream >> name >> r.left >> r.top >> r.width >> r.height >> shape.transmission &&
+                    r.width > 0 && r.height > 0 && shape.transmission >= 0 && shape.transmission <= 1) {
+                    m_objects[name].push_back(shape);
+                    InvalidateShadows();
+                } else {
+                    std::cerr << "Invalid SHADOW row in " << i_path << '\n';
+                }
+            } else if (type == "TILE") {
                 int tileId = 0;
                 int row = 0;
                 std::string tilesetname;
@@ -790,6 +924,7 @@ void Map::LoadMap(const std::string &i_path) {
 }
 
 void Map::LoadNext(const std::string &i_name) {
+    GAMELL_PROFILE_SCOPE("Map::LoadNext");
     PurgeMap();
     m_unloadedTiles.clear();
     m_checkoutTiles.clear();
@@ -801,7 +936,10 @@ Tile *Map::PlaceTile(unsigned int i_x, unsigned int i_y, unsigned int i_layer, T
     RemoveTile(i_x, i_y, i_layer); // если там уже что-то стояло — уберём вместе с его сущностью
 
     Tile *tile = new Tile();
+    GAMELL_PROFILE_ALLOC(tile, sizeof(*tile));
     tile->m_properties = i_info;
+    tile->m_cell = {i_x, i_y};
+    InvalidateShadows();
     tile->m_checkout = false;
 
     for (auto &tag: i_info->m_materialTags) {
@@ -817,6 +955,8 @@ Tile *Map::PlaceTile(unsigned int i_x, unsigned int i_y, unsigned int i_layer, T
     }
 
     m_tilemap.emplace(ConvertCordinates(i_x, i_y, i_layer), tile);
+    InvalidateTileVisual(i_x,i_y,i_layer);
+    if (i_layer < Sheet::Num_Layers) { m_occupied[ConvertCordinates(i_x,i_y,0)] |= 1u << i_layer; }
     return tile;
 }
 
@@ -827,8 +967,16 @@ bool Map::RemoveTile(unsigned int i_x, unsigned int i_y, unsigned int i_layer) {
         // иначе перекраска клетки в редакторе оставляет старую аптечку висеть без тайла под ней
         m_context->m_entityManager->RemoveEntity(itr->second->m_linkedEntity);
     }
+    GAMELL_PROFILE_FREE(itr->second);
     delete itr->second;
+    InvalidateTileVisual(i_x,i_y,i_layer);
+    const auto cell = m_occupied.find(ConvertCordinates(i_x,i_y,0));
+    if (cell != m_occupied.end() && i_layer < Sheet::Num_Layers) {
+        cell->second &= ~(1u << i_layer);
+        if (!cell->second) { m_occupied.erase(cell); }
+    }
     m_tilemap.erase(itr);
+    InvalidateShadows();
     return true;
 }
 

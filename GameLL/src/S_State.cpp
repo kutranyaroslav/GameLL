@@ -1,3 +1,4 @@
+#include "dev/Profiler.h"
 #include "S_State.h"
 #include "S_Movement.h"
 #include "S_Control.h"
@@ -32,6 +33,7 @@ void S_State::Update(float i_dT) {
 }
 
 void S_State::HandleEvent(const EntityId &i_entity, const EntityEvent &i_event) {
+    GAMELL_PROFILE_SCOPE("S_State::HandleEvent");
     switch (i_event) {
         case EntityEvent::Became_Idle: {
             ChangeState(i_entity, EntityState::Idle, false);
@@ -47,6 +49,7 @@ void S_State::HandleEvent(const EntityId &i_entity, const EntityEvent &i_event) 
 }
 
 void S_State::Notify(const Message &i_msg) {
+    GAMELL_PROFILE_SCOPE("S_State::Notify");
     if (!HasEntity(i_msg.m_receiver)) { return; }
     EntityMessage m = (EntityMessage) i_msg.m_type;
     switch (m) {
@@ -112,6 +115,7 @@ void S_State::ChangeState(
     const EntityId &i_entity,
     const EntityState &i_state,
     const bool &i_force) {
+    GAMELL_PROFILE_SCOPE("S_State::ChangeState");
     EntityManagerNew *entities = m_systemMgr->GetEntityManager();
     C_State *state =
             entities->GetComponent<C_State>(i_entity, Component::State);

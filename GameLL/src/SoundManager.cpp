@@ -1,3 +1,4 @@
+#include "dev/Profiler.h"
 #include "SoundManager.h"
 
 SoundManager::SoundManager(AudioManager *i_audioMgr) : m_audioMgr(i_audioMgr), m_lastId(0)
@@ -17,6 +18,7 @@ void SoundManager::ChangeState(const StateType &i_state) {
 }
 
 void SoundManager::RemoveState(const StateType &i_state) {
+    GAMELL_PROFILE_SCOPE("SoundManager::RemoveState");
     auto &stateSounds = m_audio.find(i_state)->second;
     for (auto &itr: stateSounds) {
         RecycleSound(itr.first, itr.second.second, itr.second.first.m_name);
@@ -33,6 +35,7 @@ void SoundManager::RemoveState(const StateType &i_state) {
 }
 
 void SoundManager::CleanUp() {
+    GAMELL_PROFILE_SCOPE("SoundManager::CleanUp");
     for (auto &state: m_audio) {
         for (auto &sound: state.second) {
             m_audioMgr->ReleaseResource(sound.second.first.m_name);
@@ -60,9 +63,13 @@ void SoundManager::CleanUp() {
 }
 
 void SoundManager::Update(float i_dT) {
+    GAMELL_PROFILE_SCOPE("SoundManager::Update");
+    GAMELL_PROFILE_PLOT("Audio / sound objects", m_numSounds);
+    GAMELL_PROFILE_PLOT("Audio / recycled", m_recycled.size());
     m_elapsed += i_dT;
     //one run in 3 secs
     if (m_elapsed < 0.33f) { return; }
+    GAMELL_PROFILE_SCOPE("Audio / recycle completed sounds");
     m_elapsed = 0;
     auto &container = m_audio.at(m_currentState);
     for (auto itr = container.begin(); itr != container.end();) {
@@ -85,6 +92,7 @@ void SoundManager::Update(float i_dT) {
 
 SoundId SoundManager::Play(const std::string &i_sound, const sf::Vector3f &i_pos,
                            bool i_loop, bool i_relative, const std::string &i_overrideSound) {
+    GAMELL_PROFILE_SCOPE("Audio / play sound");
     SoundProps *props = GetSoundProperties(i_sound);
     if (!props) { return -1; }
     SoundId id;
@@ -109,6 +117,7 @@ SoundId SoundManager::Play(const std::string &i_sound, const sf::Vector3f &i_pos
 }
 
 bool SoundManager::Play(const SoundId &i_sound) {
+    GAMELL_PROFILE_SCOPE("Audio / play sound");
     auto container = m_audio.find(m_currentState);
     if (container == m_audio.end()) { return false; }
     auto sound = container->second.find(i_sound);
@@ -140,6 +149,7 @@ bool SoundManager::Stop(const SoundId &i_sound) {
 }
 
 bool SoundManager::PlayMusic(const std::string &i_musicId, float i_volume, bool i_loop) {
+    GAMELL_PROFILE_SCOPE("Audio / play music");
     auto s = m_music.find(m_currentState);
     if (s == m_music.end()) { return false; }
     std::string path = m_audioMgr->GetPath(i_musicId);
@@ -164,6 +174,7 @@ bool SoundManager::PlayMusic(const std::string &i_musicId, float i_volume, bool 
 }
 
 bool SoundManager::PlayMusic(const StateType &i_state) {
+    GAMELL_PROFILE_SCOPE("Audio / play music");
     auto music = m_music.find(i_state);
     if (music == m_music.end()) { return false; }
     if (!music->second.second) { return false; }
@@ -223,6 +234,7 @@ SoundId SoundManager::GetSoundId(const std::string &i_soundName) {
 }
 
 bool SoundManager::LoadProperties(const std::string &i_name) {
+    GAMELL_PROFILE_SCOPE("SoundManager::LoadProperties");
     std::ifstream file;
     file.open(Utils::GetWorkingDirectory() + "Assets/SoundsFiles/" + i_name + ".sound");
     if (!file.is_open()) { return false; }
@@ -286,6 +298,7 @@ void SoundManager::UnpauseAll(const StateType &i_state) {
 }
 
 sf::Sound *SoundManager::CreateSound(SoundId &i_id, const std::string &i_audioName) {
+    GAMELL_PROFILE_SCOPE("SoundManager::CreateSound");
     sf::Sound *sound = nullptr;
     if (!m_recycled.empty() && (m_numSounds >= Max_Sounds || m_recycled.size() >= Sound_Cache)) {
         auto itr = m_recycled.begin();

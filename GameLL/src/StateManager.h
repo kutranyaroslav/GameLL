@@ -9,6 +9,7 @@
 #include "CraftManager.h"
 #include "Window.h"
 #include "InventoryManager.h"
+#include "SkeletonManager.h"
 
 class World;
 class GUI_Manager;
@@ -94,13 +95,16 @@ enum class StateType {
 
 class StateManager;
 
+class JobSystem;
 struct SharedContext {
+    JobSystem *m_jobs = nullptr;
+    bool m_mapLoaded = false; // Discard the loading interval at the next clock restart.
     SharedContext() : m_wind(nullptr), m_eventManager(nullptr), m_textbox(nullptr),
                       m_textureManager(nullptr), m_stateManager(nullptr),
                       m_entityManager(nullptr), m_shaderManager(nullptr),
                       m_systemManager(nullptr), m_fontManager(nullptr),
                       m_guiManager(nullptr), m_soundManager(nullptr),
-                      m_audioManager(nullptr),
+                      m_audioManager(nullptr),m_skeletonManager(nullptr),
                       // States call LogException/createFile through this from their catch blocks.
                       m_errorLogManager(ErrorLogManager::GetInstance()),
                       m_world(nullptr), m_itemManager(nullptr), m_craftManager(nullptr),
@@ -124,6 +128,7 @@ struct SharedContext {
     ItemManager *m_itemManager;
     CraftManager *m_craftManager;
     InventoryManager *m_inventoryManager;
+    SkeletonManager * m_skeletonManager;
     std::vector<std::string> m_readNotes;
 };
 

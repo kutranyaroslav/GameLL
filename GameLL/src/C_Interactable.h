@@ -1,5 +1,6 @@
 #pragma once
 #include "C_Base.h"
+#include "lighting/Occlusion.h"
 #include <string>
 
 enum class InteractionType {
@@ -12,6 +13,7 @@ public:
     C_Interactable();
 
     void ReadIn(std::stringstream &i_stream) override;
+    Lighting::Material &Shadow() { return m_shadow; }
 
     InteractionType GetType() const { return m_type; }
     bool IsOneShot() const { return m_oneShot; }
@@ -38,6 +40,7 @@ public:
     const std::string &GetTargetMap() const { return m_targetMap; }
 
 private:
+    Lighting::Material m_shadow;
     InteractionType m_type;
     bool m_oneShot;
     bool m_used;

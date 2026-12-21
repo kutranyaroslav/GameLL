@@ -1,0 +1,43 @@
+|EntityEvents,Texture, Size, Scale, AnimationType, |Animation, RenderPart
+0 0 Zombie5Idle1
+0 10 Zombie5Idle2
+0 3 Zombie5Attack1
+0 3 Zombie5Attack2
+0 3 Zombie5Attack3
+0 3 Zombie5Attack4
+0 3 Zombie5Attack5
+0 9 Zombie5CrouchRun
+0 6 Zombie5Die1
+0 6 Zombie5Die2
+0 8 Zombie5Run
+0 5 Zombie5TakeDamage
+0 17 Zombie5Taunt
+0 19 Zombie5WakeUp
+0 1 Zombie5Walk
+2 128 128
+3 2 2
+|Type|Name|StartFrame|LastFrame|FrameTime|FrameActionStart|End|Looping|
+4 DirectionRows
+5 Idle 0 14 0.05 -1 -1 1
+5 Attack_Melee 0 14 0.05 -1 -1 0
+5 Attack_Crouch 0 14 0.2 -1 -1 0
+5 Idle_Crouch 0 14 0.1 -1 -1 0
+5 Run_Crouch 0 14 0.1 -1 -1 0
+5 Dying 0 14 0.05 -1 -1 0
+5 Run 0 14 0.1 -1 -1 0
+5 Hurt 0 14 0.04 -1 -1 0
+5 Taunt 0 14 0.1 -1 -1 0
+5 WakeUp 0 14 0.1 -1 -1 0
+5 Walking 0 14 0.1 -1 -1 0
+
+
+
+
+CrouchBounds 0 31 73 53 19
+CrouchBounds 1 30 55 53 48
+CrouchBounds 2 52 53 26 52
+CrouchBounds 3 39 56 60 41
+CrouchBounds 4 37 63 66 29
+CrouchBounds 5 47 60 53 43
+CrouchBounds 6 52 55 27 53
+CrouchBounds 7 31 59 60 47

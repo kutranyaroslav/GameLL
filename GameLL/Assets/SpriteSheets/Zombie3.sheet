@@ -1,0 +1,35 @@
+|EntityEvents,Texture, Size, Scale, AnimationType, |Animation, RenderPart
+0 0 Zombie3Idle1
+0 10 Zombie3Idle2
+0 3 Zombie3Attack1
+0 3 Zombie3Attack2
+0 3 Zombie3Attack3
+0 3 Zombie3Attack4
+0 3 Zombie3Attack5
+0 9 Zombie3CrouchRun
+0 6 Zombie3Die1
+0 6 Zombie3Die2
+0 8 Zombie3Run
+0 5 Zombie3TakeDamage
+0 17 Zombie3Taunt
+0 19 Zombie3WakeUp
+0 1 Zombie3Walk
+2 128 128
+3 2 2
+|Type|Name|StartFrame|LastFrame|FrameTime|FrameActionStart|End|Looping|
+4 DirectionRows
+5 Idle 0 14 0.05 -1 -1 1
+5 Attack_Melee 0 14 0.05 -1 -1 0
+5 Attack_Crouch 0 14 0.2 -1 -1 0
+5 Idle_Crouch 0 14 0.1 -1 -1 0
+5 Run_Crouch 0 14 0.1 -1 -1 0
+5 Dying 0 14 0.05 -1 -1 0
+5 Run 0 14 0.1 -1 -1 0
+5 Hurt 0 14 0.04 -1 -1 0
+5 Taunt 0 14 0.1 -1 -1 0
+5 WakeUp 0 14 0.1 -1 -1 0
+5 Walking 0 14 0.1 -1 -1 0
+
+
+
+
