@@ -2,7 +2,8 @@
 
 2D top-down game engine, C++17 on SFML 2.6.1 (static linking), Windows only.
 
-`docs/PROJECT_BRIEF.md` says what we are building and where it stands; `docs/WORKING_AGREEMENT.md` says how we work and what a finished change looks like. Repeatable recipes live in `.agents/skills/`.
+`docs/PROJECT_BRIEF.md` says what we are building and where it stands; `docs/WORKING_AGREEMENT.md` says how we work and what a finished change looks like. Repeatable recipes live in `.agents/skills/`. Anything bigger than a small fix starts with a
+spec in `specs/` — see `docs/SPEC_DRIVEN_DEVELOPMENT.md`.
 
 ## Build and test
 
