@@ -50,11 +50,13 @@ float CombatEffects::Random(float i_min, float i_max) {
 void CombatEffects::AddShot(sf::Vector2f i_muzzle, sf::Vector2f i_end, sf::Color i_tracer, float i_flashStrength) {
     if (m_tracers.size() >= MaxTracers) { m_tracers.erase(m_tracers.begin()); }
     m_tracers.push_back({i_muzzle, i_end, i_tracer});
-    if (i_flashStrength > 0.f) {
-        const sf::Vector2f along = i_end - i_muzzle;
-        if (m_flashes.size() >= 16) { m_flashes.erase(m_flashes.begin()); }
-        m_flashes.push_back({i_muzzle, std::atan2(along.y, along.x), i_flashStrength});
-    }
+    AddFlash(i_muzzle, i_end - i_muzzle, i_flashStrength);
+}
+
+void CombatEffects::AddFlash(sf::Vector2f position, sf::Vector2f direction, float strength) {
+    if (strength <= 0.f) return;
+    if (m_flashes.size() >= 16) m_flashes.erase(m_flashes.begin());
+    m_flashes.push_back({position, std::atan2(direction.y, direction.x), strength});
 }
 
 void CombatEffects::AddImpact(sf::Vector2f i_point, sf::Vector2f i_normal, Impact i_kind) {

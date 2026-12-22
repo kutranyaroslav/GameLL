@@ -180,8 +180,13 @@ bool SpriteSheet::LoadSheet(const std::string &i_file, const EntityState *previe
         *m_boxes = loaded;
 
         const EntityState initial = previewPose ? *previewPose : EntityState::Idle;
-        if (m_animType == "DirectionRows" &&
-            !SetStateAnimation(initial, initial == EntityState::Idle_Crouch ? "Idle_Crouch" : "Idle", true, true)) {
+        // SetAnimation returns false for a no-op as well as a missing clip.
+        // Old single-texture sheets already started the first clip while parsing.
+        const std::string first = initial == EntityState::Idle_Crouch ? "Idle_Crouch" : "Idle";
+        const bool bound = m_actionsToAnimations.empty() && m_animationCurrent &&
+                           m_animationCurrent->GetName() == first && m_sprite.getTexture();
+        if (m_animType == "DirectionRows" && !bound &&
+            !SetStateAnimation(initial, first, true, true)) {
             std::cerr << "Could not bind the idle texture in " << i_file << '\n';
             return false;
         }

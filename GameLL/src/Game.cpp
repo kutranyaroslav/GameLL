@@ -1,5 +1,8 @@
 #include "dev/Profiler.h"
 #include "Game.h"
+#ifdef GAMELL_ENABLE_3D
+#include "Model3D/ECS.h"
+#endif
 #include "SimulationTime.h"
 #include <filesystem>
 #include "MapGenerator.h"
@@ -203,6 +206,13 @@ bool Game::SetSmokeScript(const std::string &i_script) {
         while (std::getline(fields, field, ':')) { parts.push_back(field); }
         SmokeStep parsed{StateType::MainMenu, "", "", 0, 0};
         try {
+#ifdef GAMELL_ENABLE_3D
+            if (parts.size() == 3 && parts[0] == "clip" && !parts[1].empty()) {
+                // A colon cannot occur in a normal press binding.
+                parsed.m_binding = "clip:" + parts[1];
+                parsed.m_frames = static_cast<unsigned int>(std::stoul(parts[2]));
+            } else
+#endif
             if (parts.size() == 3 && parts[0] == "press") {
                 parsed.m_binding = parts[1];
                 parsed.m_frames = static_cast<unsigned int>(std::stoul(parts[2]));
@@ -277,6 +287,22 @@ void Game::PrintSmokeFrameStats() const {
 
 void Game::StartSmokeStep() {
     const SmokeStep &step = m_smokeSteps[m_smokeStep];
+#ifdef GAMELL_ENABLE_3D
+    if (step.m_binding.rfind("clip:", 0) == 0) {
+        auto *map = m_world.GetCurrentMap();
+        auto *model = map && map->GetPlayerId() >= 0
+            ? m_entityManager.GetComponent<C_Model3D>(map->GetPlayerId(), Component::Model3D) : nullptr;
+        const auto semantic = step.m_binding.substr(5);
+        if (!model || !model->pose || (semantic != "auto" && model->clip(semantic) < 0)) {
+            std::cerr << "Smoke: unavailable 3D clip " << semantic << std::endl;
+            m_window.Close();
+            return;
+        }
+        model->preview = semantic == "auto" ? "" : model->pose->asset->clips[model->clip(semantic)].name;
+        std::cout << "[clip] " << semantic << " -> " << model->preview << std::endl;
+        return;
+    }
+#endif
     if (step.m_aim) {
         sf::RenderWindow *window = m_window.GetRenderWindow();
         sf::Mouse::setPosition(window->mapCoordsToPixel(step.m_aimAt, *m_window.GetGameView()), *window);

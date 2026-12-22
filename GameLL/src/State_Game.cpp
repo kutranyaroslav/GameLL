@@ -1,6 +1,11 @@
 #include "dev/Profiler.h"
 #include "dev/TracyGL.h"
 #include "State_Game.h"
+#ifdef GAMELL_ENABLE_3D
+#include "Model3D/ECS.h"
+#include <cstdlib>
+#include <iomanip>
+#endif
 #include "Gamepad.h"
 #include "SoundProps.h"
 #include "MapGenerator.h"
@@ -600,6 +605,51 @@ void State_Game::DrawOverlay() {
         DrawReticle(*window, *context->m_wind, info);
         DrawWeaponHud(*window, *context->m_wind, *weapons, info);
     }
+#ifdef GAMELL_ENABLE_3D
+    // Opt in from the launch script without taking over an existing key binding.
+    if (m_hudFont && std::getenv("GAMELL_3D_OVERLAY")) {
+        const auto *model = context->m_entityManager->GetComponent<C_Model3D>(m_player, Component::Model3D);
+        auto *renderer = context->m_systemManager->GetSystem<S_Renderer>(System::Renderer);
+        const auto *animation = context->m_systemManager->GetSystem<S_Model3DAnimation>(System::Model3DAnimation);
+        static sf::Clock overlayClock;
+        const float ms = overlayClock.restart().asMicroseconds() / 1000.f;
+        std::ostringstream line;
+        line << std::fixed << std::setprecision(2);
+        const auto &stats = renderer->ModelStats();
+        line << "ID " << m_player << "  " << (model ? model->appearance : "2D") << "  " << (model ? model->file : "")
+             << "  GLB " << (model && model->pose ? "loaded" : "missing")
+             << "  Visible 3D: " << renderer->visibleModels;
+        if (model && model->pose) {
+            const auto &pose = *model->pose;
+            auto clip = [&](int index) {
+                return index >= 0 ? pose.asset->clips[index].name : std::string("-");
+            };
+            std::size_t joints = 0;
+            for (const auto &skin : pose.asset->skins) joints += skin.joints.size();
+            if (joints == 0) {
+                for (const auto &node : pose.asset->nodes)
+                    if (!node.name.empty() && node.name.rfind("part", 0) != 0) ++joints;
+            }
+            line << "\nBase: " << clip(pose.base.clip) << "  Upper: " << clip(pose.upper.clip)
+                 << "  Bones: " << joints << "  Primitives: " << pose.asset->parts.size()
+                 << "  3D calls: " << stats.calls;
+        }
+        line << "\nFPS: " << (ms > 0.f ? 1000.f / ms : 0.f) << "  Frame: " << ms
+             << " ms  Anim: " << animation->updateMs << " ms  3D: " << renderer->modelRenderMs << " ms";
+        line << "\nGL " << stats.device << "  FBO: " << stats.framebuffer << "  Shader: " << stats.shaderStatus;
+        static sf::Clock report;
+        if (report.getElapsedTime().asSeconds() >= 3.f) {
+            std::cout << "[3D] " << line.str() << std::endl;
+            report.restart();
+        }
+        if (model && !model->fallbackReason.empty()) line << "\nFallback: " << model->fallbackReason;
+        sf::Text text(line.str(), *m_hudFont, 16);
+        text.setPosition(12.f, 72.f);
+        text.setOutlineColor(sf::Color::Black);
+        text.setOutlineThickness(2.f);
+        window->draw(text);
+    }
+#endif
     DrawControlsLegend(*window, *context->m_wind);
     DrawMessage(*window, *context->m_wind);
 }

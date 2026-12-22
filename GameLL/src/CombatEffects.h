@@ -18,6 +18,7 @@ public:
     CombatEffects();
 
     // A shot from i_muzzle to i_end (where it stopped, or its full range).
+    void AddFlash(sf::Vector2f position, sf::Vector2f direction, float strength);
     void AddShot(sf::Vector2f i_muzzle, sf::Vector2f i_end, sf::Color i_tracer, float i_flashStrength);
 
     // A grenade blast: an expanding flash that lights the area, sparks, debris,

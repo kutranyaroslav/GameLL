@@ -1,5 +1,5 @@
 Name Agent3D
-Attributes 97279
+Attributes 162815
 |Component|ID|Indidividual attributes
 |Position|ID|x|y|elevation|
 Component 0 0 0 2
@@ -24,5 +24,6 @@ Component 9 18 1.6 34 70 3 255 170 90
 |Inventory for Now No Parameters|
 Component 11
 Component 12 0
+Component 13
 Component 14
-Component 16 agent.glb 37 0 33 0 weapon.WeaponDefault=pistol.glb weapon.Shotgun=rifle.glb weapon.SMG=rifle.glb resolution=128 pitch=32 ambient=1.15 shadow=0.56 smooth=0 dither=0
+Component 17 clay.glb 37 0 33 0 weapon.WeaponDefault=pistol.glb weapon.Shotgun=rifle.glb weapon.SMG=rifle.glb resolution=128 pitch=32 ambient=1.15 shadow=0.56 smooth=0 dither=0

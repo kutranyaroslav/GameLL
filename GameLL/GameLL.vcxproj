@@ -94,6 +94,7 @@
   <ItemGroup>
     <ClCompile Include="src\C_Skeleton.cpp" />
     <ClCompile Include="src\S_SkeletonAnimation.cpp" />
+    <ClCompile Include="src\SkeletonManager.cpp" />
     <ClCompile Include="src\SkeletonClipMap.cpp" />
     <ClCompile Include="src\JobSystem.cpp" />
     <ClCompile Include="src\dev\Profiler.cpp" />
@@ -163,6 +164,7 @@
     <ClCompile Include="src\Model3D\ECS.cpp" />
     <ClCompile Include="src\Model3D\Import.cpp" />
     <ClCompile Include="src\Model3D\Renderer.cpp" />
+    <ClCompile Include="src\Model3D\Software.cpp" />
     <ClCompile Include="src\Observer.cpp" />
     <ClCompile Include="src\Player.cpp" />
     <ClCompile Include="src\PostProcessor.cpp" />
@@ -288,6 +290,7 @@
     <ClInclude Include="src\Model3D\Model.h" />
     <ClInclude Include="src\Model3D\Profile.h" />
     <ClInclude Include="src\Model3D\Renderer.h" />
+    <ClInclude Include="src\Model3D\Software.h" />
     <ClInclude Include="src\Observer.h" />
     <ClInclude Include="src\Player.h" />
     <ClInclude Include="src\PostProcessor.h" />

@@ -42,7 +42,7 @@ ENTITY FacilityLampWhite 114 312 3
 | 6 | Корпус следует курсору, шаг независим | Сверить spine и преобразование sin(pitch) |
 | 7 | Дуло перемещается со сменой оружия | Сверить weapon.ID, путь от тела до дула и проверку двери |
 | 8 | Окружение и модель темнеют вместе | Сравнить кадр до и после Window::ApplyLightmap |
-| 9 | После выбора маркера видны узлы и управление | Проверить фокус, режим Edit entities и наличие Component 16 |
+| 9 | После выбора маркера видны узлы и управление | Проверить фокус, режим Edit entities и наличие Component 17 |
 | 10 | ON, OFF, UBSan и измерения | Различать все запуски CTest, профиль стенда и фактическую игру |
 | 11 | Новая копия восстанавливается по файлам | Сверить список изменений в 05 и текущую базу |
 
@@ -1120,7 +1120,7 @@ TEST(Hybrid, StaticAndState) {
 
 ~~~text
 Name Agent3D
-Attributes 97279
+Attributes 162815
 |Component|ID|Indidividual attributes
 |Position|ID|x|y|elevation|
 Component 0 0 0 2
@@ -1146,7 +1146,7 @@ Component 9 18 1.6 34 70 3 255 170 90
 Component 11
 Component 12 0
 Component 14
-Component 16 agent.glb 37 0 33 0
+Component 17 agent.glb 37 0 33 0
 
 ~~~
 
@@ -1154,9 +1154,9 @@ Component 16 agent.glb 37 0 33 0
 
 ~~~text
 Name Crate3D
-Attributes 65537
+Attributes 131073
 Component 0 0 0 3
-Component 16 crate.glb 32 0 0 25
+Component 17 crate.glb 32 0 0 25
 
 ~~~
 
@@ -1164,9 +1164,9 @@ Component 16 crate.glb 32 0 0 25
 
 ~~~text
 Name Guard3D
-Attributes 65537
+Attributes 131073
 Component 0 0 0 3
-Component 16 agent.glb 32 0 0 25
+Component 17 agent.glb 32 0 0 25
 
 ~~~
 
@@ -1174,9 +1174,9 @@ Component 16 agent.glb 32 0 0 25
 
 ~~~text
 Name Skin3D
-Attributes 65537
+Attributes 131073
 Component 0 0 0 3
-Component 16 skin.glb 32 0 0 25
+Component 17 skin.glb 32 0 0 25
 
 ~~~
 
@@ -1193,7 +1193,7 @@ Component 16 skin.glb 32 0 0 25
  #pragma once
  using ComponentType = unsigned int;
 +#ifdef GAMELL_ENABLE_3D
-+#define N_COMPONENT_TYPES 17
++#define N_COMPONENT_TYPES 18
 +#else
  #define N_COMPONENT_TYPES 16
 +#endif
@@ -1203,7 +1203,7 @@ Component 16 skin.glb 32 0 0 25
 -    LightSource, Particles,/*made only for actors for now >*/ Interactable, Inventory, Type, HP, Weapon, NPC
 +    LightSource, Particles,/*made only for actors for now >*/ Interactable, Inventory, Type, HP, Weapon, NPC,
 +#ifdef GAMELL_ENABLE_3D
-+    Model3D = 16
++    Model3D = 17
 +#endif
  };
 
@@ -1518,10 +1518,10 @@ class S_Model3DAnimation final : public S_Base {
 +++ b/Assets/Entities/Skin3D.entity
 @@ -1,4 +1,4 @@
  Name Skin3D
- Attributes 65537
+ Attributes 131073
  Component 0 0 0 3
--Component 16 skin.glb 32 0 0 25
-+Component 16 skin.glb 32 0 0 25 clip.idle=bend
+-Component 17 skin.glb 32 0 0 25
++Component 17 skin.glb 32 0 0 25 clip.idle=bend
 
 ~~~
 
@@ -2030,8 +2030,8 @@ struct Instance : Pose {
  Component 11
  Component 12 0
  Component 14
--Component 16 agent.glb 37 0 33 0
-+Component 16 agent.glb 37 0 33 0 weapon.WeaponDefault=pistol.glb weapon.Shotgun=rifle.glb weapon.SMG=rifle.glb
+-Component 17 agent.glb 37 0 33 0
++Component 17 agent.glb 37 0 33 0 weapon.WeaponDefault=pistol.glb weapon.Shotgun=rifle.glb weapon.SMG=rifle.glb
 
 ~~~
 
@@ -2446,7 +2446,7 @@ struct Instance : Pose {
 
 ## Реализация 8
 
-В S_Renderer вывести тень под стопами, затем положить цвет на scene до Window::ApplyLightmap. Уровень ambient и фильтр задаются в Component 16. Проверить AmbientAndProjection и снимок прицела. Если модель в темноте белая, исключить вывод после UI. CMake без изменений.
+В S_Renderer вывести тень под стопами, затем положить цвет на scene до Window::ApplyLightmap. Уровень ambient и фильтр задаются в Component 17. Проверить AmbientAndProjection и снимок прицела. Если модель в темноте белая, исключить вывод после UI. CMake без изменений.
 
 Изменить `Assets/Entities/Agent3D.entity`
 
@@ -2457,8 +2457,8 @@ struct Instance : Pose {
  Component 11
  Component 12 0
  Component 14
--Component 16 agent.glb 37 0 33 0 weapon.WeaponDefault=pistol.glb weapon.Shotgun=rifle.glb weapon.SMG=rifle.glb
-+Component 16 agent.glb 37 0 33 0 weapon.WeaponDefault=pistol.glb weapon.Shotgun=rifle.glb weapon.SMG=rifle.glb resolution=128 pitch=32 ambient=1.15 shadow=0.56 smooth=0 dither=0
+-Component 17 agent.glb 37 0 33 0 weapon.WeaponDefault=pistol.glb weapon.Shotgun=rifle.glb weapon.SMG=rifle.glb
++Component 17 agent.glb 37 0 33 0 weapon.WeaponDefault=pistol.glb weapon.Shotgun=rifle.glb weapon.SMG=rifle.glb resolution=128 pitch=32 ambient=1.15 shadow=0.56 smooth=0 dither=0
 
 ~~~
 

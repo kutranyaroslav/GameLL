@@ -1,6 +1,7 @@
 #pragma once
 #include <stdint.h>
 #include <iostream>
+#include <cstdlib>
 using Bitset = uint32_t;
 
 class Bitmask {
@@ -15,7 +16,8 @@ public:
     void setMask(const Bitset &i_bits) { bits = i_bits; }
 
     bool Matches(const Bitmask &i_bits, const Bitset &i_relevant = 0) const {
-        std::cout << "[Matches] i_value: " << i_bits.getMask()
+        static const bool trace = std::getenv("GAMELL_TRACE_MASKS") != nullptr;
+        if (trace) std::cout << "[Matches] i_value: " << i_bits.getMask()
                 << ", bits: " << bits
                 << ", relevant: " << i_relevant << std::endl;
         return (i_relevant
@@ -24,11 +26,11 @@ public:
     }
 
     bool getBit(const unsigned int &i_pos) const {
-        return ((bits & (1 << i_pos)) != 0);
+        return i_pos < 32 && ((bits & (Bitset{1} << i_pos)) != 0);
     }
 
     void turnOnBit(const unsigned int &i_pos) {
-        bits |= 1 << i_pos;
+        if (i_pos < 32) bits |= Bitset{1} << i_pos;
     }
 
     void turnOnBits(const Bitset &i_bits) {
@@ -36,11 +38,11 @@ public:
     }
 
     void clearBit(const unsigned int &i_pos) {
-        bits &= ~(1 << i_pos);
+        if (i_pos < 32) bits &= ~(Bitset{1} << i_pos);
     }
 
     void toggleBit(const unsigned int &i_pos) {
-        bits ^= 1 << i_pos;
+        if (i_pos < 32) bits ^= Bitset{1} << i_pos;
     }
 
     void Clear() { bits = 0; }

@@ -1,4 +1,4 @@
 Name Skin3D
-Attributes 65537
+Attributes 131073
 Component 0 0 0 3
-Component 16 skin.glb 32 0 0 25 clip.idle=bend
+Component 17 skin.glb 32 0 0 25 clip.idle=bend

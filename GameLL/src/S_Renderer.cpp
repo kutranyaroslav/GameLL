@@ -6,6 +6,7 @@
 #include "World.h"
 #include "S_Renderer.h"
 #include <cmath>
+#include <cstdlib>
 #include <chrono>
 #include <array>
 #include "C_Interactable.h"
@@ -102,6 +103,10 @@ S_Renderer::S_Renderer(SystemManager *i_systemMgr) : S_Base(System::Renderer, i_
     req.turnOnBit((unsigned int) Component::SpriteSheet);
     m_requiredComponents.push_back(req);
     req.Clear();
+    req.turnOnBit(unsigned(Component::Position));
+    req.turnOnBit(unsigned(Component::Skeleton));
+    m_requiredComponents.push_back(req);
+    req.Clear();
 #ifdef GAMELL_ENABLE_3D
     req.turnOnBit(unsigned(Component::Position));
     req.turnOnBit(unsigned(Component::Model3D));
@@ -161,12 +166,19 @@ void S_Renderer::Render(Window *window, unsigned int layer) {
 void S_Renderer::Prepare(const sf::View &view) {
     GAMELL_PROFILE_SCOPE("Rendering / prepare sprite commands");
 
+#ifdef GAMELL_ENABLE_3D
+    m_models.calls = 0;
+    visibleModels = 0;
+    modelRenderMs = 0.f;
+#endif
     m_layers.resize(Sheet::Num_Layers);
-    for (auto &layer: m_layers) {
+
+    for (auto &layer : m_layers) {
         layer.clear();
     }
 
     auto *entities = m_systemMgr->GetEntityManager();
+
     if (!entities) {
         return;
     }
@@ -180,75 +192,77 @@ void S_Renderer::Prepare(const sf::View &view) {
         cosine * half.x + sine * half.y,
         sine * half.x + cosine * half.y
     );
-    const sf::FloatRect visible(view.getCenter() - extent, extent * 2.f);
 
-    for (auto id: m_entities) {
-        auto *component = entities->GetComponent<C_SpriteSheet>(
-            entity, Component::SpriteSheet);
+    const sf::FloatRect visible(
+        view.getCenter() - extent,
+        extent * 2.f
+    );
 
-        if (!position) { continue; }
-        SpriteSheet *sheet = component ? component->GetSpriteSheet() : nullptr;
-        bool useParts = true;
-        bool rendered = false;
-#ifdef GAMELL_ENABLE_3D
-        auto *model = entities->GetComponent<C_Model3D>(entity, Component::Model3D);
-        if (model && model->enabled && model->pose) {
-            if (position->getElevation() != layer ||
-                !visible.intersects(model->style.bounds(position->GetPosition()))) { continue; }
-            if (m_contactShadows && model->shadow > 0) {
-                DrawContactShadow(target, position->GetPosition() + model->style.offset,
-                                  model->style.scale * model->shadow);
-            }
-            rendered = DrawModel(target, position->GetPosition(), model->style, model->draws());
-            if (rendered && model->debug) { model->debugDraw(target, position->GetPosition()); }
-        }
-#endif
-        if (!rendered) {
-            if (!sheet || !visible.intersects(sheet->GetSprite()->getGlobalBounds())) { continue; }
-            auto *interaction = entities->GetComponent<C_Interactable>(entity, Component::Interactable);
-            const bool door = interaction && interaction->GetType() == InteractionType::Door;
-            if (door) { useParts = !interaction->GetDoorOpened(); }
-            if (m_contactShadows && position->getElevation() == layer && !door) {
-                if (auto *body = entities->GetComponent<C_Collidable>(entity, Component::Collidable)) {
-                    const auto box = body->GetCollidable();
-                    DrawContactShadow(target, {box.left + box.width * 0.5f, box.top + box.height - 1.f},
-                                      box.width * 0.62f);
-                }
-            }
-            sheet->DrawOnLayer(target, position->getElevation(), layer, useParts);
-            id, Component::SpriteSheet
-        );
-        auto *sheet = component ? component->GetSpriteSheet() : nullptr;
-        if (!sheet) {
-            continue;
-        }
+    for (auto id : m_entities) {
 
         auto *position = entities->GetComponent<C_Position>(
             id, Component::Position
         );
+
         if (!position) {
             continue;
         }
 
+        auto *component = entities->GetComponent<C_SpriteSheet>(
+            id, Component::SpriteSheet
+        );
+
+        auto *sheet = component
+            ? component->GetSpriteSheet()
+            : nullptr;
+
         auto *actor = entities->GetComponent<C_Interactable>(
             id, Component::Interactable
         );
-        const bool door = actor && actor->GetType() == InteractionType::Door;
+
+        const bool door =
+            actor && actor->GetType() == InteractionType::Door;
 
         auto *skeleton = entities->GetComponent<C_Skeleton>(
             id, Component::Skeleton
         );
-        const bool useSkeleton = skeleton && skeleton->IsActive() && !door;
 
-        if (!useSkeleton &&
-            !visible.intersects(sheet->GetSprite()->getGlobalBounds())) {
+        const bool useSkeleton =
+            skeleton && skeleton->IsActive() && !door;
+
+        bool useModel = false;
+
+#ifdef GAMELL_ENABLE_3D
+        auto *model = entities->GetComponent<C_Model3D>(
+            id, Component::Model3D
+        );
+
+        useModel = model && model->enabled && model->pose &&
+                   visible.intersects(model->style.bounds(position->GetPosition()));
+#endif
+
+        if (!sheet && !useModel && !useSkeleton) {
+            continue;
+        }
+
+        if (!useModel && !useSkeleton &&
+            !visible.intersects(
+                sheet->GetSprite()->getGlobalBounds()
+            )) {
             GAMELL_PROFILE_COUNT(culled, 1);
             continue;
         }
 
         GAMELL_PROFILE_COUNT(visible, 1);
 
-        const Command cmd{id, position, sheet, !door || !actor->GetDoorOpened(), door};
+        const Command cmd{
+            id,
+            position,
+            sheet,
+            !door || !actor->GetDoorOpened(),
+            door, useModel
+        };
+
         const long long base = position->getElevation();
 
         auto queue = [&](long long layer) {
@@ -256,22 +270,28 @@ void S_Renderer::Prepare(const sf::View &view) {
                 return;
             }
 
-            auto &list = m_layers[static_cast<std::size_t>(layer)];
+            auto &list =
+                m_layers[static_cast<std::size_t>(layer)];
+
             if (list.empty() || list.back().id != id) {
-                GAMELL_PROFILE_COUNT(spriteGrowth, list.size() == list.capacity());
+                GAMELL_PROFILE_COUNT(
+                    spriteGrowth,
+                    list.size() == list.capacity()
+                );
+
                 list.push_back(cmd);
             }
         };
 
         queue(base);
-        if (cmd.parts) {
-            for (const auto &part: sheet->Parts()) {
+
+        if (sheet && cmd.parts && !useModel && !useSkeleton) {
+            for (const auto &part : sheet->Parts()) {
                 queue(base + part.layerOffset);
             }
         }
     }
 }
-
 void S_Renderer::RenderWorld(sf::RenderTarget &target, const sf::View &view, World *world) {
     const auto previous = target.getView();
     target.setView(view);
@@ -292,61 +312,209 @@ void S_Renderer::Render(sf::RenderTarget &target, const sf::View &view, unsigned
     target.setView(previous);
 }
 
+
 void S_Renderer::DrawPrepared(sf::RenderTarget &target, unsigned layer) {
     GAMELL_PROFILE_SCOPE_VALUE("Rendering / entity layer", layer);
-    if (m_layers[layer].empty()) { return; }
+
+    if (layer >= m_layers.size() || m_layers[layer].empty()) {
+        return;
+    }
+
     GAMELL_PROFILE_SCOPE("Rendering / cull and draw sprites");
     GAMELL_PROFILE_GPU("GPU / Sprite layer");
+
     auto *entities = m_systemMgr->GetEntityManager();
+
     const sf::Texture *texture = nullptr;
+
     m_vertices.clear();
+
     auto flush = [&] {
-        if (m_vertices.empty()) { return; }
+        if (m_vertices.empty()) {
+            return;
+        }
+
         GAMELL_PROFILE_SCOPE("Rendering / sprite batch");
+
 #ifdef TRACY_ENABLE
         const auto start = std::chrono::steady_clock::now();
 #endif
+
         if (m_vertices.size() == 6) {
-            // A lone quad uses SFML's four-vertex fast path.
             m_vertices[3] = m_vertices[5];
-            target.draw(m_vertices.data(), 4, sf::TriangleStrip, sf::RenderStates(texture));
+
+            target.draw(
+                m_vertices.data(),
+                4,
+                sf::TriangleStrip,
+                sf::RenderStates(texture)
+            );
+
             GAMELL_PROFILE_COUNT(spriteVertices, 4);
+
         } else {
-            target.draw(m_vertices.data(), m_vertices.size(), sf::Triangles, sf::RenderStates(texture));
-            GAMELL_PROFILE_COUNT(spriteVertices, m_vertices.size());
+
+            target.draw(
+                m_vertices.data(),
+                m_vertices.size(),
+                sf::Triangles,
+                sf::RenderStates(texture)
+            );
+
+            GAMELL_PROFILE_COUNT(
+                spriteVertices,
+                m_vertices.size()
+            );
         }
-        GAMELL_PROFILE_COUNT(spriteSubmitMs, (std::chrono::duration<double,std::milli>(
-                                 std::chrono::steady_clock::now()-start).count()));
+
+        GAMELL_PROFILE_COUNT(
+            spriteSubmitMs,
+            (std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - start
+            ).count())
+        );
+
         GAMELL_PROFILE_COUNT(spriteBatches, 1);
         GAMELL_PROFILE_COUNT(spriteTextures, texture != nullptr);
         GAMELL_PROFILE_COUNT(spriteDraws, 1);
-        GAMELL_PROFILE_COUNT(vertices, m_vertices.size() == 6 ? 4 : m_vertices.size());
+
+        GAMELL_PROFILE_COUNT(
+            vertices,
+            m_vertices.size() == 6 ? 4 : m_vertices.size()
+        );
+
         GAMELL_PROFILE_COUNT(bindings, texture != nullptr);
+
         m_vertices.clear();
     };
-    for (const auto &cmd: m_layers[layer]) {
+
+    for (const auto &cmd : m_layers[layer]) {
+
         auto *position = cmd.position;
         auto *sheet = cmd.sheet;
+
+        if (!position) {
+            continue;
+        }
+
         const bool useParts = cmd.parts;
         const auto entity = cmd.id;
         const auto base = position->getElevation();
-        auto *collidable = layer == base
-                               ? entities->GetComponent<C_Collidable>(entity, Component::Collidable)
-                               : nullptr;
-        auto *skeleton = entities->GetComponent<C_Skeleton>(
-     entity, Component::Skeleton
- );
 
-        bool drewSkeleton = false;
-        if (skeleton && skeleton->IsActive() && layer == base && !cmd.door) {
-            flush();
-            drewSkeleton = DrawSkeleton(target, *skeleton, position->GetPosition());
+        auto *collidable = layer == base
+            ? entities->GetComponent<C_Collidable>(
+                entity, Component::Collidable
+            )
+            : nullptr;
+
+        // =========================================
+        // Blockbench 3D rendering
+        // =========================================
+
+        bool drewModel = false;
+
+#ifdef GAMELL_ENABLE_3D
+
+        auto *model = entities->GetComponent<C_Model3D>(
+            entity, Component::Model3D
+        );
+
+        if (model && layer == base) {
+            model->fallbackReason = !model->enabled ? "3D disabled" : model->loadError;
+            if (cmd.modelCandidate) {
+
+                flush();
+
+                if (m_contactShadows && model->shadow > 0.f) {
+
+                    DrawContactShadow(
+                        target,
+                        position->GetPosition() + model->style.offset,
+                        model->style.scale * model->shadow,
+                        false
+                    );
+                }
+
+                drewModel = DrawModel(
+                    target,
+                    position->GetPosition(),
+                    model->style,
+                    model->draws()
+                );
+
+                if (drewModel) ++visibleModels;
+                if (!drewModel || m_models.usedSoftware()) model->fallbackReason = m_models.lastError();
+
+                if (drewModel && model->debug) {
+
+                    model->debugDraw(
+                        target,
+                        position->GetPosition()
+                    );
+                }
+
+            }
         }
 
-        if (!drewSkeleton) {
+#endif
+
+        // =========================================
+        // OpenBone skeletal rendering
+        // =========================================
+
+        bool drewSkeleton = false;
+
+        auto *skeleton = entities->GetComponent<C_Skeleton>(
+            entity, Component::Skeleton
+        );
+
+        if (!drewModel &&
+            skeleton &&
+            skeleton->IsActive() &&
+            layer == base &&
+            !cmd.door) {
+
+            flush();
+
+            drewSkeleton = DrawSkeleton(
+                target,
+                *skeleton,
+                position->GetPosition()
+            );
+        }
+
+        // =========================================
+        // Standard SpriteSheet rendering
+        // =========================================
+
+#ifdef GAMELL_ENABLE_3D
+        if (model && layer == base) {
+            model->appearance = drewModel ? (m_models.usedSoftware() ? "Model3D CPU" : "Model3D OpenGL") : drewSkeleton ? "OpenBone" :
+                                sheet ? "SpriteSheet" : "none";
+        }
+#endif
+        static const bool trace = std::getenv("GAMELL_3D_OVERLAY") != nullptr;
+        if (trace && layer == base) {
+            std::string active = drewSkeleton ? "OpenBone " + skeleton->GetCurrentClip() :
+                                 sheet ? "SpriteSheet" : "none";
+#ifdef GAMELL_ENABLE_3D
+            if (model) active = model->appearance + " " + model->file + " " + model->fallbackReason;
+#endif
+            if (m_lastAppearance[entity] != active) {
+                m_lastAppearance[entity] = active;
+                std::cout << "[visual] id=" << entity << " " << active << std::endl;
+            }
+        }
+        if (!drewModel && !drewSkeleton && sheet) {
+
             sf::Vector2f offset;
+
             const auto *atlas = sheet->PackedTexture(offset);
-            const auto *next = atlas ? atlas : sheet->GetSprite()->getTexture();
+
+            const auto *next = atlas
+                ? atlas
+                : sheet->GetSprite()->getTexture();
+
             if (texture != next) {
                 flush();
                 texture = next;
@@ -356,75 +524,174 @@ void S_Renderer::DrawPrepared(sf::RenderTarget &target, unsigned layer) {
             const auto capacity = m_vertices.capacity();
 #endif
 
+            // Contact shadows
+
             if (m_contactShadows && collidable && !cmd.door) {
+
                 const auto &box = collidable->GetCollidable();
+
                 const sf::Vector2f feet(
                     box.left + box.width * 0.5f,
                     box.top + box.height - 1.f
                 );
+
                 if (!atlas) {
                     flush();
                 }
-                DrawContactShadow(target, feet, box.width * 0.62f, atlas != nullptr);
+
+                DrawContactShadow(
+                    target,
+                    feet,
+                    box.width * 0.62f,
+                    atlas != nullptr
+                );
             }
 
             const auto start = m_vertices.size();
-            sheet->AppendLayer(m_vertices, base, layer, useParts, offset);
-            GAMELL_PROFILE_COUNT(spriteGrowth, m_vertices.capacity() != capacity);
-            GAMELL_PROFILE_COUNT(packedSprites, atlas && m_vertices.size() != start);
-            GAMELL_PROFILE_COUNT(sprites, (m_vertices.size() - start) / 6);
+
+            sheet->AppendLayer(
+                m_vertices,
+                base,
+                layer,
+                useParts && !cmd.modelCandidate && !(skeleton && skeleton->IsActive() && !cmd.door),
+                offset
+            );
+
+            GAMELL_PROFILE_COUNT(
+                spriteGrowth,
+                m_vertices.capacity() != capacity
+            );
+
+            GAMELL_PROFILE_COUNT(
+                packedSprites,
+                atlas && m_vertices.size() != start
+            );
+
+            GAMELL_PROFILE_COUNT(
+                sprites,
+                (m_vertices.size() - start) / 6
+            );
         }
-        auto *collidable = entities->GetComponent<C_Collidable>(entity, Component::Collidable);
-        auto *health = entities->GetComponent<C_HP>(entity, Component::HP);
-        //for rendering hitboxes
-        if (!collidable) { continue; }
-        if (m_showHitBox || m_showHealthBar) { flush(); }
-        if (m_showHitBox && layer == position->getElevation()) {
+
+        // =========================================
+        // Debug hitboxes
+        // =========================================
+
+        if (layer != base) {
+            continue;
+        }
+
+        if (m_showHitBox || m_showHealthBar) {
+            flush();
+        }
+
+        if (m_showHitBox && collidable) {
+
             auto outline = [&](const sf::FloatRect &bounds) {
-                if (bounds.width <= 0 || bounds.height <= 0) { return; }
+
+                if (bounds.width <= 0 ||
+                    bounds.height <= 0) {
+                    return;
+                }
+
                 m_AABB.setSize(bounds.getSize());
                 m_AABB.setPosition(bounds.getPosition());
                 m_AABB.setFillColor(sf::Color::Transparent);
                 m_AABB.setOutlineColor(sf::Color::Red);
                 m_AABB.setOutlineThickness(2.f);
+
                 target.draw(m_AABB);
             };
-            if (!useParts) {
-                for (const auto &post: sheet->OpenDoorPosts(position->GetPosition())) { outline(post); }
-            } else { outline(collidable->GetCollidable()); }
+
+            if (!useParts && sheet && !drewModel) {
+
+                for (const auto &post :
+                    sheet->OpenDoorPosts(position->GetPosition())) {
+
+                    outline(post);
+                }
+
+            } else {
+
+                outline(collidable->GetCollidable());
+            }
         }
-        auto *health = entities->GetComponent<C_HP>(entity, Component::HP);
-        if (!health) { continue; }
-        if (m_showHealthBar && layer == position->getElevation()) {
+
+        // =========================================
+        // Debug health bar
+        // =========================================
+
+        auto *health = entities->GetComponent<C_HP>(
+            entity, Component::HP
+        );
+
+        if (health && m_showHealthBar) {
+
             sf::RectangleShape *hp = health->GetHealthBar();
-            hp->setPosition(position->GetPosition().x - 30, position->GetPosition().y - 40.f);
+
+            hp->setPosition(
+                position->GetPosition().x - 30.f,
+                position->GetPosition().y - 40.f
+            );
+
             target.draw(*hp);
         }
-        C_Weapon *weapon = m_systemMgr->GetEntityManager()->
-                GetComponent<C_Weapon>(entity, Component::Weapon);
-        if (!weapon) { continue; }
-        C_State *state = m_systemMgr->GetEntityManager()->
-                GetComponent<C_State>(entity, Component::State);
-        if (!state) { continue; }
+
+        // =========================================
+        // Weapon aiming
+        // =========================================
+
+        auto *weapon = entities->GetComponent<C_Weapon>(
+            entity, Component::Weapon
+        );
+
+        if (!weapon) {
+            continue;
+        }
+
+        auto *state = entities->GetComponent<C_State>(
+            entity, Component::State
+        );
+
+        if (!state) {
+            continue;
+        }
+
         if ((state->GetState() == EntityState::Targeting ||
-             state->GetState() == EntityState::Targeting_Run)
-            && layer == position->getElevation() &&
-            weapon->GetWeaponEquiped()) {
+             state->GetState() == EntityState::Targeting_Run) &&
+             weapon->GetWeaponEquiped()) {
+
             SharedContext *ctx = m_systemMgr->GetSharedContext();
-            if (!ctx || !ctx->m_eventManager || !ctx->m_wind) { continue; }
-            sf::Vector2i mousePxPos = ctx->m_eventManager->GetMousePos(ctx->m_wind->GetRenderWindow());
-            sf::Vector2f mousePos = ctx->m_wind->GetRenderWindow()->mapPixelToCoords(
-                mousePxPos, *ctx->m_wind->GetGameView());
+
+            if (!ctx || !ctx->m_eventManager || !ctx->m_wind) {
+                continue;
+            }
+
+            sf::Vector2i mousePxPos =
+                ctx->m_eventManager->GetMousePos(
+                    ctx->m_wind->GetRenderWindow()
+                );
+
+            sf::Vector2f mousePos =
+                ctx->m_wind->GetRenderWindow()->mapPixelToCoords(
+                    mousePxPos,
+                    *ctx->m_wind->GetGameView()
+                );
+
             mousePos.x -= weapon->GetAimSize() / 2;
             mousePos.y -= weapon->GetAimSize() / 2;
+
             weapon->GetAim()->setPosition(mousePos);
-            // The reticle itself is drawn by State_Game::DrawOverlay, in screen space,
-            // so lighting and post-processing do not dim it.
+
+            // Reticle rendering remains in State_Game::DrawOverlay.
         }
     }
+
     flush();
+
     m_layers[layer].clear();
 }
+
 
 void S_Renderer::LoadMaterial(const std::string &i_materialName) {
 }
@@ -524,48 +791,15 @@ void S_Renderer::DrawContactShadow(
             white
         );
     }
-
-    if (packed) {
-        for (int i = 0; i < segments; ++i) {
-            m_vertices.insert(
-                m_vertices.end(),
-                {
-                    m_shadow[0],
-                    m_shadow[i + 1],
-                    m_shadow[i + 2]
-                }
-            );
-        }
-
-        return;
-    }
-
-    GAMELL_PROFILE_SCOPE("Sprites / separate contact shadow");
-
-#ifdef TRACY_ENABLE
-    const auto start = std::chrono::steady_clock::now();
-#endif
-
     target.draw(m_shadow, sf::BlendAlpha);
-
-#ifdef TRACY_ENABLE
-    GAMELL_PROFILE_COUNT(
-        spriteSubmitMs,
-        (std::chrono::duration<double, std::milli>(
-            std::chrono::steady_clock::now() - start
-        ).count())
-    );
-#endif
-
-    GAMELL_PROFILE_COUNT(spriteDraws, 1);
-    GAMELL_PROFILE_COUNT(shadowDraws, 1);
-    GAMELL_PROFILE_COUNT(spriteVertices, segments + 2);
-    GAMELL_PROFILE_COUNT(vertices, segments + 2);
 }
 
 #ifdef GAMELL_ENABLE_3D
 bool S_Renderer::DrawModel(sf::RenderTarget &target, sf::Vector2f anchor, const model3d::Style &style,
                            const std::vector<model3d::Draw> &parts) {
-    return m_models.draw(target, anchor, style, parts);
+    sf::Clock clock;
+    const bool drawn = m_models.draw(target, anchor, style, parts);
+    modelRenderMs += clock.getElapsedTime().asMicroseconds() / 1000.f;
+    return drawn;
 }
 #endif

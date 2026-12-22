@@ -3,12 +3,12 @@
 ## Добавление модели
 
 1. Скопируйте GLB в Assets/Models или сохраните каталог glTF со всеми соседними файлами. Используйте доверенные игровые ресурсы. Импортёр читает относительные файлы с диска.
-2. Скопируйте Assets/Entities/Agent3D.entity в новое имя. Измените Name и имя GLB. Для декора подходит Crate3D.entity. Добавление бита 16 к ранее существующей маске выполняется через OR с 65536. У Operative получается 97279. У Position без других компонентов получается 65537.
+2. Скопируйте Assets/Entities/Agent3D.entity в новое имя. Измените Name и имя GLB. Для декора подходит Crate3D.entity. Добавление бита 17 к ранее существующей маске выполняется через OR с 131072. У Operative получается 162815. У Position без других компонентов получается 131073.
 3. Поместите Entity на карту строкой ENTITY Agent3D 80 272 3. Для существующего игрока замените одно размещение. Карта допускает только одного игрока. Для позиционирования через редактор используйте Place entity.
 4. Образец строки компонента приведён ниже. Путь задаётся относительно Assets/Models. Обязательные поля идут в порядке файл, масштаб, смещение по X, смещение по Y и поворот в градусах. Токены без пробелов.
 
 ~~~text
-Component 16 agent.glb 37 0 33 0 clip.walk=walk bone.spine=spine weapon.WeaponDefault=pistol.glb weapon.Shotgun=rifle.glb resolution=128 pitch=32 ambient=1.15 shadow=0.56 smooth=0 dither=0
+Component 17 agent.glb 37 0 33 0 clip.walk=walk bone.spine=spine weapon.WeaponDefault=pistol.glb weapon.Shotgun=rifle.glb resolution=128 pitch=32 ambient=1.15 shadow=0.56 smooth=0 dither=0
 ~~~
 
 | Параметр | Значение |

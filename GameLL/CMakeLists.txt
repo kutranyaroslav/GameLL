@@ -75,8 +75,7 @@ file(GLOB_RECURSE GAMELL_SOURCES CONFIGURE_DEPENDS
 )
 list(FILTER GAMELL_SOURCES EXCLUDE REGEX "/\\._[^/]*$")
 
-set(GAMELL_MAIN "${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp"
-        src/SkeletonManager.cpp)
+set(GAMELL_MAIN "${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp")
 set(OPENBONE_SMOKE "${CMAKE_CURRENT_SOURCE_DIR}/src/OpenBoneLoadSmoke.cpp")
 list(REMOVE_ITEM GAMELL_SOURCES
         "${GAMELL_MAIN}"
@@ -248,13 +247,13 @@ if(GAMELL_BUILD_TESTS)
 
     gtest_discover_tests(GameLLUnitTests
             WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+            DISCOVERY_MODE PRE_TEST
+            DISCOVERY_TIMEOUT 90
             PROPERTIES LABELS "unit"
     )
 
     add_executable(GameLLIntegrationTests ${INTEGRATION_TEST_SOURCES})
 
-    set_target_properties(GameLLIntegrationTests PROPERTIES
-        VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 
     target_link_libraries(GameLLIntegrationTests PRIVATE
             GameLLCore
@@ -265,6 +264,8 @@ if(GAMELL_BUILD_TESTS)
     )
     gtest_discover_tests(GameLLIntegrationTests
             WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+            DISCOVERY_MODE PRE_TEST
+            DISCOVERY_TIMEOUT 90
             PROPERTIES LABELS "integration"
     )
 
@@ -273,6 +274,10 @@ if(GAMELL_BUILD_TESTS)
         target_compile_options(GameLLIntegrationTests PRIVATE /MP)
     endif()
 endif()
+
+# Existing opt-in lighting benchmark.
+add_executable(GameLLLightingBench EXCLUDE_FROM_ALL benchmarks/LightingBench.cpp)
+target_link_libraries(GameLLLightingBench PRIVATE GameLLCore)
 
 if(GAMELL_ENABLE_3D AND GAMELL_BUILD_TESTS)
     add_executable(GameLL3DBench probes/Model3DBench.cpp)

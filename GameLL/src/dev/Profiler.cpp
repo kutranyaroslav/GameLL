@@ -72,6 +72,9 @@ namespace GameLL::Profile {
             GAMELL_SYSTEM_CASE(Weapon, S_Weapon)
             GAMELL_SYSTEM_CASE(NPC, S_NPC)
             GAMELL_SYSTEM_CASE(SkeletonAnimation, S_SkeletonAnimation)
+#ifdef GAMELL_ENABLE_3D
+            GAMELL_SYSTEM_CASE(Model3DAnimation, S_Model3DAnimation)
+#endif
         }
 #undef GAMELL_SYSTEM_CASE
         static constexpr tracy::SourceLocationData fallback{"ECS / update", "SystemManager::Update",

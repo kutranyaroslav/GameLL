@@ -27,6 +27,7 @@ class C_Model3D final : public C_Base {
     bool debug = false;
     void debugDraw(sf::RenderTarget &target, sf::Vector2f anchor) const;
     bool enabled = true;
+    std::string loadError, fallbackReason, appearance = "pending";
     void ReadIn(std::stringstream &stream) override;
     bool open(model3d::Manager &manager, const std::string &name);
     std::vector<model3d::Draw> draws() const;
@@ -34,6 +35,7 @@ class C_Model3D final : public C_Base {
 class S_Model3DAnimation final : public S_Base {
   public:
     model3d::Manager models;
+    float updateMs = 0.f;
     std::function<bool(EntityId, const std::string &, sf::Vector2f &)> legacyAttachment;
     bool TryGetAttachmentWorldPosition(EntityId id, const std::string &name, sf::Vector2f &out) const;
     void prepareShot(EntityId id, const std::string &item, sf::Vector2f aim);

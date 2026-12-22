@@ -7,6 +7,7 @@
 #include "ItemManager.h"
 #include <iostream>
 #include <filesystem>
+#include <SFML/System/Clock.hpp>
 model3d::Asset model3d::Manager::get(const std::string &path) {
     std::string name = (std::filesystem::path(Utils::GetWorkingDirectory()) / "Assets" / "Models" / path)
                            .lexically_normal()
@@ -57,12 +58,14 @@ bool C_Model3D::open(model3d::Manager &manager, const std::string &name) {
     try {
         auto next = std::make_unique<model3d::Instance>(manager.get(name));
         file = name;
+        loadError.clear();
         pose = std::move(next);
         preview.clear();
         equipped.clear();
         weaponPose.reset();
         return true;
     } catch (const std::exception &e) {
+        loadError = e.what();
         std::cerr << "Model3D " << name << ": " << e.what() << "\n";
         return false;
     }
@@ -149,8 +152,11 @@ std::string action(EntityState state) {
     case EntityState::Walking:
         return "walk";
     case EntityState::Run:
-    case EntityState::Run_Crouch:
         return "run";
+    case EntityState::Run_Crouch:
+        return "crouch_walk";
+    case EntityState::Idle_Crouch:
+        return "crouch";
     case EntityState::Targeting:
     case EntityState::Targeting_Run:
         return "aim";
@@ -173,6 +179,7 @@ std::string action(EntityState state) {
 }
 } // namespace
 void S_Model3DAnimation::Update(float dt) {
+    sf::Clock timer;
     auto *e = m_systemMgr->GetEntityManager();
     for (auto id : m_entities) {
         auto &c = *e->GetComponent<C_Model3D>(id, Component::Model3D);
@@ -206,16 +213,22 @@ void S_Model3DAnimation::Update(float dt) {
                 name = std::hypot(motion.x, motion.y) > 1.f
                            ? (state && state->GetState() == EntityState::Targeting_Run ? "run" : "walk")
                            : "idle";
+                if (state && state->GetState() == EntityState::Attack_Crouch)
+                    name = std::hypot(motion.x, motion.y) > 1.f ? "crouch_walk" : "crouch";
             }
         }
         if (move && motion == sf::Vector2f{} && aim == sf::Vector2f{} && c.preview.empty())
             a.yaw = glm::radians(90.f - 45.f * int(move->GetDirection()));
         a.face(motion, aim, c.style.pitch);
         a.upper.play(*a.asset, upper, upper == c.clip("aim"), .08f);
-        bool loop = name == "idle" || name == "walk" || name == "run" || name == "aim";
+        bool loop = name == "idle" || name == "walk" || name == "run" || name == "aim" ||
+                    name == "crouch" || name == "crouch_walk";
         int index = c.clip(name);
-        if (index < 0)
+        if (index < 0 && name == "crouch_walk") index = c.clip("walk");
+        if (index < 0) {
             index = c.clip("idle");
+            loop = true;
+        }
         if (!c.preview.empty()) {
             index = a.asset->clip(c.preview);
             loop = true;
@@ -223,6 +236,7 @@ void S_Model3DAnimation::Update(float dt) {
         a.base.play(*a.asset, index, loop, .12f);
         a.update(dt);
     }
+    updateMs = timer.getElapsedTime().asMicroseconds() / 1000.f;
 }
 void C_Model3D::debugDraw(sf::RenderTarget &target, sf::Vector2f anchor) const {
     sf::VertexArray lines(sf::Lines);

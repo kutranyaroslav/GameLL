@@ -27,6 +27,19 @@ class Renderer {
     Renderer();
     ~Renderer();
     size_t calls = 0;
+    std::string device, shaderStatus = "not attempted", framebuffer = "not attempted";
+    const std::string &lastError() const { return error; }
+private:
+    std::string error;
+    bool drawGL(sf::RenderTarget &target, sf::Vector2f anchor, const Style &style,
+                const std::vector<Draw> &draws);
+    class Software;
+    std::unique_ptr<Software> software;
+public:
+    bool usedSoftware() const { return softwareDrawn; }
+private:
+    bool softwareDrawn = false;
+public:
     bool draw(sf::RenderTarget &target, sf::Vector2f anchor, const Style &style,
               const std::vector<Draw> &draws);
 };

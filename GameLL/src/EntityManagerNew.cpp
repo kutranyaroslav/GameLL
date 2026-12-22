@@ -20,6 +20,7 @@
 #include "C_HP.h"
 #include "C_Weapon.h"
 #include "C_Skeleton.h"
+#include "C_NPC.h"
 
 EntityManagerNew::EntityManagerNew(SystemManager *i_systemMgr, TextureManager *i_textureMgr
                                    , InventoryManager *i_inventoryMgr) : m_systems(i_systemMgr),
@@ -44,6 +45,7 @@ EntityManagerNew::EntityManagerNew(SystemManager *i_systemMgr, TextureManager *i
     AddComponentType<C_Type>(Component::Type);
     AddComponentType<C_HP>(Component::HP);
     AddComponentType<C_Weapon>(Component::Weapon);
+    AddComponentType<C_NPC>(Component::NPC);
     AddComponentType<C_Skeleton>(Component::Skeleton);
 }
 
@@ -61,7 +63,7 @@ int EntityManagerNew::AddEntity(const Bitmask &i_mask) {
     for (unsigned int i = 0; i < N_COMPONENT_TYPES; ++i) {
         if (i_mask.getBit(i)) { AddComponent(entity, (Component) i); }
     }
-    m_systems->EntityModified(entity, i_mask);
+    m_systems->EntityModified(entity, m_entities.at(entity).first);
     m_systems->AddEvent(entity, (EventId) EntityEvent::Spawned);
     return entity;
 }
@@ -95,7 +97,7 @@ int EntityManagerNew::AddEntity(const std::string &i_file) {
         } else if (type == "Component") {
             if (entityId == -1) { continue; }
             unsigned int c_id = 0;
-            keystream >> c_id;
+            if (!(keystream >> c_id) || c_id >= N_COMPONENT_TYPES) continue;
             C_Base *component = GetComponent<C_Base>(entityId, (Component) c_id);
             if (!component) { continue; }
             keystream >> *component;

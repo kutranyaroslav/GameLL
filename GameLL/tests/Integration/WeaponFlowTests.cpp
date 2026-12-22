@@ -371,6 +371,8 @@ TEST_F(WeaponFlowTest, ModelMuzzleBeyondClosedDoorDoesNotBypassCover) {
     m_weapons->GetEffects().CollectLights(lights);
     ASSERT_FALSE(lights.empty());
     EXPECT_NEAR(lights.front().m_position.x, 10.f, .001f);
+    EXPECT_EQ(m_weapons->GetEffects().TracerCount(), 0u);
+    EXPECT_EQ(m_weapons->GetEffects().FlashCount(), 1u);
     EXPECT_EQ(m_entities.GetComponent<C_HP>(victim, Component::HP)->GetHealth(), 100);
     Run(.4f);
     m_entities.GetComponent<C_Interactable>(door, Component::Interactable)->SetDoorOpened(true);

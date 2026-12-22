@@ -105,3 +105,17 @@ cmake --build build-tracy --parallel 6
 tracy-capture -a 127.0.0.1 -o hybrid.tracy
 tracy-csvexport hybrid.tracy > zones.csv
 ~~~
+
+## Windows после merge pr_test
+Собирайте из каталога с CMakeLists.txt через Developer PowerShell для VS. Путь SFML должен указывать на x64-комплект с библиотеки для выбранной конфигурации.
+
+```powershell
+cmake -S . -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAMELL_ENABLE_3D=ON -DSFML_ROOT=C:/SFML-2.6.1
+cmake --build build-win --parallel
+ctest --test-dir build-win --output-on-failure
+.\tools\run-hybrid.ps1 -BuildDirectory build-win
+.\build-win\GameLL3DBench.exe
+cmake --build build-win --target GameLLLightingBench
+```
+
+Для OFF используйте отдельный каталог со значением `-DGAMELL_ENABLE_3D=OFF`. Для Tracy используйте существующую опцию `GAMELL_PROFILE=ON` и установленный в этом проекте ThirdParty/tracy. Снимите одинаковый сценарий в Debug и Release, сохраните p50/p95. В HYBRID проверьте клавишами F5/F6 все десять клипов, затем ходьбу с ПКМ, стрельбу у преграды, переключение оружия и OpenBone-наблюдателя. Прежние числа Apple в верхней части относятся к исходной интеграции.

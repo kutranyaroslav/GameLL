@@ -258,19 +258,16 @@ void S_Weapon::ApplyHit(const EntityId &i_target, int i_damage, const sf::Vector
 //to do i c_skeleton we can get the position of the bone now we have to follow the logic
 //of the function and replace the fake muzzle position with the real one
 
-
-void S_Weapon::SetTriggerHeld(const EntityId &i_entity, bool i_held) {
-    if (auto *weapon = m_systemMgr->GetEntityManager()->GetComponent<C_Weapon>(i_entity, Component::Weapon)) {
-        weapon->m_triggerHeld = i_held;
-    }
-}
-
 bool S_Weapon::TryFire(const EntityId &i_entity) {
     GAMELL_PROFILE_SCOPE("S_Weapon::TryFire");
 
     auto *entities = m_systemMgr->GetEntityManager();
 
-    C_Weapon *weapon = entities->GetComponent<C_Weapon>(
+    if (!entities) {
+        return false;
+    }
+
+    auto *weapon = entities->GetComponent<C_Weapon>(
         i_entity, Component::Weapon
     );
 
@@ -293,11 +290,11 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
         return false;
     }
 
-    C_Position *position = entities->GetComponent<C_Position>(
+    auto *position = entities->GetComponent<C_Position>(
         i_entity, Component::Position
     );
 
-    C_Movable *movable = entities->GetComponent<C_Movable>(
+    auto *movable = entities->GetComponent<C_Movable>(
         i_entity, Component::Movable
     );
 
@@ -310,7 +307,9 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
     );
 
     if (rounds <= 0) {
+
         if (!StartReload(i_entity)) {
+
             PlaySound(
                 def->m_dryFireSound,
                 position->GetPosition(),
@@ -323,9 +322,9 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
         return true;
     }
 
-    // -----------------------------------------
-    // Aim and skeletal muzzle
-    // -----------------------------------------
+    // =========================================
+    // Aim position
+    // =========================================
 
     const sf::RectangleShape *aim = weapon->GetAim();
 
@@ -334,28 +333,95 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
     }
 
     const sf::Vector2f aimPoint =
-            aim->getTransform().transformPoint(
-                aim->getSize() * 0.5f
-            );
+        aim->getTransform().transformPoint(
+            aim->getSize() * 0.5f
+        );
 
     const sf::Vector2f body = position->GetPosition();
-    const sf::Vector2f toAim = aimPoint - body;
-    if (toAim.x == 0.f && toAim.y == 0.f) { return false; }
-    const float aimAngle = std::atan2(toAim.y, toAim.x);
-    sf::Vector2f muzzle = body + weapon->MuzzleOffset(aimAngle);
 
+    const sf::Vector2f bodyToAim = aimPoint - body;
 
+    if (bodyToAim.x == 0.f && bodyToAim.y == 0.f) {
+        return false;
+    }
 
-    C_Skeleton *skeleton = entities->GetComponent<C_Skeleton>(
-        i_entity, Component::Skeleton
+    const float bodyAngle = std::atan2(
+        bodyToAim.y,
+        bodyToAim.x
     );
 
-    if (skeleton && skeleton->IsActive()) {
-        if (!skeleton->GetBoneWorldPosition(
-            "Muzzle", body, muzzle)) {
-            muzzle = body;
+    // =========================================
+    // Default SpriteSheet muzzle
+    // =========================================
+
+    sf::Vector2f muzzle =
+        body + weapon->MuzzleOffset(bodyAngle);
+
+    bool muzzleResolved = false;
+
+    // =========================================
+    // Blockbench 3D muzzle
+    // =========================================
+
+#ifdef GAMELL_ENABLE_3D
+
+    auto *models =
+        m_systemMgr->GetSystem<S_Model3DAnimation>(
+            System::Model3DAnimation
+        );
+
+    if (models) {
+
+        models->prepareShot(
+            i_entity,
+            def->m_item,
+            bodyToAim
+        );
+
+        sf::Vector2f modelMuzzle;
+
+        if (models->TryGetAttachmentWorldPosition(
+            i_entity,
+            "muzzle",
+            modelMuzzle
+        )) {
+            muzzle = modelMuzzle;
+            muzzleResolved = true;
         }
     }
+
+#endif
+
+    // =========================================
+    // OpenBone skeletal muzzle
+    // =========================================
+
+    if (!muzzleResolved) {
+
+        auto *skeleton =
+            entities->GetComponent<C_Skeleton>(
+                i_entity,
+                Component::Skeleton
+            );
+
+        if (skeleton && skeleton->IsActive()) {
+
+            sf::Vector2f skeletonMuzzle;
+
+            if (skeleton->GetBoneWorldPosition(
+                "Muzzle",
+                body,
+                skeletonMuzzle
+            )) {
+                muzzle = skeletonMuzzle;
+                muzzleResolved = true;
+            }
+        }
+    }
+
+    // =========================================
+    // Final aim direction
+    // =========================================
 
     const sf::Vector2f toAim = aimPoint - muzzle;
 
@@ -364,36 +430,39 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
     }
 
     const float aimAngle = std::atan2(
-        toAim.y, toAim.x
+        toAim.y,
+        toAim.x
     );
 
-    // -----------------------------------------
+    // =========================================
     // World collision
-    // -----------------------------------------
+    // =========================================
 
     SharedContext *context =
-            m_systemMgr->GetSharedContext();
+        m_systemMgr->GetSharedContext();
 
     Map *map = context && context->m_world
-                   ? context->m_world->GetCurrentMap()
-                   : nullptr;
+        ? context->m_world->GetCurrentMap()
+        : nullptr;
 
     const auto solidTile = [map](
         int x,
         int y,
         sf::FloatRect &o_bounds
     ) {
-        return map && map->SolidTileBounds(
-                   x, y, o_bounds
-               );
+        return map &&
+            map->SolidTileBounds(x, y, o_bounds);
     };
 
     std::vector<sf::FloatRect> doors;
 
     if (auto *collision =
-            m_systemMgr->GetSystem<S_Collision>(
-                System::Collision)) {
-        for (EntityId other: collision->GetEntities()) {
+        m_systemMgr->GetSystem<S_Collision>(
+            System::Collision
+        )) {
+
+        for (EntityId other : collision->GetEntities()) {
+
             auto *type = entities->GetComponent<C_Type>(
                 other, Component::Type
             );
@@ -404,17 +473,22 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
             }
 
             auto *door =
-                    entities->GetComponent<C_Interactable>(
-                        other, Component::Interactable
-                    );
+                entities->GetComponent<C_Interactable>(
+                    other,
+                    Component::Interactable
+                );
 
             if (door && door->GetDoorOpened()) {
                 continue;
             }
 
-            if (auto *collider =
-                    entities->GetComponent<C_Collidable>(
-                        other, Component::Collidable)) {
+            auto *collider =
+                entities->GetComponent<C_Collidable>(
+                    other,
+                    Component::Collidable
+                );
+
+            if (collider) {
                 doors.push_back(
                     collider->GetCollidable()
                 );
@@ -426,14 +500,16 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
         System::NPC
     );
 
-    // -----------------------------------------
+    // =========================================
     // Check muzzle obstruction
-    // -----------------------------------------
+    // =========================================
 
     Ballistics::Hit muzzleBlock{};
+
     bool muzzleBlockedByDoor = false;
 
     if (muzzle != body) {
+
         muzzleBlock = Ballistics::TraceTiles(
             body,
             muzzle,
@@ -441,71 +517,65 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
             solidTile
         );
 
-        for (const sf::FloatRect &door: doors) {
+        for (const sf::FloatRect &door : doors) {
+
             const Ballistics::Hit hit =
-                    Ballistics::SegmentVersusRect(
-                        body, muzzle, door
-                    );
+                Ballistics::SegmentVersusRect(
+                    body,
+                    muzzle,
+                    door
+                );
 
             if (hit.m_hit &&
                 (!muzzleBlock.m_hit ||
                  hit.m_fraction < muzzleBlock.m_fraction)) {
+
                 muzzleBlock = hit;
                 muzzleBlockedByDoor = true;
             }
         }
     }
-#ifdef GAMELL_ENABLE_3D
-    if (auto *models = m_systemMgr->GetSystem<S_Model3DAnimation>(System::Model3DAnimation)) {
-        models->prepareShot(i_entity, def->m_item, toAim);
-        sf::Vector2f point;
-        if (models->TryGetAttachmentWorldPosition(i_entity, "muzzle", point)) {
-            // Clip visual effects to cover. The damage ray still starts at the body.
-            auto block = Ballistics::TraceTiles(body, point, float(Sheet::Tile_Size), solidTile);
-            for (const auto &door : doors) {
-                auto hit = Ballistics::SegmentVersusRect(body, point, door);
-                if (hit.m_hit && (!block.m_hit || hit.m_fraction < block.m_fraction)) { block = hit; }
-            }
-            muzzle = block.m_hit ? block.m_point : point;
-        }
-    }
-#endif
-    auto *npcs = m_systemMgr->GetSystem<S_NPC>(System::NPC);
 
-    // -----------------------------------------
+    // =========================================
     // Spread and pellets
-    // -----------------------------------------
+    // =========================================
 
     const float spread =
-            CurrentSpread(i_entity, *def)
-            * 3.14159265f / 180.f;
+        CurrentSpread(i_entity, *def)
+        * 3.14159265f / 180.f;
 
     int impactSounds = 0;
 
     std::uniform_real_distribution<float> cone(
         -spread * 0.5f,
-        spread * 0.5f
+         spread * 0.5f
     );
 
     for (int pellet = 0;
          pellet < def->m_pellets;
          ++pellet) {
+
         const float angle =
-                aimAngle +
-                (spread > 0.f ? cone(m_rng) : 0.f);
+            aimAngle +
+            (spread > 0.f ? cone(m_rng) : 0.f);
 
         const sf::Vector2f direction(
             std::cos(angle),
             std::sin(angle)
         );
 
-        // Prevent firing through an obstruction
-        // intersecting the weapon model.
+        // =====================================
+        // Muzzle blocked by an obstacle
+        // =====================================
 
         if (muzzleBlock.m_hit) {
-            const sf::Vector2f impact =
-                    muzzleBlock.m_point;
 
+            const sf::Vector2f impact =
+                muzzleBlock.m_point;
+
+            // The barrel intersects cover. Keep the flash on this side and do
+            // not emit a tracer, damage ray or second flash for other pellets.
+            if (pellet == 0) m_effects.AddFlash(impact, direction, def->m_flash);
             m_effects.AddImpact(
                 impact,
                 muzzleBlock.m_normal,
@@ -513,6 +583,7 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
             );
 
             if (impactSounds++ < 3) {
+
                 PlaySound(
                     muzzleBlockedByDoor
                         ? "ImpactMetal"
@@ -525,64 +596,74 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
             continue;
         }
 
-        // -------------------------------------
-        // Trace from the skeletal muzzle
-        // -------------------------------------
+        // =====================================
+        // Trace from muzzle
+        // =====================================
 
         const sf::Vector2f end =
-                muzzle + direction * def->m_range;
+            muzzle + direction * def->m_range;
 
         Ballistics::Hit stop =
-                Ballistics::TraceTiles(
-                    muzzle,
-                    end,
-                    static_cast<float>(Sheet::Tile_Size),
-                    solidTile
-                );
+            Ballistics::TraceTiles(
+                muzzle,
+                end,
+                static_cast<float>(Sheet::Tile_Size),
+                solidTile
+            );
 
         bool stoppedByDoor = false;
 
-        for (const sf::FloatRect &door: doors) {
+        for (const sf::FloatRect &door : doors) {
+
             const Ballistics::Hit hit =
-                    Ballistics::SegmentVersusRect(
-                        muzzle, end, door
-                    );
+                Ballistics::SegmentVersusRect(
+                    muzzle,
+                    end,
+                    door
+                );
 
             if (hit.m_hit &&
                 (!stop.m_hit ||
                  hit.m_fraction < stop.m_fraction)) {
+
                 stop = hit;
                 stoppedByDoor = true;
             }
         }
 
-        // -------------------------------------
+        // =====================================
         // NPC collision
-        // -------------------------------------
+        // =====================================
 
         EntityId victim = InvalidEntityId;
+
         Ballistics::Hit victimHit{};
 
         if (npcs) {
-            for (EntityId candidate: npcs->GetNpcs()) {
+
+            for (EntityId candidate : npcs->GetNpcs()) {
+
                 if (candidate == i_entity) {
                     continue;
                 }
 
                 auto *where =
-                        entities->GetComponent<C_Position>(
-                            candidate, Component::Position
-                        );
+                    entities->GetComponent<C_Position>(
+                        candidate,
+                        Component::Position
+                    );
 
                 auto *state =
-                        entities->GetComponent<C_State>(
-                            candidate, Component::State
-                        );
+                    entities->GetComponent<C_State>(
+                        candidate,
+                        Component::State
+                    );
 
                 auto *collider =
-                        entities->GetComponent<C_Collidable>(
-                            candidate, Component::Collidable
-                        );
+                    entities->GetComponent<C_Collidable>(
+                        candidate,
+                        Component::Collidable
+                    );
 
                 if (!where || !collider) {
                     continue;
@@ -599,11 +680,11 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
                 }
 
                 const Ballistics::Hit hit =
-                        Ballistics::SegmentVersusRect(
-                            muzzle,
-                            end,
-                            collider->GetCollidable()
-                        );
+                    Ballistics::SegmentVersusRect(
+                        muzzle,
+                        end,
+                        collider->GetCollidable()
+                    );
 
                 if (!hit.m_hit ||
                     (stop.m_hit &&
@@ -613,23 +694,25 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
 
                 if (victim == InvalidEntityId ||
                     hit.m_fraction < victimHit.m_fraction) {
+
                     victim = candidate;
                     victimHit = hit;
                 }
             }
         }
 
-        // -------------------------------------
+        // =====================================
         // Impact and damage
-        // -------------------------------------
+        // =====================================
 
         sf::Vector2f impact = end;
 
         if (victim != InvalidEntityId) {
+
             impact = victimHit.m_point;
 
             const float distance =
-                    def->m_range * victimHit.m_fraction;
+                def->m_range * victimHit.m_fraction;
 
             ApplyHit(
                 victim,
@@ -644,13 +727,16 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
             );
 
             if (impactSounds++ < 3) {
+
                 PlaySound(
                     "ImpactFlesh",
                     impact,
                     position->getElevation()
                 );
             }
+
         } else if (stop.m_hit) {
+
             impact = stop.m_point;
 
             m_effects.AddImpact(
@@ -660,13 +746,17 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
             );
 
             if (impactSounds++ < 3) {
+
                 std::string sound = stoppedByDoor
-                                        ? "ImpactMetal"
-                                        : "ImpactStone";
+                    ? "ImpactMetal"
+                    : "ImpactStone";
+
+                // Material-dependent impact sound
 
                 if (!stoppedByDoor && map) {
+
                     const sf::Vector2f inside =
-                            impact - stop.m_normal * 0.5f;
+                        impact - stop.m_normal * 0.5f;
 
                     const int tx = static_cast<int>(
                         std::floor(
@@ -687,8 +777,11 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
                         layer < Sheet::Num_Layers;
                         ++layer
                     ) {
+
                         Tile *tile = map->GetTile(
-                            tx, ty, layer
+                            tx,
+                            ty,
+                            layer
                         );
 
                         if (!tile ||
@@ -697,13 +790,17 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
                             continue;
                         }
 
-                        for (const auto material:
-                             tile->m_properties->m_materialTags) {
+                        for (const auto material :
+                            tile->m_properties->m_materialTags) {
+
                             if (material ==
                                 Materials::MaterialType::Wood) {
+
                                 sound = "ImpactWood";
+
                             } else if (material ==
-                                       Materials::MaterialType::Metall) {
+                                Materials::MaterialType::Metall) {
+
                                 sound = "ImpactMetal";
                             }
                         }
@@ -720,9 +817,9 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
             }
         }
 
-        // -------------------------------------
+        // =====================================
         // Tracer and muzzle flash
-        // -------------------------------------
+        // =====================================
 
         m_effects.AddShot(
             muzzle,
@@ -732,36 +829,45 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
         );
     }
 
-    // -----------------------------------------
-    // Ammunition, cooldown and sound
-    // -----------------------------------------
+    // =========================================
+    // Ammunition and cooldown
+    // =========================================
 
-    weapon->SetRounds(itemId, rounds - 1);
+    weapon->SetRounds(
+        itemId,
+        rounds - 1
+    );
 
     weapon->m_cooldown = def->m_interval;
 
     PlaySound(
         def->m_fireSound,
-        muzzle,
+        muzzleBlock.m_hit ? muzzleBlock.m_point : muzzle,
         position->getElevation()
     );
 
+    // =========================================
+    // Screen feedback and recoil
+    // =========================================
+
     auto *type = entities->GetComponent<C_Type>(
-        i_entity, Component::Type
+        i_entity,
+        Component::Type
     );
 
     if (type &&
         type->GetType() == EntityType::Player &&
         context &&
         context->m_wind) {
+
         context->m_wind->GetFeedback().AddTrauma(
             def->m_recoil
         );
     }
 
-    // -----------------------------------------
-    // Direction and firing animation
-    // -----------------------------------------
+    // =========================================
+    // Direction
+    // =========================================
 
     Message facing(
         (MessageType) EntityMessage::Direction_Changed
@@ -779,6 +885,10 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
 
     m_systemMgr->GetMessageHandler()->Dispatch(facing);
 
+    // =========================================
+    // Firing animation
+    // =========================================
+
     Message fire(
         (MessageType) EntityMessage::Switch_State
     );
@@ -793,9 +903,9 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
 
     m_systemMgr->GetMessageHandler()->Dispatch(fire);
 
-    // -----------------------------------------
+    // =========================================
     // Automatic reload
-    // -----------------------------------------
+    // =========================================
 
     if (rounds - 1 <= 0) {
         StartReload(i_entity);
@@ -804,11 +914,23 @@ bool S_Weapon::TryFire(const EntityId &i_entity) {
     return true;
 }
 
-void S_Weapon::SetTriggerHeld(const EntityId &i_entity, bool i_held) {
-    if (auto *weapon = m_systemMgr->GetEntityManager()->GetComponent<C_Weapon>(i_entity, Component::Weapon)) {
+
+
+void S_Weapon::SetTriggerHeld(
+    const EntityId &i_entity,
+    bool i_held
+) {
+    if (auto *weapon =
+        m_systemMgr->GetEntityManager()
+            ->GetComponent<C_Weapon>(
+                i_entity,
+                Component::Weapon
+            )) {
+
         weapon->m_triggerHeld = i_held;
-    }
+            }
 }
+
 
 bool S_Weapon::StartReload(const EntityId &i_entity) {
     GAMELL_PROFILE_SCOPE("S_Weapon::StartReload");

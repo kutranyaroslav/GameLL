@@ -1,6 +1,9 @@
 #ifdef GAMELL_ENABLE_3D
 #include "Renderer.h"
 #include "Profile.h"
+#include "Software.h"
+#include <cstdlib>
+#include <string_view>
 #define GL_SILENCE_DEPRECATION
 #include <SFML/OpenGL.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -37,6 +40,13 @@ struct GL {
     PROC(ClientActiveTexture, GLenum);
     PROC(ActiveTexture, GLenum);
     PROC(UseProgram, GLuint);
+    using Check = GLenum(APIENTRY *)(GLenum);
+    Check status = reinterpret_cast<Check>(sf::Context::getFunction("glCheckFramebufferStatus"));
+    PROC(GenQueries, GLsizei, GLuint *);
+    PROC(DeleteQueries, GLsizei, const GLuint *);
+    PROC(BeginQuery, GLenum, GLuint);
+    PROC(EndQuery, GLenum);
+    PROC(GetQueryObjectuiv, GLuint, GLenum, GLuint *);
     PROC(BlendFuncSeparate, GLenum, GLenum, GLenum, GLenum);
     bool valid() const {
         return GenBuffers && DeleteBuffers && BindBuffer && BufferData && ClientActiveTexture &&
@@ -106,7 +116,7 @@ uniform bool translucent, dither;
 varying vec2 uv;
 void main(){
     vec4 c=texture2D(diffuse,uv)*tint;
-    if(c.a<cutoff)discard;
+    if(c.a<cutoff || (translucent && c.a < 0.001961))discard;
     if(!translucent)c.a=1.0;
     c.rgb*=ambient;
     if(dither)c.rgb=floor(c.rgb*31.0+mod(gl_FragCoord.x+gl_FragCoord.y,2.0)*0.5)/31.0;
@@ -120,7 +130,11 @@ struct Renderer::Impl {
     sf::Texture white;
     std::map<unsigned, std::unique_ptr<sf::RenderTexture>> buffers;
     std::map<std::weak_ptr<const Resource>, std::unique_ptr<Upload>, std::owner_less<>> uploads;
+    std::map<std::weak_ptr<const Resource>, bool, std::owner_less<>> coverage;
     bool ready = false;
+    bool queried() const {
+        return gl.GenQueries && gl.DeleteQueries && gl.BeginQuery && gl.EndQuery && gl.GetQueryObjectuiv;
+    }
     Impl() {
         sf::Image pixel;
         pixel.create(1, 1, sf::Color::White);
@@ -188,18 +202,57 @@ struct Renderer::Impl {
         }
     }
 };
+class Renderer::Software : public SoftwareRasterizer {};
 Renderer::Renderer() = default;
 Renderer::~Renderer() = default;
 bool Renderer::draw(sf::RenderTarget &target, sf::Vector2f anchor, const Style &style,
                     const std::vector<Draw> &draws) {
     MODEL_ZONE("Renderer3D::Render");
-    if (!target.setActive(true))
-        return false;
-    if (!impl)
+    error.clear();
+    softwareDrawn = false;
+    const auto *backend = std::getenv("GAMELL_3D_BACKEND");
+    if (device.empty() && target.setActive(true)) {
+        auto *version = glGetString(GL_VERSION);
+        auto *gpu = glGetString(GL_RENDERER);
+        if (version && gpu)
+            device = std::string(reinterpret_cast<const char *>(version)) + " / " + reinterpret_cast<const char *>(gpu);
+    }
+    if ((!backend || std::string_view(backend) != "cpu") && drawGL(target, anchor, style, draws)) return true;
+    if (backend && std::string_view(backend) == "gl") return false;
+    if (error.empty()) error = "CPU renderer selected";
+    const auto reason = error;
+    if (!software) software = std::make_unique<Software>();
+    unsigned resolution = 64;
+    while (resolution < style.resolution && resolution < 512) resolution *= 2;
+    softwareDrawn = software->draw(target, anchor, style, draws, resolution);
+    if (softwareDrawn) {
+        ++calls;
+        error = reason;
+    } else {
+        error = reason + "; CPU rasterizer produced no visible pixels";
+    }
+    return softwareDrawn;
+}
+
+bool Renderer::drawGL(sf::RenderTarget &target, sf::Vector2f anchor, const Style &style,
+                      const std::vector<Draw> &draws) {
+    auto fail = [&](const char *why) { error = why; return false; };
+    if (draws.empty()) return fail("no drawable geometry");
+    if (!target.setActive(true)) return fail("scene context unavailable");
+    if (!impl) {
+        auto label = [](GLenum id) {
+            auto *value = glGetString(id);
+            return value ? std::string(reinterpret_cast<const char *>(value)) : "unknown";
+        };
+        device = label(GL_VERSION) + " / " + label(GL_RENDERER);
         impl = std::make_unique<Impl>();
+        shaderStatus = impl->ready ? "ready" : "unavailable (see SFML stderr)";
+    }
     auto &p = *impl;
-    if (!p.ready)
-        return false;
+    if (!p.gl.status)
+        p.gl.status = reinterpret_cast<GL::Check>(sf::Context::getFunction("glCheckFramebufferStatusEXT"));
+    if (!p.ready) return fail("OpenGL 2.1 shader or entry points unavailable");
+    for (int i = 0; i < 16 && glGetError() != GL_NO_ERROR; ++i) {}
     unsigned res = 64;
     while (res < style.resolution && res < 512)
         res *= 2;
@@ -209,16 +262,28 @@ bool Renderer::draw(sf::RenderTarget &target, sf::Vector2f anchor, const Style &
         if (!rt) {
             auto t = std::make_unique<sf::RenderTexture>();
             if (!t->create(res, res, sf::ContextSettings(24)))
-                return false;
+                return fail("cannot create color/depth target");
             rt = std::move(t);
         }
-        if (!rt->setActive(true))
-            return false;
+        if (!rt->setActive(true)) return fail("cannot activate 3D framebuffer");
+        struct ReleaseTarget {
+            sf::RenderTexture &target;
+            ~ReleaseTarget() { target.setActive(false); }
+        } release{*rt};
         for (auto it = p.uploads.begin(); it != p.uploads.end();)
             if (it->first.expired())
                 it = p.uploads.erase(it);
             else
                 ++it;
+        if (p.gl.status) {
+            const GLenum status = p.gl.status(0x8D40); // GL_FRAMEBUFFER
+            if (status != 0x8CD5) {
+                framebuffer = std::to_string(status);
+                return fail("incomplete framebuffer");
+            }
+            framebuffer = "complete";
+        } else framebuffer = "status unavailable";
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
         glViewport(0, 0, res, res);
         glDisable(GL_SCISSOR_TEST);
         glEnable(GL_DEPTH_TEST);
@@ -239,20 +304,55 @@ bool Renderer::draw(sf::RenderTarget &target, sf::Vector2f anchor, const Style &
         shader.setUniform("ambient", style.ambient);
         shader.setUniform("dither", style.dither);
         shader.setUniform("diffuse", 0);
+        // Confirm raster coverage once per resource. Keep the query out of the
+        // repeated draw path because fetching samples synchronizes the driver.
+        constexpr GLenum samplesPassed = 0x8914;
+        constexpr GLenum queryResult = 0x8866;
+        for (auto it = p.coverage.begin(); it != p.coverage.end();) {
+            if (it->first.expired()) it = p.coverage.erase(it);
+            else ++it;
+        }
+        const auto key = std::weak_ptr<const Resource>(draws.front().pose.asset);
+        auto known = p.coverage.find(key);
+        if (known != p.coverage.end() && !known->second)
+            return fail("model produced no visible samples");
+        GLuint query = 0;
+        if (known == p.coverage.end() && p.queried()) {
+            p.gl.GenQueries(1, &query);
+            if (query) p.gl.BeginQuery(samplesPassed, query);
+        }
+        if (known == p.coverage.end() && !query)
+            return fail("sample query unavailable");
+        const auto before = calls;
         glDisable(GL_BLEND);
-        for (auto &d : draws)
-            p.render(d, false, style, calls);
-        glEnable(GL_BLEND);
-        glDepthMask(GL_FALSE);
-        p.gl.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-        for (auto &d : draws)
-            p.render(d, true, style, calls);
+        try {
+            for (auto &d : draws) p.render(d, false, style, calls);
+            glEnable(GL_BLEND);
+            glDepthMask(GL_FALSE);
+            p.gl.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            for (auto &d : draws) p.render(d, true, style, calls);
+        } catch (const std::exception &) {
+            if (query) { p.gl.EndQuery(samplesPassed); p.gl.DeleteQueries(1, &query); }
+            return fail("GPU resource upload failed");
+        }
+        GLuint samples = 1;
+        if (query) {
+            p.gl.EndQuery(samplesPassed);
+            p.gl.GetQueryObjectuiv(query, queryResult, &samples);
+            p.gl.DeleteQueries(1, &query);
+
+        }
         p.gl.ClientActiveTexture(unit0);
         p.gl.BindBuffer(arrayBuffer, 0);
         p.gl.BindBuffer(indexBuffer, 0);
         sf::Shader::bind(nullptr);
+        if (const auto code = glGetError()) {
+            error = "OpenGL draw error " + std::to_string(code);
+            return false;
+        }
+        if (query) p.coverage[key] = samples != 0;
+        if (!samples || calls == before) return fail("model produced no visible samples");
         rt->display();
-        rt->setActive(false);
     }
     {
         MODEL_ZONE("Renderer3D::Composite");

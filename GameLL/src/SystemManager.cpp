@@ -69,11 +69,20 @@ void SystemManager::AddEvent(const EntityId &i_entity,
 void SystemManager::Update(float i_dT) {
     GAMELL_PROFILE_SCOPE("ECS / update");
     for (auto &itr: m_systems) {
+#ifdef GAMELL_ENABLE_3D
+        // Sample the final movement and weapon state, independent of hash iteration order.
+        if (itr.first == System::Model3DAnimation) continue;
+#endif
         GAMELL_PROFILE_SYSTEM(itr.first, itr.second->GetEntities().size());
         itr.second->Update(i_dT);
     }
     HandleEvents();
     m_messages.ProcessQueuedMessages();
+#ifdef GAMELL_ENABLE_3D
+    auto *models = GetSystem<S_Model3DAnimation>(System::Model3DAnimation);
+    GAMELL_PROFILE_SYSTEM(System::Model3DAnimation, models->GetEntities().size());
+    models->Update(i_dT);
+#endif
 }
 
 void SystemManager::HandleEvents() {

@@ -21,6 +21,9 @@
     <ClCompile Include="src\S_SkeletonAnimation.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="src\SkeletonManager.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="src\SkeletonClipMap.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -226,6 +229,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\Model3D\Renderer.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Model3D\Software.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\Observer.cpp">
@@ -597,6 +603,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\Model3D\Renderer.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Model3D\Software.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\Observer.h">
