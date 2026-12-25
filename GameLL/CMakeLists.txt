@@ -75,7 +75,28 @@ file(GLOB_RECURSE GAMELL_SOURCES CONFIGURE_DEPENDS
 )
 list(FILTER GAMELL_SOURCES EXCLUDE REGEX "/\\._[^/]*$")
 
-set(GAMELL_MAIN "${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp")
+set(GAMELL_MAIN "${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp"
+        src/Environment/EnvironmentTypes.h
+        src/Environment/EnvironmentTypes.h
+        src/Environment/EnvironmentContext.h
+        src/Environment/TensionManager.cpp
+        src/Environment/TensionManager.h
+        src/Environment/TensionManager.cpp
+        src/Environment/TensionManager.cpp
+        src/Environment/Room/RoomTypes.h
+        src/Environment/Room/RoomStateManager.cpp
+        src/Environment/Room/RoomStateManager.h
+        src/Environment/Director/DirectorTypes.h
+        src/Environment/Director/EnvironMentDirector.cpp
+        src/Environment/Director/EnvironMentDirector.h
+        src/Environment/Director/EnvironMentDirector.cpp
+        src/Environment/Events/EventTypes.h
+        src/Environment/Events/IEnvironmentEventHandler.h
+        src/Environment/Events/EnvironmentEventManager.cpp
+        src/Environment/Events/EnvironmentEventManager.h
+        src/Environment/Lifecycle/EventLifecycle.h
+        src/Environment/Lifecycle/EventLifecycleFSM.cpp
+        src/Environment/Lifecycle/EventLifecycleFSM.h)
 set(OPENBONE_SMOKE "${CMAKE_CURRENT_SOURCE_DIR}/src/OpenBoneLoadSmoke.cpp")
 list(REMOVE_ITEM GAMELL_SOURCES
         "${GAMELL_MAIN}"
